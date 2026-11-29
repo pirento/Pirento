@@ -9,6 +9,7 @@ import {signedDocument} from '../lib/digio.js';
 import {remindFromNow} from '../lib/reminders.js';
 import {identityChecked} from '@pirento/shared';
 import {upgradeToReview} from '../lib/notices.js';
+import {kycIdentifier} from '../lib/digio.js';
 import {UNSIGN, kycDone, refreshKyc, refreshSign, signed, startKyc, startSign} from '../lib/verification.js';
 import {applicationSubmitted, applicationToReview} from '../lib/notices.js';
 
@@ -95,7 +96,7 @@ applicationRoutes.put('/draft/:section', async (req, res) => {
 /** Video KYC on Digio: returns the request id and token for the web SDK. */
 applicationRoutes.post('/kyc/start', async (req, res) => {
   const {doc, kycId, token} = await startKyc(await editable(req), stillEditable);
-  res.json({data: {doc, kycId, token, identifier: doc.email}});
+  res.json({data: {doc, kycId, token, identifier: kycIdentifier(doc)}});
 });
 
 /** After the SDK closes: asks Digio how the KYC went. */
@@ -178,7 +179,7 @@ applicationRoutes.post('/upgrade/kyc/start', async (req, res) => {
       {new: true},
     );
   const {doc, kycId, token} = await startKyc(await basicOf(req), write);
-  res.json({data: {kycId, token, identifier: doc.email}});
+  res.json({data: {kycId, token, identifier: kycIdentifier(doc)}});
 });
 
 /** After the SDK closes: once Digio says it is done, the team is asked to check it. */

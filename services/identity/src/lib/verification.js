@@ -1,6 +1,7 @@
 // Bharat ID verification on Digio: start or resume the video KYC and the declaration eSign, and record their outcome.
 import {ApiError, conflict} from '@pirento/shared/server';
-import {ID_SECTIONS, declarationSigned, identityChecked, kycDone, kycFailed} from '@pirento/shared';
+import {ID_SECTIONS, KYC_DONE, declarationSigned, identityChecked, kycDone, kycFailed} from '@pirento/shared';
+import {mismatchOf, sameMobile} from './aadhaarFacts.js';
 import {Identity} from '../models/Identity.js';
 import {declarationPdf} from './declaration.js';
 import {createKyc, createSignRequest, documentStatus, kycResult} from './digio.js';
@@ -60,9 +61,19 @@ export async function startKyc(doc, write) {
 export async function refreshKyc(doc, {stepsOnly = false} = {}) {
   if (!doc.digio?.kycId) return doc;
   const r = await kycResult(doc.digio.kycId);
+  // A KYC of another Aadhaar, or of an Aadhaar whose mobile is not this Bharat ID's, does not count.
+  const mismatch = mismatchOf(r.facts, doc);
+  const status = mismatch && KYC_DONE.includes(r.status || doc.digio.kycStatus) ? 'mismatch' : !stepsOnly && r.status;
   return Identity.findOneAndUpdate(
     {_id: doc._id, 'digio.kycId': doc.digio.kycId},
-    {$set: {'digio.kycActions': r.actions, ...(!stepsOnly && r.status && {'digio.kycStatus': r.status})}},
+    {
+      $set: {
+        'digio.kycActions': r.actions,
+        'digio.mobileMatch': sameMobile(r.facts.mobile, doc.sections?.contact?.mobile),
+        'digio.kycMismatch': mismatch,
+        ...(status && {'digio.kycStatus': status}),
+      },
+    },
     {new: true},
   ).then((d) => d ?? doc);
 }

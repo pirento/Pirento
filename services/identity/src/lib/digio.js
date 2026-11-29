@@ -1,5 +1,6 @@
 // The Digio API calls Bharat ID needs: a KYC request and its result, a sign request for the declaration and its file.
 import {ApiError} from '@pirento/shared/server';
+import {aadhaarFacts} from './aadhaarFacts.js';
 import {digioDown} from './notices.js';
 import {config, digioOn} from '../config.js';
 
@@ -28,6 +29,12 @@ async function call(method, path, body, {raw = false} = {}) {
 const lower = (s) => String(s ?? '').toLowerCase();
 
 /**
+ * Who a KYC request is for: the Bharat ID's mobile (it must be the one on the person's Aadhaar), else the email for
+ * an application that has none yet. The browser opens the SDK with the same identifier.
+ */
+export const kycIdentifier = (doc) => String(doc.sections?.contact?.mobile ?? '').replace(/^\+91/, '') || doc.email;
+
+/**
  * Starts a KYC request on a DigiStudio template (the application's video KYC by default, or an Aadhaar OTP or face
  * check for a later sign-in); the SDK opens it with the returned token.
  */
@@ -40,7 +47,7 @@ export async function createKyc({
   transaction = `BID${identity._id}T${attempt}`,
 }) {
   const r = await call('POST', '/client/kyc/v2/request/with_template', {
-    customer_identifier: identity.email,
+    customer_identifier: kycIdentifier(identity),
     customer_name: name?.slice(0, 100),
     template_name: template,
     reference_id: reference,
@@ -60,7 +67,7 @@ export async function kycResult(id) {
     status: lower(a.status),
     fileId: a.file_id || undefined,
   }));
-  return {status: lower(r.status ?? r.request_details?.status), actions};
+  return {status: lower(r.status ?? r.request_details?.status), actions, facts: aadhaarFacts(r)};
 }
 
 /** A KYC file (video, selfie, document) as a fetch Response, for streaming to staff. */

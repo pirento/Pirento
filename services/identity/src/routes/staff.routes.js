@@ -99,18 +99,31 @@ staffRoutes.get('/staff/:id/video', async (req, res) => {
 
 staffRoutes.patch(
   '/staff/:id',
-  validate(z.object({decision: z.enum(['approve', 'reject']), reason: z.string().trim().max(300).default('')})),
+  validate(
+    z.object({
+      decision: z.enum(['approve', 'reject']),
+      reason: z.string().trim().max(300).default(''),
+      mobileChecked: z.boolean().default(false), // the reviewer saw the Aadhaar's mobile is the application's
+    }),
+  ),
   async (req, res) => {
     if (!isId(req.params.id)) throw notFound('Application not found');
     const {decision, reason} = req.body;
     if (decision === 'reject' && !reason) throw badInput('Tell the applicant why');
-    const app = decision === 'approve' && (await findApp(req.params.id));
+    // Read Digio again before deciding, so the Aadhaar's mobile is matched even if a webhook has not landed yet.
+    const found = decision === 'approve' && (await findApp(req.params.id));
+    const app = found && found.digio?.kycId ? await refreshKyc(found).catch(() => found) : found;
     if (decision === 'approve') {
       // Older applications carry a video recorded on Pirento; newer ones must have passed Digio's KYC and signed.
       // A shop-started one may pass on its Aadhaar OTP check and is issued Basic until the video KYC.
       if (!app.kyc?.recordedAt && !(identityChecked(app) && signed(app))) {
         throw conflict('NOT_VERIFIED', 'The identity check is not finished or the declaration is not signed on Digio');
       }
+      if (!app.kyc?.recordedAt && !mobileConfirmed(app) && !req.body.mobileChecked)
+        throw conflict(
+          'CHECK_MOBILE',
+          'Digio did not say which mobile is on the Aadhaar. Check it is the application’s mobile, then tick to confirm.',
+        );
     }
 
     const set =
@@ -162,11 +175,23 @@ const KYC_FIELDS = {
 };
 staffRoutes.patch(
   '/staff/:id/upgrade',
-  validate(z.object({decision: z.enum(['approve', 'reject']), reason: z.string().trim().max(300).default('')})),
+  validate(
+    z.object({
+      decision: z.enum(['approve', 'reject']),
+      reason: z.string().trim().max(300).default(''),
+      mobileChecked: z.boolean().default(false), // the reviewer saw the Aadhaar's mobile is the ID's
+    }),
+  ),
   async (req, res) => {
     if (!isId(req.params.id)) throw notFound('Bharat ID not found');
     const {decision, reason} = req.body;
     if (decision === 'reject' && !reason) throw badInput('Tell the holder why');
+    if (decision === 'approve' && !req.body.mobileChecked) {
+      const before = await Identity.findById(req.params.id);
+      const current = before?.digio?.kycId ? await refreshKyc(before).catch(() => before) : before;
+      if (current && current.digio?.mobileMatch !== true)
+        throw conflict('CHECK_MOBILE', 'Digio did not confirm the Aadhaar’s mobile. Check it, then tick to confirm.');
+    }
     const doc = await Identity.findOneAndUpdate(
       {_id: req.params.id, status: 'approved', level: 'basic', 'digio.kycStatus': {$in: KYC_DONE}},
       decision === 'approve'
@@ -181,6 +206,9 @@ staffRoutes.patch(
     res.json({data: doc});
   },
 );
+
+/** Digio confirmed the Aadhaar's mobile is the application's (in the video KYC or the shop's Aadhaar check). */
+const mobileConfirmed = (app) => app.digio?.mobileMatch === true || app.aadhaarCheck?.mobileMatch === true;
 
 // Suspending stops every use of an issued ID at once (sign-in, verify, business checks, One and Vault), since
 // they all ask for 'approved'; restoring brings it back with the same number.

@@ -12,6 +12,7 @@ import {Identity} from '../models/Identity.js';
 import {providerFor, providerNamed} from '../lib/providers.js';
 import {nextStep, remindFromNow, sendContinue} from '../lib/reminders.js';
 import {UNSIGN} from '../lib/verification.js';
+import {mismatchOf, sameMobile} from '../lib/aadhaarFacts.js';
 
 export const capitalRoutes = Router();
 capitalRoutes.use('/internal/capital', requireInternal);
@@ -33,13 +34,19 @@ capitalRoutes.post(
 );
 
 /** 'passed', 'failed' or 'pending'. */
+// Passed only when the Aadhaar is the holder's own and its mobile is the Bharat ID's.
 capitalRoutes.post(
   '/internal/capital/aadhaar/outcome',
-  validate(z.object({provider: z.string().max(20), requestId: z.string().min(1).max(80)})),
+  validate(z.object({userId: user, provider: z.string().max(20), requestId: z.string().min(1).max(80)})),
   async (req, res) => {
     const p = providerNamed(req.body.provider);
-    if (!p?.outcome) throw badInput('Unknown provider');
-    res.json({data: {outcome: await p.outcome(req.body.requestId)}});
+    if (!p?.check) throw badInput('Unknown provider');
+    const [{outcome, facts}, doc] = await Promise.all([
+      p.check(req.body.requestId),
+      Identity.findOne({userId: req.body.userId, status: 'approved'}).lean(),
+    ]);
+    const mismatch = outcome === 'passed' && (!doc ? 'No issued Bharat ID' : mismatchOf(facts, doc));
+    res.json({data: {outcome: mismatch ? 'failed' : outcome, reason: mismatch || ''}});
   },
 );
 
@@ -53,6 +60,7 @@ const row = (doc) => ({
   name: doc.sections?.personal?.fullName ?? '',
   sections: doc.sections,
   aadhaarStatus: doc.aadhaarCheck?.status ?? null,
+  aadhaarReason: doc.aadhaarCheck?.reason || undefined,
   level: doc.level,
   bharatId: doc.status === 'approved' ? doc.bharatId : undefined,
   createdAt: doc.createdAt,
@@ -145,6 +153,7 @@ capitalRoutes.post('/internal/capital/enrol/aadhaar', validate(one), async (req,
   const missing = ID_SECTIONS.find((s) => !doc.sections?.[s.id]);
   if (missing) throw new ApiError(400, 'INCOMPLETE', `Finish the "${missing.title}" step first`);
   if (doc.aadhaarCheck?.status === 'passed') throw conflict('AADHAAR_DONE', 'The Aadhaar check is already done');
+  // A failed or unfinished check may be run again.
   const provider = providerFor('aadhaar_otp');
   if (!provider) throw new ApiError(503, 'AADHAAR_OFF', 'Aadhaar OTP checks are not switched on yet');
   const r = await provider.start(
@@ -167,11 +176,20 @@ capitalRoutes.post('/internal/capital/enrol/aadhaar/check', validate(one), async
   const c = doc.aadhaarCheck;
   if (!c?.requestId) throw conflict('NOT_STARTED', 'Start the Aadhaar check first');
   if (c.status === 'pending') {
-    const outcome = await providerNamed(c.provider).outcome(c.requestId);
+    const {outcome, facts} = await providerNamed(c.provider).check(c.requestId);
+    // The Aadhaar must be the one on the application, and its mobile the application's mobile.
+    const mismatch = outcome === 'passed' ? mismatchOf(facts, doc) : '';
     if (outcome !== 'pending')
       await Identity.updateOne(
         {_id: doc._id, 'aadhaarCheck.requestId': c.requestId},
-        {$set: {'aadhaarCheck.status': outcome, 'aadhaarCheck.at': new Date()}},
+        {
+          $set: {
+            'aadhaarCheck.status': mismatch ? 'failed' : outcome,
+            'aadhaarCheck.reason': mismatch,
+            'aadhaarCheck.mobileMatch': sameMobile(facts.mobile, doc.sections?.contact?.mobile),
+            'aadhaarCheck.at': new Date(),
+          },
+        },
       );
   }
   res.json({data: row(await Identity.findById(doc._id))});

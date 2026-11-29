@@ -50,10 +50,24 @@ const server = http.createServer(async (req, res) => {
     const k = kycs.get(m[1]);
     if (!k) return send(res, 404, {code: 'NOT_FOUND'});
     const done = k.status !== 'requested';
+    // Once done, the Aadhaar facts: by default the mobile the request was made for (masked), as a match.
+    const mobile = k.aadhaarMobile ?? (/^\d{10}$/.test(k.customer_identifier ?? '') ? k.customer_identifier : null);
+    const aadhaar = done &&
+      (mobile || k.aadhaarNumber) && {
+        ...(mobile && {mobile: `XXXXXX${mobile.slice(-4)}`}),
+        ...(k.aadhaarNumber && {id_number: `XXXXXXXX${k.aadhaarNumber.slice(-4)}`}),
+      };
     return send(res, 200, {
       id: k.id,
       status: k.status,
-      actions: [{type: 'video', status: done ? 'success' : 'requested', file_id: done ? k.file : undefined}],
+      actions: [
+        {
+          type: 'video',
+          status: done ? 'success' : 'requested',
+          file_id: done ? k.file : undefined,
+          ...(aadhaar && {details: {aadhaar}}),
+        },
+      ],
     });
   }
   m = path.match(/^\/client\/kyc\/v2\/media\/([^/]+)$/);
@@ -296,7 +310,11 @@ const server = http.createServer(async (req, res) => {
   // Test controls: the applicant finishes the KYC, or signs.
   m = path.match(/^\/__test\/kyc\/([^/]+)$/);
   if (req.method === 'POST' && m && kycs.has(m[1])) {
-    kycs.get(m[1]).status = body.status;
+    const k = kycs.get(m[1]);
+    k.status = body.status;
+    // Play an Aadhaar whose linked mobile (or number) is not the Bharat ID's.
+    if (body.mobile) k.aadhaarMobile = body.mobile;
+    if (body.aadhaar) k.aadhaarNumber = body.aadhaar;
     return send(res, 200, {ok: true});
   }
   m = path.match(/^\/__test\/doc\/([^/]+)$/);

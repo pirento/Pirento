@@ -34,14 +34,15 @@ export async function confirm(userId, proof, amount, ref) {
     const check = await AadhaarCheck.findOne({userId, ref}).lean();
     if (!check)
       throw new ApiError(400, 'NEEDS_AADHAAR', 'This amount is approved with an Aadhaar OTP. Start it first.');
-    const {outcome} = await callService(config.identityUrl, '/internal/capital/aadhaar/outcome', {
+    const {outcome, reason} = await callService(config.identityUrl, '/internal/capital/aadhaar/outcome', {
+      userId,
       provider: check.provider,
       requestId: check.requestId,
     });
     if (outcome !== 'passed')
       throw conflict(
         'AADHAAR_NOT_PASSED',
-        outcome === 'pending' ? 'The Aadhaar OTP is not finished yet' : 'The Aadhaar OTP did not pass',
+        outcome === 'pending' ? 'The Aadhaar OTP is not finished yet' : reason || 'The Aadhaar OTP did not pass',
       );
     await AadhaarCheck.deleteOne({_id: check._id});
     return 'aadhaar';

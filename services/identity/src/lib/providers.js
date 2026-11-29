@@ -1,6 +1,6 @@
 // Aadhaar OTP and face checks run on a licensed provider: Digio first, Setu as the backup once it is wired in.
 import {config, digioOn} from '../config.js';
-import {createKyc, kycResult} from './digio.js';
+import {createKyc, kycIdentifier, kycResult} from './digio.js';
 
 const DIGIO_TEMPLATES = () => ({aadhaar_otp: config.digio.aadhaarTemplate, face: config.digio.faceTemplate});
 
@@ -20,19 +20,25 @@ const PROVIDERS = [
       return {
         requestId: r.id,
         token: r.token,
-        identifier: identity.email,
+        identifier: kycIdentifier(identity),
         environment: config.digio.environment,
         sdk: config.digio.sdk,
       };
     },
     /** 'passed' only once Digio approves (the template's match rules passed), 'failed' if it ends any other way. */
     async outcome(requestId) {
-      const {status} = await kycResult(requestId);
-      return status === 'approved'
-        ? 'passed'
-        : ['rejected', 'expired', 'terminated'].includes(status)
-          ? 'failed'
-          : 'pending';
+      return (await this.check(requestId)).outcome;
+    },
+    /** The outcome and the Aadhaar facts Digio sent (masked number, linked mobile), to match to the Bharat ID. */
+    async check(requestId) {
+      const {status, facts} = await kycResult(requestId);
+      const outcome =
+        status === 'approved'
+          ? 'passed'
+          : ['rejected', 'expired', 'terminated'].includes(status)
+            ? 'failed'
+            : 'pending';
+      return {outcome, facts};
     },
   },
   // shortcut: Setu is the chosen backup, but its docs could not be read here, so no call is written for it;

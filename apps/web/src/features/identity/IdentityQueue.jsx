@@ -18,6 +18,7 @@ function Application({doc, onChange}) {
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [mobileChecked, setMobileChecked] = useState(false);
   const legacy = Boolean(doc.kyc?.recordedAt && !doc.digio?.kycId);
   const verified = legacy || (identityChecked(doc) && declarationSigned(doc));
   const refresh = async () => {
@@ -41,7 +42,9 @@ function Application({doc, onChange}) {
       setError(err.message);
     }
   };
-  const decide = (decision) => send('', {decision, reason});
+  const decide = (decision) => send('', {decision, reason, mobileChecked});
+  // Digio said the Aadhaar's mobile is the application's; otherwise the reviewer checks it and ticks.
+  const mobileOk = doc.digio?.mobileMatch === true || doc.aadhaarCheck?.mobileMatch === true;
   const hold = (action) => send('/hold', {action, reason});
   return (
     <details className="border-b border-rule">
@@ -143,6 +146,22 @@ function Application({doc, onChange}) {
               onChange={(e) => setReason(e.target.value)}
               error={error}
             />
+            {(doc.digio?.kycMismatch || doc.aadhaarCheck?.reason) && (
+              <p className="mt-4 text-sm">⚠ {doc.digio?.kycMismatch || doc.aadhaarCheck?.reason}</p>
+            )}
+            {legacy ? null : mobileOk ? (
+              <p className="mt-4 text-sm">Digio confirmed: the mobile on the Aadhaar is this application’s mobile.</p>
+            ) : (
+              <label className="mt-4 flex items-start gap-3 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-1 size-4 shrink-0"
+                  checked={mobileChecked}
+                  onChange={(e) => setMobileChecked(e.target.checked)}
+                />
+                I checked the KYC files: the mobile linked to this Aadhaar is the mobile on the application.
+              </label>
+            )}
             <div className="mt-4 flex gap-2">
               <Button onClick={() => decide('approve')} icon={null} disabled={!verified}>
                 Approve and issue
@@ -196,7 +215,11 @@ function Upgrades() {
     if (decision === 'reject' && !reason.trim()) return;
     setNote('');
     try {
-      await api(`/identity/staff/${doc._id}/upgrade`, {method: 'PATCH', body: {decision, reason}});
+      const mobileChecked =
+        decision === 'approve' &&
+        doc.digio?.mobileMatch !== true &&
+        window.confirm('Digio did not confirm the Aadhaar’s mobile. Did you check it is the mobile on this Bharat ID?');
+      await api(`/identity/staff/${doc._id}/upgrade`, {method: 'PATCH', body: {decision, reason, mobileChecked}});
       list.reload();
     } catch (err) {
       setNote(`⚠ ${err.message}`);
