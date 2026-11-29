@@ -79,7 +79,7 @@ export const payeePaid = (bill, net) =>
     label: billLabel(bill),
     big: `${rupees(net)} to your wallet`,
     note: `${rupees(bill.total)} collected${bill.fee ? `, Pirento's fee ${rupees(bill.fee)}` : ''}.`,
-    link: bill.kind === 'p2p' ? '/capital/dashboard/p2p' : '/capital/dashboard/shop',
+    link: bill.kind === 'p2p' ? '/capital/dashboard/p2p' : '/capital/business/dashboard/settlements',
     once: `capital-payee-${bill._id}`,
   });
 
@@ -90,7 +90,7 @@ export const payeeDefault = (bill) =>
     label: billLabel(bill),
     big: 'Unpaid by the customer',
     note: `${rupees(bill.total)} was not paid. Their Bharat ID is suspended and their profile shows the default. You are paid as soon as they pay.`,
-    link: bill.kind === 'p2p' ? '/capital/dashboard/p2p' : '/capital/dashboard/shop',
+    link: bill.kind === 'p2p' ? '/capital/dashboard/p2p' : '/capital/business/dashboard/settlements',
     once: `capital-payee-default-${bill._id}`,
   });
 
@@ -98,13 +98,13 @@ export const merchantDecided = (m) =>
   notify(m.userId, {
     event: 'capital.merchant',
     brand,
-    label: m.shopName,
-    big: {approved: 'Shop approved', rejected: 'Not approved', paused: 'Shop paused'}[m.status],
+    label: m.legalName || m.shopName,
+    big: {approved: 'Business approved', rejected: 'Not approved', paused: 'Business paused'}[m.status],
     note:
       m.status === 'approved'
-        ? 'You can now find customers, verify them with an OTP and add udhar from Capital → Shop.'
+        ? 'You can now find customers, verify them with an OTP and add udhar in Pirento Capital for Business.'
         : `Our team says: ${m.reason || 'no reason given'}.`,
-    link: '/capital/dashboard/shop',
+    link: '/capital/business/dashboard',
   });
 
 export const loanOffered = (loan) =>

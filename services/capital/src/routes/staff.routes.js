@@ -58,7 +58,11 @@ staffRoutes.get('/staff/merchants', async (req, res) => {
   const q = String(req.query.q ?? '').trim();
   const filter = {
     ...(req.query.status && {status: String(req.query.status)}),
-    ...(q && {shopName: {$regex: q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i'}}),
+    ...(q && {
+      $or: ['shopName', 'legalName', 'gstin'].map((f) => ({
+        [f]: {$regex: q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i'},
+      })),
+    }),
   };
   res.json({data: await Merchant.find(filter).sort({createdAt: -1}).limit(200).lean()});
 });
@@ -79,7 +83,7 @@ staffRoutes.patch(
     const [from, to] = MOVES[action];
     const m = await Merchant.findOneAndUpdate(
       {_id: req.params.id, status: {$in: from}},
-      {$set: {status: to, reason}},
+      {$set: {status: to, reason, decidedAt: new Date()}},
       {new: true},
     );
     if (!m) throw conflict('CHANGED', 'This shop is not in a state for that');

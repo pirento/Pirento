@@ -2,6 +2,7 @@
 // safe to give, add udhar for them to approve, and see the ledger and settlements.
 import {Router} from 'express';
 import {z} from 'zod';
+import {MERCHANT_FIELDS, cleanMerchant, merchantProblems} from '@pirento/shared';
 import {ApiError, callService, conflict, notFound, validate} from '@pirento/shared/server';
 import {config} from '../config.js';
 import {finishCheck, startCheck, tokenized} from '../lib/lookup.js';
@@ -14,38 +15,60 @@ import {lendingOpen} from './me.routes.js';
 
 export const shopRoutes = Router();
 
-shopRoutes.post(
-  '/shop/apply',
-  validate(
-    z.object({
-      shopName: z.string().trim().min(2).max(80),
-      category: z.string().trim().max(60).default(''),
-      address: z.string().trim().min(8).max(300),
-      city: z.string().trim().max(60).default(''),
-      gstin: z
-        .string()
-        .trim()
-        .toUpperCase()
-        .regex(/^(\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d])?$/, 'That GSTIN does not look right')
-        .default(''),
-    }),
-  ),
-  async (req, res) => {
-    const userId = req.user.sub;
-    const id = await callService(config.identityUrl, '/internal/capital-profile', {userId});
-    if (id.status !== 'approved') throw conflict('NEEDS_BHARAT_ID', 'Get your Bharat ID first; shops join with it');
-    const existing = await Merchant.findOne({userId}).lean();
-    if (existing && existing.status !== 'rejected')
-      throw conflict('ALREADY_ASKED', 'Your shop has already asked to join');
-    const m = await Merchant.findOneAndUpdate(
-      {userId},
-      {$set: {...req.body, status: 'requested', reason: ''}},
-      {upsert: true, new: true},
-    );
-    toTeam('New shop', `${m.shopName} asks to give udhar through Capital.`, `capital-merchant-${m._id}`);
-    res.status(201).json({data: m});
-  },
-);
+/**
+ * Onboarding: the owner's issued Bharat ID and the company's full details, checked the same way as the form
+ * (merchantProblems). They may change them while the team has not decided, and send them again after a rejection.
+ */
+shopRoutes.post('/shop/apply', validate(z.object({consent: z.literal(true)}).passthrough()), async (req, res) => {
+  const userId = req.user.sub;
+  const problems = merchantProblems(req.body);
+  if (Object.keys(problems).length) {
+    const [field, message] = Object.entries(problems)[0];
+    throw new ApiError(400, 'BAD_DETAILS', `${MERCHANT_FIELDS.find((f) => f.id === field).label}: ${message}`);
+  }
+  const id = await callService(config.identityUrl, '/internal/capital-profile', {userId});
+  if (id.status !== 'approved') throw conflict('NEEDS_BHARAT_ID', 'Get your Bharat ID first; businesses join with it');
+  const details = cleanMerchant(req.body);
+  details.phone = details.phone.replace(/^(\+91|0)/, '').replace(/\s/g, '');
+  if (await Merchant.exists({gstin: details.gstin, userId: {$ne: userId}, status: {$ne: 'rejected'}}))
+    throw conflict('GSTIN_TAKEN', 'Another account has already joined with this GSTIN');
+  const m = await Merchant.findOneAndUpdate(
+    {userId, status: {$in: ['requested', 'rejected']}},
+    {
+      $set: {
+        ...details,
+        owner: {name: id.name, bharatId: id.bharatId},
+        consentAt: new Date(),
+        submittedAt: new Date(),
+        status: 'requested',
+        reason: '',
+      },
+    },
+    {new: true},
+  )
+    .then(
+      (doc) =>
+        doc ??
+        Merchant.create({
+          userId,
+          ...details,
+          owner: {name: id.name, bharatId: id.bharatId},
+          consentAt: new Date(),
+          submittedAt: new Date(),
+        }),
+    )
+    .catch((err) => {
+      if (err.code === 11000)
+        throw conflict('ALREADY_JOINED', 'Your business is already approved. Write to support to change its details.');
+      throw err;
+    });
+  toTeam(
+    'New business',
+    `${m.legalName} (${m.shopName}) asks to give udhar through Capital.`,
+    `capital-merchant-${m._id}`,
+  );
+  res.status(201).json({data: m});
+});
 
 /** The signed-in person's approved shop, or a refusal. */
 async function myShop(req) {
@@ -123,9 +146,15 @@ shopRoutes.post(
 );
 
 /** The shop's customers, entries this month and bills. */
+/** The business console in one call: the owner's Bharat ID, the company, and once approved its customers and money. */
 shopRoutes.get('/shop', async (req, res) => {
-  const m = await Merchant.findOne({userId: req.user.sub}).lean();
-  if (m?.status !== 'approved') return res.json({data: {merchant: m}});
+  const userId = req.user.sub;
+  const [m, id] = await Promise.all([
+    Merchant.findOne({userId}).lean(),
+    callService(config.identityUrl, '/internal/capital-profile', {userId}),
+  ]);
+  const owner = {idStatus: id.status, name: id.name, bharatId: id.bharatId};
+  if (m?.status !== 'approved') return res.json({data: {owner, merchant: m}});
   const merchantId = String(m._id);
   const [links, entries, bills] = await Promise.all([
     Link.find({merchantId, status: 'active'}).sort({updatedAt: -1}).limit(200).lean(),
@@ -139,7 +168,17 @@ shopRoutes.get('/shop', async (req, res) => {
       ...(await tokenized(l.customerId).catch(() => ({}))),
     })),
   );
-  res.json({data: {merchant: m, customers, entries, bills}});
+  const sum = (rows) => rows.reduce((n, r) => n + r.total, 0);
+  const stats = {
+    customers: links.length,
+    pending: entries.filter((e) => e.status === 'pending').length,
+    unbilled: entries.filter((e) => e.status === 'approved' && !e.billId).reduce((n, e) => n + e.amount, 0),
+    toReceive: sum(bills.filter((b) => ['open', 'signed', 'collecting'].includes(b.status))),
+    defaulted: sum(bills.filter((b) => b.status === 'defaulted')),
+    received: bills.filter((b) => b.status === 'paid').reduce((n, b) => n + b.total - b.fee, 0),
+    fees: bills.filter((b) => b.status === 'paid').reduce((n, b) => n + b.fee, 0),
+  };
+  res.json({data: {owner, merchant: m, customers, entries, bills, stats}});
 });
 
 /** Takes back an entry the customer has not decided yet. */

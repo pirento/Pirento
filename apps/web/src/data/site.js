@@ -88,6 +88,7 @@ export const productNav = {
       ['What it does', '/capital#features'],
       ['How it works', '/capital#how'],
       ['Questions', '/capital#faq'],
+      ['For business', '/capital/business/dashboard'],
     ],
     cta: ['See my credit', '/capital/dashboard', 'Open'],
   },
@@ -386,7 +387,6 @@ export const productDashboards = {
     {id: 'shops', label: 'My shops', icon: 'shops'},
     {id: 'insurance', label: 'Insurance', icon: 'insurance'},
     {id: 'autopay', label: 'Bank auto-pay', icon: 'autopay'},
-    {id: 'shop', label: 'For shops', icon: 'shop'},
   ),
   'bharat-id': APP_SECTIONS(
     {id: 'apply', label: 'Application', icon: 'apply'},
@@ -397,6 +397,79 @@ export const productDashboards = {
 
 // The app products' dashboards (Intern, Vault, One, Bharat ID): headings and the words on each section.
 // Bharat ID for Business: the public page, the request form, the business dashboard and its API reference.
+// Pirento Capital for Business: the console where a business onboards, then gives udhar and gets paid.
+export const capitalBusiness = {
+  dashboard: {
+    title: 'Pirento Capital for Business',
+    sections: [
+      {id: 'overview', label: 'Overview', icon: 'overview', group: 'Console'},
+      {id: 'customers', label: 'Customers', icon: 'customers', group: 'Console'},
+      {id: 'ledger', label: 'Ledger', icon: 'ledger', group: 'Console'},
+      {id: 'settlements', label: 'Settlements', icon: 'settlements', group: 'Console'},
+      {id: 'company', label: 'Company', icon: 'company', group: 'Account'},
+      {id: 'wallet', label: 'Wallet', icon: 'wallet', group: 'Account', to: '/capital/dashboard/wallet'},
+      {id: 'support', label: 'Support', icon: 'support', group: 'Account', to: '/support?product=capital'},
+    ],
+  },
+  intro: {
+    overview: 'Where your business stands, and what your udhar brought in.',
+    customers: 'Find a customer, verify them with the OTP they read out, see what is safe to give, and add udhar.',
+    ledger: 'Every entry you added and what the customer said.',
+    settlements:
+      'On the 1st, each customer’s approved entries become one bill. Paid to your wallet less Pirento’s fee.',
+    company: 'The details your business joined with.',
+  },
+  onboarding: {
+    title: 'Bring your business / to Pirento Capital.',
+    intro:
+      'Give udhar to your customers on their Bharat ID: you see their risk before you hand over the goods, they approve every entry, and the money is collected for you each month.',
+    steps: [
+      {id: 'id', title: 'Your Bharat ID', body: 'The owner’s issued Bharat ID. Businesses join with it.'},
+      {
+        id: 'details',
+        title: 'Company details',
+        body: 'Legal name, GSTIN, PAN, address and contact, as on your GST certificate.',
+      },
+      {
+        id: 'review',
+        title: 'Our team checks',
+        body: 'We check the GSTIN and the details, then approve. You hear by email and SMS.',
+      },
+      {id: 'live', title: 'Start giving udhar', body: 'Find customers, verify them with an OTP, add udhar.'},
+    ],
+    getId: 'Get your Bharat ID',
+    idDone: (bid) => `Issued · ${bid}`,
+    idSuspended: 'Your Bharat ID is suspended. It must be live to join.',
+    review: 'Your details are with our team. You can still change them until we decide.',
+    rejected: (why) =>
+      `Our team could not approve it: ${why || 'no reason given'}. Fix the details and send them again.`,
+    paused: (why) =>
+      `Your business is paused: ${why}. You cannot add new udhar; bills already made are still collected.`,
+    form: {label: 'Details', title: 'Your / company.'},
+    consent:
+      'I am the owner or authorised for this business. The details are true, and I agree to the Pirento Capital terms for businesses: I give udhar myself, Pirento checks, records and collects it, and takes its fee from each settlement.',
+    send: 'Send for approval',
+    resend: 'Update and send again',
+    sent: 'Sent. Our team checks it and tells you.',
+    locked: 'To change these details, write to support with your GST certificate.',
+  },
+  overview: {
+    stats: {
+      customers: 'Customers',
+      pending: 'Waiting for approval',
+      unbilled: 'Approved, not billed yet',
+      toReceive: 'To receive',
+      received: 'Received',
+      defaulted: 'Unpaid (defaults)',
+    },
+    next: {label: 'Next', title: 'What to / do now.'},
+    find: 'Find a customer',
+    ledger: 'Open the ledger',
+  },
+  needsApproval: 'This opens once your business is approved.',
+  company: {label: 'Company', title: 'As you / joined.', owner: 'Owner', status: 'Status', since: 'Approved on'},
+};
+
 export const bharatIdBusiness = {
   label: 'Bharat ID for Business',
   title: 'Verified people, / with their consent.',
@@ -788,11 +861,6 @@ export const appDashboards = {
         title: 'Never miss / a due date.',
         intro: 'Your wallet pays first. Bank auto-pay covers a bill when the wallet is short.',
       },
-      shop: {
-        title: 'Give udhar / with confidence.',
-        intro:
-          'Find a customer by mobile, Bharat ID or email, verify them with an OTP and see what is safe to give before you hand over the goods.',
-      },
     },
     off: 'Udhar, bills and P2P are not open on Pirento Capital yet. You can see your credit profile now.',
     offAsk: 'Ask us when',
@@ -825,6 +893,8 @@ export const appDashboards = {
         open: 'Open',
         none: 'No bill to pay right now.',
       },
+      business: 'Run a shop? Give udhar to your customers in',
+      businessLink: 'Pirento Capital for Business',
     },
     find: {
       by: 'Find them by',
@@ -954,20 +1024,6 @@ export const appDashboards = {
       },
     },
     shop: {
-      apply: {
-        label: 'Join',
-        title: 'Bring your shop / to Capital.',
-        name: 'Shop name',
-        category: 'What you sell',
-        address: 'Shop address',
-        city: 'City',
-        gstin: 'GSTIN (optional)',
-        send: 'Ask to join',
-        note: 'You need an issued Bharat ID. Our team checks the shop and tells you.',
-      },
-      rejected: (why) => `Last time our team said: ${why || 'not approved'}. You can ask again.`,
-      waiting: (name) => `${name} is with our team. We tell you once it is approved.`,
-      paused: (why) => `Your shop is paused: ${why}. Existing bills are still collected.`,
       find: {label: 'Find', title: 'Find a / customer.'},
       customers: {label: 'Customers', title: 'Who you / give udhar to.', empty: 'Verify a customer above to start.'},
       ledger: {label: 'Ledger', title: 'Every / entry.', empty: 'No entries yet.'},

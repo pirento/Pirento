@@ -186,7 +186,7 @@ export const ADMIN_SECTIONS = [
     icon: Landmark,
     roles: ['staff', 'finance', 'superadmin'], // ACCESS.capital; settings: finance and superadmins (ACCESS.capitalSettings)
     intro:
-      'Shops that give udhar on a Bharat ID: approve or pause them, follow bills and defaults, check insurance policies, and set fees and limits.',
+      'Businesses that give udhar on a Bharat ID: check their company and GST details, approve or pause them, follow bills and defaults, check insurance policies, and set fees and limits.',
   },
   {
     id: 'users',

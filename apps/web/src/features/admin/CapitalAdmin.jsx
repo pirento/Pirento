@@ -16,7 +16,7 @@ import {DataTable} from './DataTable';
 const money = (paise) => inr((paise ?? 0) / 100);
 const TABS = [
   ['overview', 'Overview'],
-  ['shops', 'Shops'],
+  ['shops', 'Businesses'],
   ['bills', 'Bills and defaults'],
   ['insurance', 'Insurance'],
   ['settings', 'Settings'],
@@ -33,8 +33,8 @@ function Overview() {
       <StatsRow
         compact
         stats={[
-          {value: String(d.shops.requested ?? 0), label: 'shops to approve'},
-          {value: String(d.shops.approved ?? 0), label: 'shops approved'},
+          {value: String(d.shops.requested ?? 0), label: 'businesses to approve'},
+          {value: String(d.shops.approved ?? 0), label: 'businesses approved'},
           {value: String(d.insuranceToCheck), label: 'policies to check'},
           {value: money(d.open.paise), label: `open · ${d.open.n} bills`},
           {value: money(d.paid.paise), label: `collected · ${d.paid.n} bills`},
@@ -77,7 +77,8 @@ function Decide({path, actions, onDone}) {
 
 function Shops() {
   const [status, setStatus] = useState('requested');
-  const list = useApi(`/capital/staff/merchants?status=${status}`);
+  const [q, setQ] = useState('');
+  const list = useApi(`/capital/staff/merchants?status=${status}&q=${encodeURIComponent(q)}`);
   const actions = {
     requested: [
       {label: 'Approve', send: {action: 'approve'}},
@@ -87,35 +88,65 @@ function Shops() {
     paused: [{label: 'Approve again', send: {action: 'approve'}}],
     rejected: [],
   };
+  const small = (lines) => (
+    <span className="block space-y-0.5">
+      {lines.filter(Boolean).map((l, i) => (
+        <span key={i} className="block">
+          {l}
+        </span>
+      ))}
+    </span>
+  );
   return (
     <div className="space-y-6">
-      <div role="tablist" aria-label="Status" className="flex flex-wrap gap-2">
-        {Object.keys(actions).map((s) => (
-          <button
-            key={s}
-            role="tab"
-            aria-selected={status === s}
-            onClick={() => setStatus(s)}
-            className={chip(status === s)}
-          >
-            {s}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-end gap-4">
+        <div role="tablist" aria-label="Status" className="flex flex-wrap gap-2">
+          {Object.keys(actions).map((s) => (
+            <button
+              key={s}
+              role="tab"
+              aria-selected={status === s}
+              onClick={() => setStatus(s)}
+              className={chip(status === s)}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+        <div className="w-64">
+          <Field label="Name or GSTIN" value={q} onChange={(e) => setQ(e.target.value)} />
+        </div>
       </div>
+      <p className="text-sm text-muted">
+        Check the GSTIN on the GST portal: the legal name, state and status must match before you approve.
+      </p>
       <DataTable
         error={list.error}
         rows={list.data}
-        empty="No shops here."
+        empty="No businesses here."
         columns={[
-          {label: 'Asked', cell: (m) => formatDate(m.createdAt)},
-          {label: 'Shop', cell: (m) => <span className="font-medium">{m.shopName}</span>},
-          {label: 'Sells', cell: (m) => m.category || '—'},
-          {label: 'Address', cell: (m) => `${m.address}${m.city ? `, ${m.city}` : ''}`},
-          {label: 'GSTIN', cell: (m) => m.gstin || '—'},
+          {label: 'Sent', cell: (m) => formatDate(m.submittedAt ?? m.createdAt)},
+          {
+            label: 'Business',
+            cell: (m) =>
+              small([
+                <span className="font-medium">{m.legalName || m.shopName}</span>,
+                m.shopName,
+                m.businessType,
+                m.category,
+              ]),
+          },
+          {label: 'Tax', cell: (m) => small([`GSTIN ${m.gstin || '—'}`, m.pan && `PAN ${m.pan}`, m.udyam])},
+          {label: 'Address', cell: (m) => small([m.address, [m.city, m.state, m.pincode].filter(Boolean).join(', ')])},
+          {label: 'Contact', cell: (m) => small([m.phone, m.email, m.website])},
+          {label: 'Owner', cell: (m) => small([m.owner?.name, m.owner?.bharatId && `Bharat ID ${m.owner.bharatId}`])},
           {
             label: 'Action',
             cell: (m) => (
-              <Decide path={`/capital/staff/merchants/${m._id}`} actions={actions[m.status]} onDone={list.reload} />
+              <span className="block space-y-2">
+                {m.reason && <span className="block text-xs text-muted">{m.reason}</span>}
+                <Decide path={`/capital/staff/merchants/${m._id}`} actions={actions[m.status]} onDone={list.reload} />
+              </span>
             ),
           },
         ]}

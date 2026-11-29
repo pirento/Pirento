@@ -51,6 +51,7 @@ import {
   ReceiptIndianRupee,
   ShieldPlus,
   Store,
+  Users,
 } from 'lucide-react';
 import {PirentoLogo, SiteLogo, hasLogo} from './PirentoLogo';
 import {CommandPalette, openCommandPalette} from './CommandPalette';
@@ -60,7 +61,7 @@ import {siteName, useProductSite} from '../../lib/site';
 import {isStaffRole, sectionsFor} from '../../features/admin/adminNav';
 import {ThemeToggle} from './ThemeToggle';
 import {NoticeBell} from './NoticeBell';
-import {SINGLE_PAGE_SECTIONS, bharatIdBusiness, productDashboards} from '../../data/site';
+import {SINGLE_PAGE_SECTIONS, bharatIdBusiness, capitalBusiness, productDashboards} from '../../data/site';
 
 const SECTION_ICONS = {
   overview: LayoutDashboard,
@@ -108,11 +109,25 @@ const SECTION_ICONS = {
   insurance: ShieldPlus,
   autopay: Landmark,
   shop: Store,
+  customers: Users,
+  ledger: BookOpen,
+  settlements: ReceiptIndianRupee,
+  support: LifeBuoy,
 };
 
 const InApp = createContext(false);
-// Bharat ID for Business is a console of its own: a dark sidebar, so it never looks like a person's dashboard.
-const isBusiness = (pathname) => pathname.startsWith('/bharat-id/business/dashboard');
+// The business consoles (Bharat ID for Business, Pirento Capital for Business) are their own: a dark sidebar, so
+// they never look like a person's dashboard.
+const BUSINESS_CONSOLES = [
+  {
+    base: '/bharat-id/business/dashboard',
+    copy: bharatIdBusiness,
+    home: ['Bharat ID for Business', '/bharat-id/business'],
+  },
+  {base: '/capital/business/dashboard', copy: capitalBusiness, home: ['Pirento Capital', '/capital']},
+];
+const consoleOf = (pathname) => BUSINESS_CONSOLES.find((c) => pathname.startsWith(c.base));
+const isBusiness = (pathname) => Boolean(consoleOf(pathname));
 /** True inside the app shell; PageHero uses it to render a compact header. */
 export const useInApp = () => useContext(InApp);
 
@@ -133,22 +148,22 @@ function useAppNav() {
       })),
     };
   }
-  // Bharat ID for Business has its own dashboard, apart from a person's Bharat ID.
-  if (pathname.startsWith('/bharat-id/business/dashboard')) {
+  // A business console has its own dashboard, apart from a person's: Bharat ID's or Capital's.
+  const biz = consoleOf(pathname);
+  if (biz) {
     return {
-      title: bharatIdBusiness.dashboard.title,
+      title: biz.copy.dashboard.title,
       groups: [
-        ...Object.entries(Object.groupBy(bharatIdBusiness.dashboard.sections, (s) => s.group)).map(
-          ([label, items]) => ({
-            label,
-            items: items.map((s) => ({
-              label: s.label,
-              to: s.id === 'overview' ? '/bharat-id/business/dashboard' : `/bharat-id/business/dashboard/${s.id}`,
-              icon: SECTION_ICONS[s.icon],
-            })),
-          }),
-        ),
-        {label: 'Help', items: [{label: 'Bharat ID for Business', to: '/bharat-id/business', icon: Home}]},
+        ...Object.entries(Object.groupBy(biz.copy.dashboard.sections, (s) => s.group)).map(([label, items]) => ({
+          label,
+          items: items.map((s) => ({
+            label: s.label,
+            // A section may lead out of the console (the one wallet, the support desk).
+            to: s.to ?? (s.id === 'overview' ? biz.base : `${biz.base}/${s.id}`),
+            icon: SECTION_ICONS[s.icon],
+          })),
+        })),
+        {label: 'Help', items: [{label: biz.home[0], to: biz.home[1], icon: Home}]},
       ],
     };
   }

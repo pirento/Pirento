@@ -1,5 +1,5 @@
-// Pirento Capital dashboard: the credit profile, approvals, bills, P2P udhar, shops, insurance, bank auto-pay, and the
-// console for shops. One call loads it all; each section renders inside AppFrame.
+// Pirento Capital dashboard (a person's own): the credit profile, approvals, bills, P2P udhar, shops, insurance and
+// bank auto-pay. Businesses have their own console (business/CapitalBusiness.jsx). One call loads it all.
 import {Link} from 'react-router-dom';
 import {DashSection} from '../../components/ui/DashSection';
 import {appDashboards} from '../../data/site';
@@ -13,7 +13,6 @@ import {Bills} from './Bills';
 import {Insurance} from './Insurance';
 import {Overview} from './Overview';
 import {P2P} from './P2P';
-import {Shop} from './Shop';
 import {day} from './parts';
 
 const copy = appDashboards.capital;
@@ -45,7 +44,6 @@ const SECTIONS = {
   shops: MyShops,
   insurance: Insurance,
   autopay: AutoPay,
-  shop: Shop,
 };
 
 export function Capital({product, section}) {

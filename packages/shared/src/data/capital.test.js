@@ -1,7 +1,7 @@
 // Tests for capital.js: the score, stages, limit, risk for one amount, fee and masks.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {CAPITAL_DEFAULTS, creditScore, feeOf, maskMobile, maskName, safeFor} from './capital.js';
+import {CAPITAL_DEFAULTS, creditScore, feeOf, maskMobile, maskName, merchantProblems, safeFor} from './capital.js';
 
 const now = new Date('2026-11-01T00:00:00Z');
 const live = {status: 'approved', kycDone: true, issuedAt: '2025-11-01'};
@@ -52,4 +52,27 @@ test('fee and masks', () => {
   assert.equal(feeOf(10, {feeBps: 100, flatFee: 500}), 10);
   assert.equal(maskName('ravi  kumar'), 'R*** K***');
   assert.equal(maskMobile('+919988556861'), '+91 ••••• 56861');
+});
+
+test('a business gives full details; the GSTIN must hold its PAN and state', () => {
+  const ok = {
+    legalName: 'Gupta Traders',
+    shopName: 'Gupta General Store',
+    businessType: 'Proprietorship',
+    category: 'Kirana',
+    gstin: '09abcde1234f1z5',
+    pan: 'ABCDE1234F',
+    address: '4 Station Road, Charbagh',
+    city: 'Lucknow',
+    state: 'Uttar Pradesh',
+    pincode: '226001',
+    phone: '98765 43210',
+    email: 'shop@example.com',
+  };
+  assert.deepEqual(merchantProblems(ok), {});
+  assert.equal(merchantProblems({...ok, gstin: ''}).gstin, 'Required');
+  assert.match(merchantProblems({...ok, pan: 'ZZZZZ9999Z'}).pan, /inside your GSTIN/);
+  assert.match(merchantProblems({...ok, state: 'Delhi'}).state, /another state/);
+  assert.ok(merchantProblems({...ok, website: 'http://x.com'}).website);
+  assert.ok(merchantProblems({...ok, businessType: 'Gang'}).businessType);
 });

@@ -4950,12 +4950,73 @@ check('AI needs sign-in', (await call('/ai/status')).status === 401);
       })
     ).error?.code === 'NOT_A_SHOP',
   );
-  const applied = await call('/capital/shop/apply', {
-    method: 'POST',
-    token: shop.token,
-    body: {shopName: 'Gupta General Store', category: 'Kirana', address: '4 Station Road, Charbagh', city: 'Lucknow'},
-  });
-  check('capital: a shop asks to join', applied.data?.status === 'requested', applied);
+  const bizPan = `PQRST${n.slice(0, 4)}K`;
+  const company = {
+    legalName: 'Gupta Traders',
+    shopName: 'Gupta General Store',
+    businessType: 'Proprietorship',
+    category: 'Kirana',
+    gstin: `09${bizPan}1Z5`,
+    pan: bizPan,
+    address: '4 Station Road, Charbagh',
+    city: 'Lucknow',
+    state: 'Uttar Pradesh',
+    pincode: '226001',
+    phone: '9876533333',
+    email: 'gupta@example.com',
+    consent: true,
+  };
+  check(
+    'capital: onboarding shows the owner’s Bharat ID',
+    (await call('/capital/shop', {token: shop.token})).data?.owner.bharatId === shop.bharatId,
+  );
+  check(
+    'capital: a person without a Bharat ID cannot onboard',
+    (
+      await call('/capital/shop/apply', {
+        method: 'POST',
+        token: await login(`cap-noid-${Date.now()}@example.com`),
+        body: company,
+      })
+    ).error?.code === 'NEEDS_BHARAT_ID',
+  );
+  check(
+    'capital: the GSTIN must hold the business PAN',
+    /inside your GSTIN/.test(
+      (await call('/capital/shop/apply', {method: 'POST', token: shop.token, body: {...company, pan: 'ZZZZZ9999Z'}}))
+        .error?.message ?? '',
+    ),
+  );
+  check(
+    'capital: the GSTIN state must match',
+    /another state/.test(
+      (await call('/capital/shop/apply', {method: 'POST', token: shop.token, body: {...company, state: 'Delhi'}})).error
+        ?.message ?? '',
+    ),
+  );
+  check(
+    'capital: the terms must be agreed',
+    (await call('/capital/shop/apply', {method: 'POST', token: shop.token, body: {...company, consent: false}}))
+      .status === 400,
+  );
+  const applied = await call('/capital/shop/apply', {method: 'POST', token: shop.token, body: company});
+  check(
+    'capital: details can change until the team decides',
+    (await call('/capital/shop/apply', {method: 'POST', token: shop.token, body: {...company, category: 'Grocery'}}))
+      .data?.category === 'Grocery',
+  );
+  check(
+    'capital: the team sees the company and its owner',
+    (await call(`/capital/staff/merchants?status=requested&q=${company.gstin}`, {token: boss})).data?.[0]?.owner
+      ?.bharatId === shop.bharatId,
+  );
+  check(
+    'capital: a business asks to join with full details',
+    applied.data?.status === 'requested' &&
+      applied.data.gstin === company.gstin &&
+      applied.data.legalName === 'Gupta Traders',
+    applied,
+  );
   check(
     'capital: a customer cannot approve shops',
     (
@@ -4977,6 +5038,11 @@ check('AI needs sign-in', (await call('/ai/status')).status === 401);
     ).data?.status === 'approved',
   );
 
+  check(
+    'capital: an approved business’s details are locked',
+    (await call('/capital/shop/apply', {method: 'POST', token: shop.token, body: company})).error?.code ===
+      'ALREADY_JOINED',
+  );
   const look = (
     await call('/capital/shop/lookup', {
       method: 'POST',

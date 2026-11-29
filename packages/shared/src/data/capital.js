@@ -1,5 +1,7 @@
 // Pirento Capital's rules, shared by the capital service and the web app: the Pirento credit score, the five risk
-// stages, the limit that grows with a person's history, how risky one amount is, fees, and masked details.
+// stages, the limit that grows with a person's history, how risky one amount is, fees, masked details, and what a
+// business gives when it joins Pirento Capital for Business.
+import {STATE_NAMES, gstState, isGstin, stateOfGstin} from '../orders/invoice.js';
 
 export const RISK_STAGES = [
   {stage: 1, name: 'Very low risk', min: 750},
@@ -109,3 +111,106 @@ export const maskName = (name) =>
     .join(' ');
 export const maskMobile = (m) => (m ? `+91 ••••• ${String(m).slice(-5)}` : '');
 export const maskBharatId = (b) => (b ? `•••• •• ${String(b).slice(-4)}` : '');
+
+export const MERCHANT_TYPES = [
+  'Proprietorship',
+  'Partnership',
+  'LLP',
+  'Private Limited',
+  'Public Limited',
+  'Trust or society',
+  'Other',
+];
+
+/**
+ * What a business gives when it joins Pirento Capital for Business, in the order the form asks. The browser shows
+ * these; the capital service checks the same with `merchantProblems`.
+ */
+export const MERCHANT_FIELDS = [
+  {
+    id: 'legalName',
+    label: 'Legal name of the business',
+    group: 'Company',
+    required: true,
+    max: 120,
+    hint: 'As on your GST certificate',
+  },
+  {
+    id: 'shopName',
+    label: 'Shop or trade name',
+    group: 'Company',
+    required: true,
+    max: 80,
+    hint: 'What customers know you by',
+  },
+  {id: 'businessType', label: 'Type of business', group: 'Company', required: true, options: MERCHANT_TYPES},
+  {
+    id: 'category',
+    label: 'What you sell',
+    group: 'Company',
+    required: true,
+    max: 60,
+    hint: 'Kirana, medical, hardware…',
+  },
+  {id: 'gstin', label: 'GSTIN', group: 'Tax', required: true, upper: true, hint: '15 characters'},
+  {
+    id: 'pan',
+    label: 'PAN of the business',
+    group: 'Tax',
+    required: true,
+    upper: true,
+    hint: 'The PAN inside your GSTIN',
+  },
+  {id: 'udyam', label: 'Udyam registration (optional)', group: 'Tax', upper: true, hint: 'UDYAM-XX-00-0000000'},
+  {id: 'address', label: 'Shop address', group: 'Address', required: true, max: 300},
+  {id: 'city', label: 'City', group: 'Address', required: true, max: 60},
+  {id: 'state', label: 'State', group: 'Address', required: true, options: STATE_NAMES},
+  {id: 'pincode', label: 'PIN code', group: 'Address', required: true, hint: '6 digits'},
+  {id: 'phone', label: 'Business mobile', group: 'Contact', required: true, hint: '10 digits'},
+  {id: 'email', label: 'Business email', group: 'Contact', required: true, max: 120},
+  {id: 'website', label: 'Website (optional)', group: 'Contact', max: 200},
+];
+
+const CHECKS = {
+  gstin: (v) => (isGstin(v) ? '' : 'That GSTIN does not look right'),
+  pan: (v) => (/^[A-Z]{5}\d{4}[A-Z]$/.test(v) ? '' : 'Enter a 10-character PAN'),
+  udyam: (v) => (!v || /^UDYAM-[A-Z]{2}-\d{2}-\d{7}$/.test(v) ? '' : 'Udyam numbers look like UDYAM-UP-00-0000000'),
+  state: (v) => (gstState(v) ? '' : 'Pick a state'),
+  pincode: (v) => (/^[1-9]\d{5}$/.test(v) ? '' : 'Enter a 6-digit PIN code'),
+  phone: (v) => (/^[6-9]\d{9}$/.test(v.replace(/^(\+91|0)/, '').replace(/\s/g, '')) ? '' : 'Enter a 10-digit mobile'),
+  email: (v) => (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? '' : 'Enter an email'),
+  website: (v) => (!v || /^https:\/\/[^\s]+\.[^\s]+$/.test(v) ? '' : 'Start it with https://'),
+  businessType: (v) => (MERCHANT_TYPES.includes(v) ? '' : 'Pick a type'),
+};
+
+/** Trims and upper-cases the fields the way they are stored. */
+export const cleanMerchant = (input = {}) =>
+  Object.fromEntries(
+    MERCHANT_FIELDS.map((f) => {
+      const v = String(input[f.id] ?? '')
+        .trim()
+        .replace(/\s+/g, ' ');
+      return [f.id, f.upper ? v.toUpperCase().replace(/\s/g, '') : v];
+    }),
+  );
+
+/** {field: message} for every problem; empty when the details can be sent. The GSTIN must hold the PAN and the state. */
+export function merchantProblems(input) {
+  const m = cleanMerchant(input);
+  const out = {};
+  for (const f of MERCHANT_FIELDS) {
+    const v = m[f.id];
+    if (!v) {
+      if (f.required) out[f.id] = 'Required';
+      continue;
+    }
+    if (f.max && v.length > f.max) out[f.id] = `At most ${f.max} characters`;
+    else if (f.options && !CHECKS[f.id]) out[f.id] = f.options.includes(v) ? '' : 'Pick one';
+    else if (CHECKS[f.id]) out[f.id] = CHECKS[f.id](v);
+    if (!out[f.id]) delete out[f.id];
+  }
+  if (!out.gstin && !out.pan && m.gstin.slice(2, 12) !== m.pan) out.pan = 'This PAN is not the one inside your GSTIN';
+  if (!out.gstin && !out.state && stateOfGstin(m.gstin)?.name !== gstState(m.state)?.name)
+    out.state = 'Your GSTIN is registered in another state';
+  return out;
+}

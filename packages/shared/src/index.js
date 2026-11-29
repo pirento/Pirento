@@ -99,6 +99,10 @@ export {
   maskName,
   safeFor,
   stageName,
+  MERCHANT_TYPES,
+  MERCHANT_FIELDS,
+  cleanMerchant,
+  merchantProblems,
 } from './data/capital.js';
 export {greenCertNo, hasGreenCert, isDonation, parseGreenRef} from './orders/greenCertificate.js';
 export {TERMS_VERSION, MIN_PASSWORD, toPhone, maskPhone, isUsername, passwordProblem} from './account/rules.js';
