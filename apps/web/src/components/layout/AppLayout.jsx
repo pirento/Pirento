@@ -52,6 +52,7 @@ import {
   ShieldPlus,
   Store,
   Users,
+  FileSignature,
 } from 'lucide-react';
 import {PirentoLogo, SiteLogo, hasLogo} from './PirentoLogo';
 import {CommandPalette, openCommandPalette} from './CommandPalette';
@@ -110,6 +111,7 @@ const SECTION_ICONS = {
   autopay: Landmark,
   shop: Store,
   customers: Users,
+  agreement: FileSignature,
   ledger: BookOpen,
   settlements: ReceiptIndianRupee,
   support: LifeBuoy,

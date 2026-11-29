@@ -7,6 +7,7 @@ import {useApi} from '../../lib/api/useApi';
 import {usePageMeta} from '../../lib/page';
 import {useSignedIn} from '../auth/useSignedIn';
 import {AppFrame} from '../products/AppFrame';
+import {Agreement} from './Agreement';
 import {Approvals} from './Approvals';
 import {AutoPay} from './AutoPay';
 import {Bills} from './Bills';
@@ -42,6 +43,7 @@ const SECTIONS = {
   bills: Bills,
   p2p: P2P,
   shops: MyShops,
+  agreement: Agreement,
   insurance: Insurance,
   autopay: AutoPay,
 };

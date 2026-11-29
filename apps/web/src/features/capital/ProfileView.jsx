@@ -2,7 +2,7 @@
 // and the stage for the amount they are about to give.
 import {safeFor, stageName} from '@pirento/shared';
 import {appDashboards} from '../../data/site';
-import {StageMeter, money} from './parts';
+import {StageMeter, day, money} from './parts';
 
 const copy = appDashboards.capital.view;
 
@@ -16,6 +16,9 @@ export function ProfileView({view, amountRupees = 0}) {
           <p className="text-xl font-medium">{view.name || '—'}</p>
           <p className="mt-1 text-sm text-muted">
             {view.mobile} · Bharat ID {view.bharatId} · {view.kycDone ? copy.kyc : copy.noKyc}
+          </p>
+          <p className="mt-1 text-sm text-muted">
+            {copy.agreement(view.agreementUntil && day(view.agreementUntil))} · {copy.insured(view.insured)}
           </p>
         </div>
         <div className="text-right">

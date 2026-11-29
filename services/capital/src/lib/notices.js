@@ -139,3 +139,49 @@ export const toTeam = (big, note, key) =>
     link: '/admin/capital',
     ...(key && {key}),
   });
+
+export const agreementSigned = (a) =>
+  notify(a.userId, {
+    event: 'capital.agreement',
+    brand,
+    label: `Agreement #${a.no}`,
+    big: `Signed · limit ${rupees(a.limit)}`,
+    note: `In force until ${day(a.endsAt)}. Shops and people can now give you udhar up to your limit.`,
+    link: '/capital/dashboard/agreement',
+    once: `capital-agr-signed-${a._id}`,
+  });
+
+export const agreementEnding = (a, ended) =>
+  notify(a.userId, {
+    event: 'capital.agreement',
+    brand,
+    label: `Agreement #${a.no}`,
+    big: ended ? 'Ended' : `Ends ${day(a.endsAt)}`,
+    note: ended
+      ? 'Your credit agreement has ended. Sign the new one to take udhar again; bills already made are still collected.'
+      : 'Sign the new one now so your udhar keeps running.',
+    link: '/capital/dashboard/agreement',
+    once: `capital-agr-${ended ? 'ended' : 'renew'}-${a._id}`,
+  });
+
+export const insuranceBought = (p) =>
+  notify(p.userId, {
+    event: 'capital.insurance',
+    brand,
+    label: `Policy ${p.policyNo}`,
+    big: `${rupees(p.cover)} cover`,
+    note: `Active until ${day(p.expiresOn)}. Premium ${rupees(p.premium)} paid from your wallet.`,
+    link: '/capital/dashboard/insurance',
+    once: `capital-ins-${p._id}`,
+  });
+
+export const insuranceFailed = (p) =>
+  notify(p.userId, {
+    event: 'capital.insurance',
+    brand,
+    label: 'Credit insurance',
+    big: 'Not issued',
+    note: `The insurer did not issue it: ${p.reason}. Your premium of ${rupees(p.premium)} is back in your wallet.`,
+    link: '/capital/dashboard/insurance',
+    once: `capital-ins-failed-${p._id}`,
+  });

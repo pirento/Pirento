@@ -106,7 +106,12 @@ export const ROUTES = [
     Page: page(() => import('../features/business/BusinessDashboard'), 'BusinessDashboard'),
   },
 
-  // Pirento Capital for Business: the console where a business onboards and gives udhar (apart from a person's Capital)
+  // Pirento Capital for Business: its public page with the request form, and the console where a business goes live
+  // and gives udhar (apart from a person's Capital)
+  {
+    path: '/capital/business',
+    Page: page(() => import('../features/capital/business/RequestPage'), 'CapitalBusinessRequest'),
+  },
   {
     path: '/capital/business/dashboard',
     layout: 'app',

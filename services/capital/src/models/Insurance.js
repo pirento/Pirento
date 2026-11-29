@@ -1,32 +1,32 @@
-// A person's credit insurance policy, uploaded by them and checked by the team. Needed for big amounts.
+// A borrower's credit insurance, bought through Pirento Capital from the insurer's API (lib/insurer.js). Everyone
+// who takes udhar needs an active policy whose cover is at least what they owe.
 import mongoose from 'mongoose';
 
+/** pending: premium taken, the insurer not answered yet (issued again with the same reference) · active · failed. */
 export const Insurance = mongoose.model(
   'Insurance',
   new mongoose.Schema(
     {
       userId: {type: String, required: true, index: true},
       insurer: {type: String, required: true},
-      policyNo: {type: String, required: true},
+      quoteId: {type: String, required: true},
+      policyNo: String,
       cover: {type: Number, required: true}, // paise
-      expiresOn: {type: Date, required: true},
-      file: {
-        _id: false,
-        name: String,
-        mimeType: String,
-        size: Number,
-        iv: Buffer,
-        tag: Buffer,
-        data: Buffer,
-        blobKey: String,
-      },
-      status: {type: String, enum: ['submitted', 'verified', 'rejected'], default: 'submitted', index: true},
+      premium: {type: Number, required: true}, // paise, taken from the wallet
+      startsOn: Date,
+      expiresOn: Date,
+      status: {type: String, enum: ['pending', 'active', 'failed'], default: 'pending', index: true},
       reason: {type: String, default: ''},
     },
     {timestamps: true},
   ),
 );
 
-/** Verified and not expired. */
-export const insured = (userId, now = new Date()) =>
-  Insurance.exists({userId, status: 'verified', expiresOn: {$gt: now}}).then(Boolean);
+/** The largest cover among the person's active policies (0 with none). */
+export async function coverOf(userId, now = new Date()) {
+  const p = await Insurance.findOne({userId, status: 'active', expiresOn: {$gt: now}})
+    .sort({cover: -1})
+    .lean();
+  return p?.cover ?? 0;
+}
+export const insured = (userId) => coverOf(userId).then((c) => c > 0);

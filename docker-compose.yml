@@ -171,7 +171,9 @@ services:
       AUTH_URL: http://auth:4001 # finding customers, OTP codes
       WALLET_URL: http://wallet:4002 # bills and P2P udhar move wallet money
       IDENTITY_URL: http://identity:4005 # live KYC, the PIN, the hold on a default
-      CAPITAL_FILE_KEY: ${CAPITAL_FILE_KEY:?set CAPITAL_FILE_KEY in .env}
+      INSURER_URL: ${INSURER_URL:-} # credit insurance every borrower buys through Capital
+      INSURER_KEY: ${INSURER_KEY:-}
+      INSURER_NAME: ${INSURER_NAME:-}
       CAPITAL_LENDING: ${CAPITAL_LENDING:-off} # udhar, bills and P2P; set on once legal has signed off
       DIGIO_NACH_CONFIG: ${DIGIO_NACH_CONFIG:-}
     depends_on: [mongo]

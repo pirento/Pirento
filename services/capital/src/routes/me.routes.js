@@ -1,9 +1,9 @@
 // A signed-in person's own Capital: their credit profile, entries to approve, bills to sign and pay, their shops,
-// bank auto-pay and insurance.
+// bank auto-pay, credit insurance bought through Pirento, and the yearly credit agreement.
 import {Router} from 'express';
 import {z} from 'zod';
-import {ApiError, badInput, callService, conflict, notFound, sealFile, validate} from '@pirento/shared/server';
-import {config, mandateOn} from '../config.js';
+import {ApiError, badInput, callService, conflict, notFound, validate} from '@pirento/shared/server';
+import {config, insurerOn, mandateOn} from '../config.js';
 import {checkEsign, documentOf, signWithPin, startEsign} from '../lib/bills.js';
 import {collectOne} from '../lib/collect.js';
 import {createMandate, mandateStatus} from '../lib/digio.js';
@@ -11,7 +11,10 @@ import {checkPin} from '../lib/money.js';
 import {refresh, takeLimit} from '../lib/profile.js';
 import {Bill} from '../models/Bill.js';
 import {Entry} from '../models/Entry.js';
+import {Agreement, activeAgreement} from '../models/Agreement.js';
 import {Insurance} from '../models/Insurance.js';
+import {agreementLines, canRenew, checkAgreement, startAgreement} from '../lib/agreement.js';
+import {buy, quoteFor, settlePending} from '../lib/insurance.js';
 import {Link} from '../models/Link.js';
 import {Loan} from '../models/Loan.js';
 import {Mandate} from '../models/Mandate.js';
@@ -28,23 +31,27 @@ export const lendingOpen = () => {
 /** The person's whole Capital page in one call. */
 meRoutes.get('/me', async (req, res) => {
   const userId = req.user.sub;
-  const [profile, entries, bills, links, loans, mandate, insurance, merchant, s] = await Promise.all([
-    refresh(userId),
-    Entry.find({customerId: userId}).sort({createdAt: -1}).limit(100).lean(),
-    Bill.find({$or: [{customerId: userId}, {payeeId: userId}]})
-      .sort({createdAt: -1})
-      .limit(60)
-      .lean(),
-    Link.find({customerId: userId, status: 'active'}).lean(),
-    Loan.find({$or: [{lenderId: userId}, {borrowerId: userId}]})
-      .sort({createdAt: -1})
-      .limit(60)
-      .lean(),
-    Mandate.findOne({userId}, {token: 0}).lean(),
-    Insurance.find({userId}, {file: 0}).sort({createdAt: -1}).lean(),
-    Merchant.findOne({userId}).lean(),
-    settings(),
-  ]);
+  await settlePending(userId);
+  const [profile, entries, bills, links, loans, mandate, insurance, merchant, s, agreement, agreements] =
+    await Promise.all([
+      refresh(userId),
+      Entry.find({customerId: userId}).sort({createdAt: -1}).limit(100).lean(),
+      Bill.find({$or: [{customerId: userId}, {payeeId: userId}]})
+        .sort({createdAt: -1})
+        .limit(60)
+        .lean(),
+      Link.find({customerId: userId, status: 'active'}).lean(),
+      Loan.find({$or: [{lenderId: userId}, {borrowerId: userId}]})
+        .sort({createdAt: -1})
+        .limit(60)
+        .lean(),
+      Mandate.findOne({userId}, {token: 0}).lean(),
+      Insurance.find({userId}).sort({createdAt: -1}).limit(20).lean(),
+      Merchant.findOne({userId}).lean(),
+      settings(),
+      activeAgreement(userId),
+      Agreement.find({userId, status: 'signed'}, {sign: 0}).sort({startsAt: -1}).limit(10).lean(),
+    ]);
   const shopIds = [...new Set([...links.map((l) => l.merchantId), ...entries.map((e) => e.merchantId)])];
   const shops = Object.fromEntries(
     (await Merchant.find({_id: {$in: shopIds}}, {shopName: 1, city: 1}).lean()).map((m) => [String(m._id), m]),
@@ -62,10 +69,14 @@ meRoutes.get('/me', async (req, res) => {
       loans: loans.map((l) => ({...l, mine: l.lenderId === userId ? 'lent' : 'borrowed'})),
       mandate,
       insurance,
+      insurerOn: insurerOn(),
+      agreement,
+      agreements,
+      canSign: canRenew(agreement, profile.limit),
       merchant,
       settings: {
         esignAbove: s.esignAbove,
-        insuranceAbove: s.insuranceAbove,
+        agreementFee: s.agreementFee,
         graceDays: s.graceDays,
         feeBps: s.feeBps,
         flatFee: s.flatFee,
@@ -183,38 +194,46 @@ meRoutes.post('/mandate/check', async (req, res) => {
   res.json({data: {status: r.status}});
 });
 
-const MAX_FILE = 4 * 1024 * 1024;
+/** A year of credit cover: the premium the insurer asks, before buying. */
+meRoutes.get('/insurance/quote', async (req, res) => {
+  const cover = Math.round(Number(req.query.coverRupees) * 100);
+  if (!Number.isInteger(cover) || cover < 100_000 || cover > 10_000_000_000)
+    throw badInput('Pick cover between ₹1,000 and ₹10 crore');
+  res.json({data: await quoteFor(req.user.sub, cover)});
+});
 
-/** Adds an insurance policy for the team to check. The document is sealed at rest. */
-meRoutes.post(
-  '/insurance',
-  validate(
-    z.object({
-      insurer: z.string().trim().min(2).max(80),
-      policyNo: z.string().trim().min(3).max(40),
-      coverRupees: z.number().int().min(1000).max(100_000_000),
-      expiresOn: z.coerce.date(),
-      file: z.object({
-        name: z.string().max(120),
-        mimeType: z.enum(['application/pdf', 'image/jpeg', 'image/png']),
-        data: z.string().max(Math.ceil((MAX_FILE * 4) / 3) + 4),
-      }),
-    }),
-  ),
-  async (req, res) => {
-    const {insurer, policyNo, coverRupees, expiresOn, file} = req.body;
-    if (expiresOn <= new Date()) throw badInput('This policy has already expired');
-    const plain = Buffer.from(file.data, 'base64');
-    if (!plain.length || plain.length > MAX_FILE) throw badInput('The document must be a PDF or photo up to 4 MB');
-    const sealed = await sealFile(config.fileKey, plain, 'capital-insurance');
-    const doc = await Insurance.create({
-      userId: req.user.sub,
-      insurer,
-      policyNo,
-      cover: coverRupees * 100,
-      expiresOn,
-      file: {name: file.name, mimeType: file.mimeType, size: plain.length, ...sealed},
-    });
-    res.status(201).json({data: {_id: doc._id, status: doc.status}});
-  },
-);
+/** Buys the quoted cover: the premium from the wallet, confirmed with the Bharat ID PIN. */
+meRoutes.post('/insurance', validate(z.object({quoteId: z.string().min(1).max(80), pin})), async (req, res) => {
+  await checkPin(req.user.sub, req.body.pin);
+  const policy = await buy(req.user.sub, req.body.quoteId);
+  res.status(policy.status === 'active' ? 201 : 202).json({data: policy});
+});
+
+/** The yearly credit agreement: the words to read, then Aadhaar eSign with an e-stamp on Digio. */
+meRoutes.get('/agreement', async (req, res) => {
+  const userId = req.user.sub;
+  const [holder, s, p, policy] = await Promise.all([
+    callService(config.identityUrl, '/internal/capital-profile', {userId}),
+    settings(),
+    refresh(userId),
+    Insurance.findOne({userId, status: 'active', expiresOn: {$gt: new Date()}})
+      .sort({cover: -1})
+      .lean(),
+  ]);
+  const draft = {no: 'to be numbered', limit: p.limit};
+  res.json({
+    data: {
+      lines: agreementLines({agreement: draft, holder, settings: s, policyNo: policy?.policyNo ?? '—'}),
+      fee: s.agreementFee,
+    },
+  });
+});
+
+meRoutes.post('/agreement', async (req, res) => {
+  lendingOpen();
+  res.json({data: await startAgreement(req.user.sub)});
+});
+
+meRoutes.post('/agreement/check', async (req, res) => {
+  res.json({data: {signed: Boolean(await checkAgreement(req.user.sub))}});
+});

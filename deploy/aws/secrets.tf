@@ -2,7 +2,7 @@
 # The encryption keys are made once and must never change: stored data (vault files, KYC media, order documents,
 # resumes) cannot be read without them, so they are protected from `terraform destroy`.
 locals {
-  generated = ["JWT_SECRET", "INTERNAL_KEY", "VAULT_ENCRYPTION_KEY", "KYC_ENCRYPTION_KEY", "ORDERS_FILE_KEY", "LEARNING_FILE_KEY", "CAPITAL_FILE_KEY"]
+  generated = ["JWT_SECRET", "INTERNAL_KEY", "VAULT_ENCRYPTION_KEY", "KYC_ENCRYPTION_KEY", "ORDERS_FILE_KEY", "LEARNING_FILE_KEY"]
   # Filled in by the owner in the console after the first apply (README.md, step 4). Leave a value empty to
   # keep that feature off.
   manual = [
@@ -10,6 +10,7 @@ locals {
     "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET",
     "RAZORPAYX_KEY_ID", "RAZORPAYX_KEY_SECRET", "RAZORPAYX_ACCOUNT_NUMBER", "RAZORPAYX_WEBHOOK_SECRET",
     "DIGIO_CLIENT_ID", "DIGIO_CLIENT_SECRET", "DIGIO_WEBHOOK_SECRET",
+    "INSURER_KEY", # Pirento Capital credit insurance
   ]
 }
 

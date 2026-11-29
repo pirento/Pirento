@@ -2,7 +2,6 @@
 // safe to give, add udhar for them to approve, and see the ledger and settlements.
 import {Router} from 'express';
 import {z} from 'zod';
-import {MERCHANT_FIELDS, cleanMerchant, merchantProblems} from '@pirento/shared';
 import {ApiError, callService, conflict, notFound, validate} from '@pirento/shared/server';
 import {config} from '../config.js';
 import {finishCheck, startCheck, tokenized} from '../lib/lookup.js';
@@ -12,59 +11,47 @@ import {Entry} from '../models/Entry.js';
 import {Link} from '../models/Link.js';
 import {Merchant} from '../models/Merchant.js';
 import {lendingOpen} from './me.routes.js';
+import {detailsOf, detailsProblem, gstinFree} from './business.routes.js';
 
 export const shopRoutes = Router();
 
 /**
- * Onboarding: the owner's issued Bharat ID and the company's full details, checked the same way as the form
- * (merchantProblems). They may change them while the team has not decided, and send them again after a rejection.
+ * Onboarding from the console. With no business yet (or a request turned down), it is a request, as from the public
+ * page. Once the team approved the request (invited), it is the live review: the details again, the owner's issued
+ * Bharat ID and the terms. Details can change until the team decides; an approved business's are locked.
  */
 shopRoutes.post('/shop/apply', validate(z.object({consent: z.literal(true)}).passthrough()), async (req, res) => {
   const userId = req.user.sub;
-  const problems = merchantProblems(req.body);
-  if (Object.keys(problems).length) {
-    const [field, message] = Object.entries(problems)[0];
-    throw new ApiError(400, 'BAD_DETAILS', `${MERCHANT_FIELDS.find((f) => f.id === field).label}: ${message}`);
+  const problem = detailsProblem(req.body);
+  if (problem) throw new ApiError(400, 'BAD_DETAILS', problem);
+  const details = detailsOf(req.body);
+  const existing = await Merchant.findOne({userId}).lean();
+  if (['approved', 'paused'].includes(existing?.status))
+    throw conflict('ALREADY_JOINED', 'Your business is already approved. Write to support to change its details.');
+  await gstinFree(details.gstin, existing?._id);
+  const live = Boolean(existing?.invitedAt);
+  let owner;
+  if (live) {
+    const id = await callService(config.identityUrl, '/internal/capital-profile', {userId});
+    if (id.status !== 'approved')
+      throw conflict('NEEDS_BHARAT_ID', 'Get your Bharat ID first; a business goes live with it');
+    owner = {name: id.name, bharatId: id.bharatId};
   }
-  const id = await callService(config.identityUrl, '/internal/capital-profile', {userId});
-  if (id.status !== 'approved') throw conflict('NEEDS_BHARAT_ID', 'Get your Bharat ID first; businesses join with it');
-  const details = cleanMerchant(req.body);
-  details.phone = details.phone.replace(/^(\+91|0)/, '').replace(/\s/g, '');
-  if (await Merchant.exists({gstin: details.gstin, userId: {$ne: userId}, status: {$ne: 'rejected'}}))
-    throw conflict('GSTIN_TAKEN', 'Another account has already joined with this GSTIN');
-  const m = await Merchant.findOneAndUpdate(
-    {userId, status: {$in: ['requested', 'rejected']}},
-    {
-      $set: {
-        ...details,
-        owner: {name: id.name, bharatId: id.bharatId},
-        consentAt: new Date(),
-        submittedAt: new Date(),
-        status: 'requested',
-        reason: '',
-      },
-    },
-    {new: true},
-  )
-    .then(
-      (doc) =>
-        doc ??
-        Merchant.create({
-          userId,
-          ...details,
-          owner: {name: id.name, bharatId: id.bharatId},
-          consentAt: new Date(),
-          submittedAt: new Date(),
-        }),
-    )
-    .catch((err) => {
-      if (err.code === 11000)
-        throw conflict('ALREADY_JOINED', 'Your business is already approved. Write to support to change its details.');
-      throw err;
-    });
+  const set = {
+    ...details,
+    ...(owner && {owner}),
+    consentAt: new Date(),
+    submittedAt: new Date(),
+    reason: '',
+    status: live ? 'live_review' : 'requested',
+  };
+  const m = existing
+    ? await Merchant.findOneAndUpdate({_id: existing._id, status: existing.status}, {$set: set}, {new: true})
+    : await Merchant.create({userId, ...set});
+  if (!m) throw conflict('CHANGED', 'Your business was just updated. Look again.');
   toTeam(
-    'New business',
-    `${m.legalName} (${m.shopName}) asks to give udhar through Capital.`,
+    live ? 'Business ready to go live' : 'New business request',
+    `${m.legalName} (${m.shopName}) ${live ? 'sent its details with the owner’s Bharat ID.' : 'asks to join Capital for Business.'}`,
     `capital-merchant-${m._id}`,
   );
   res.status(201).json({data: m});
@@ -132,6 +119,8 @@ shopRoutes.post(
     const amount = Math.round(req.body.amountRupees * 100);
     const view = await tokenized(link.customerId, amount);
     if (view.idStatus !== 'approved') throw conflict('ID_NOT_LIVE', 'This customer has no live Bharat ID');
+    if (!view.agreementUntil)
+      throw conflict('NO_AGREEMENT', 'This customer has not signed a Pirento Capital agreement yet');
     if (!view.quote.ok) throw conflict('OVER_LIMIT', `Safe up to ${view.safeUpTo / 100} rupees just now`);
     const entry = await Entry.create({
       linkId: String(link._id),

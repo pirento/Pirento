@@ -48,6 +48,7 @@ app.use('/api/auth/otp', limit('otp', 15 * 60_000, config.otpRequestsPer15Min));
 // The contact form needs no account, so it gets its own, tighter limit.
 app.use('/api/support/enquiries', limit('enquiry', 15 * 60_000, config.enquiriesPer15Min));
 app.use('/api/identity/business/requests', limit('bizreq', 15 * 60_000, config.enquiriesPer15Min));
+app.use('/api/capital/business/requests', limit('capreq', 15 * 60_000, config.enquiriesPer15Min));
 // The Bharat ID check page sends codes and takes PINs, so it gets the sign-in limit too.
 app.use('/api/identity/authorize', limit('authorize', 15 * 60_000, config.otpRequestsPer15Min));
 

@@ -11,6 +11,13 @@ const copy = appDashboards.capital.overview;
 
 export function Overview({d}) {
   const p = d.profile;
+  const now = new Date();
+  const done = {
+    id: p.idStatus === 'approved',
+    insurance: d.insurance.some((x) => x.status === 'active' && new Date(x.expiresOn) > now),
+    agreement: Boolean(d.agreement),
+  };
+  const ready = copy.ready.steps.map((s) => ({...s, done: done[s.id]}));
   const next = d.bills
     .filter((b) => b.mine && ['open', 'signed', 'collecting', 'defaulted'].includes(b.status))
     .sort((a, b) => new Date(a.dueAt) - new Date(b.dueAt))[0];
@@ -26,6 +33,30 @@ export function Overview({d}) {
             {copy.toId}
           </Link>
         </p>
+      )}
+      {!ready.every((r) => r.done) && (
+        <section aria-label={copy.ready.label} className="rounded-[22px] border border-rule p-6 md:p-8" data-reveal>
+          <p className="eyebrow">{copy.ready.label}</p>
+          <h2 className="mt-4 text-[clamp(1.4rem,2.2vw,1.9rem)] leading-[1.1]">
+            {copy.ready.title.replace(' / ', ' ')}
+          </h2>
+          <ol className="mt-6 border-t border-rule">
+            {ready.map((r, i) => (
+              <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-rule py-3">
+                <span>
+                  {i + 1}. {r.text}
+                </span>
+                {r.done ? (
+                  <StatusTag status="verified" />
+                ) : (
+                  <Link to={r.to} className="underline">
+                    {copy.ready.open}
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ol>
+        </section>
       )}
       <DashSection n={1} id="credit" label={copy.credit.label} title={copy.credit.title}>
         <StatsRow

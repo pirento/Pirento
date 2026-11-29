@@ -2,13 +2,14 @@
 // otherwise their Capital data goes, and bills stay as the ledger, tied only to the anonymous account id.
 import {Router} from 'express';
 import {z} from 'zod';
-import {conflict, dropFiles, requireInternal, validate} from '@pirento/shared/server';
+import {conflict, requireInternal, validate} from '@pirento/shared/server';
 import {makeMonthBills} from '../lib/bills.js';
 import {runCollection} from '../lib/collect.js';
+import {remindAgreements} from '../lib/agreement.js';
 import {Bill} from '../models/Bill.js';
 import {Check} from '../models/Check.js';
 import {Entry} from '../models/Entry.js';
-import {Insurance} from '../models/Insurance.js';
+import {Agreement} from '../models/Agreement.js';
 import {Link} from '../models/Link.js';
 import {Loan} from '../models/Loan.js';
 import {Mandate} from '../models/Mandate.js';
@@ -27,11 +28,10 @@ internalRoutes.post('/internal/forget', user, async (req, res) => {
     throw conflict('CAPITAL_OPEN', 'A Pirento Capital bill is still open. Settle it before deleting the account.');
   if (await Entry.exists({customerId: userId, status: 'approved', billId: null}))
     throw conflict('CAPITAL_OPEN', 'This month’s Pirento Capital udhar is not billed yet. Settle it before deleting.');
-  const files = await Insurance.find({userId}, {'file.blobKey': 1}).lean();
-  await dropFiles(files.map((f) => f.file).filter(Boolean));
   const shop = await Merchant.findOne({userId}, {_id: 1}).lean();
   await Promise.all([
-    Insurance.deleteMany({userId}),
+    // Policies and agreements stay as records (the insurer's and the signed contract), ended where still running.
+    Agreement.updateMany({userId, status: 'requested'}, {$set: {status: 'cancelled'}}),
     Mandate.deleteMany({userId}),
     Profile.deleteMany({userId}),
     Check.deleteMany({$or: [{byUserId: userId}, {targetId: userId}]}),
@@ -70,5 +70,6 @@ internalRoutes.post('/internal/assistant', user, async (req, res) => {
 internalRoutes.post('/internal/run-jobs', validate(z.object({at: z.coerce.date()})), async (req, res) => {
   const made = await makeMonthBills(req.body.at);
   await runCollection(req.body.at);
+  await remindAgreements(req.body.at);
   res.json({data: {made}});
 });

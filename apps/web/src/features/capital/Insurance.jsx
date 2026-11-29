@@ -1,105 +1,113 @@
-// Capital → Insurance: the policy that big amounts need. The person uploads it; the team checks it by hand.
+// Capital → Insurance: the credit cover every borrower needs, bought through Pirento Capital from its insurer. A
+// quote for the cover, the premium from the wallet with the PIN, the policy issued by the insurer.
 import {useState} from 'react';
+import {Link} from 'react-router-dom';
 import {Button} from '../../components/ui/Button';
 import {DashSection} from '../../components/ui/DashSection';
 import {Field} from '../../components/ui/Field';
 import {Tag} from '../../components/ui/Tag';
 import {appDashboards} from '../../data/site';
 import {api} from '../../lib/api/client';
-import {Note, StatusTag, day, money} from './parts';
+import {Note, PinForm, day, money} from './parts';
 
 const copy = appDashboards.capital.insurance;
-const toBase64 = (file) =>
-  new Promise((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(String(r.result).split(',')[1]);
-    r.onerror = () => reject(new Error('Could not read the file'));
-    r.readAsDataURL(file);
-  });
 
 export function Insurance({d, reload}) {
-  const [form, setForm] = useState({insurer: '', policyNo: '', cover: '', expiresOn: ''});
-  const [file, setFile] = useState(null);
-  const [busy, setBusy] = useState(false);
+  const [cover, setCover] = useState(String(Math.max(10000, Math.ceil(d.profile.limit / 100 / 1000) * 1000)));
+  const [quote, setQuote] = useState(null);
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
-  const set = (k) => (e) => setForm((f) => ({...f, [k]: e.target.value}));
-  const submit = async (e) => {
+  const ask = async (e) => {
     e.preventDefault();
     setError('');
-    if (!file || file.size > 4 * 1024 * 1024) return setError(copy.fileSize);
-    setBusy(true);
+    setNote('');
     try {
-      await api('/capital/insurance', {
-        method: 'POST',
-        body: {
-          insurer: form.insurer,
-          policyNo: form.policyNo,
-          coverRupees: Number(form.cover),
-          expiresOn: form.expiresOn,
-          file: {name: file.name, mimeType: file.type, data: await toBase64(file)},
-        },
-      });
-      setNote(copy.sent);
-      setForm({insurer: '', policyNo: '', cover: '', expiresOn: ''});
-      setFile(null);
-      reload();
+      setQuote(await api(`/capital/insurance/quote?coverRupees=${Number(cover)}`));
     } catch (err) {
       setError(err.message);
-    } finally {
-      setBusy(false);
     }
   };
+  const buy = async (pin) => {
+    const p = await api('/capital/insurance', {method: 'POST', body: {quoteId: quote.quoteId, pin}});
+    setNote(p.status === 'active' ? copy.bought : copy.pending);
+    setQuote(null);
+    reload();
+  };
+  const active = d.insurance.filter((p) => p.status === 'active' && new Date(p.expiresOn) > new Date());
   return (
     <>
       <DashSection n={1} id="why" label={copy.why.label} title={copy.why.title}>
-        <p className="body max-w-2xl">{copy.why.body(money(d.settings.insuranceAbove))}</p>
-        <p className="mt-4 flex flex-wrap items-center gap-3 text-sm text-muted">
-          {copy.why.buy} <Tag>Expected</Tag>
-        </p>
+        <p className="body max-w-2xl">{copy.why.body}</p>
+        {active.length === 0 && <p className="mt-4 font-medium">⚠ {copy.why.none}</p>}
       </DashSection>
-      <DashSection n={2} id="mine" label={copy.mine.label} title={copy.mine.title}>
+      <DashSection n={2} id="buy" label={copy.buy.label} title={copy.buy.title}>
+        {!d.insurerOn ? (
+          <p className="body flex flex-wrap items-center gap-3 text-muted">
+            {copy.buy.off} <Tag>Expected</Tag>
+          </p>
+        ) : quote ? (
+          <div className="max-w-xl space-y-5 rounded-[22px] border border-rule p-6 md:p-8">
+            <dl className="grid grid-cols-2 gap-4">
+              <div>
+                <dt className="eyebrow">{copy.buy.cover}</dt>
+                <dd className="num mt-2 text-2xl">{money(quote.cover)}</dd>
+              </div>
+              <div>
+                <dt className="eyebrow">{copy.buy.premium}</dt>
+                <dd className="num mt-2 text-2xl">{money(quote.premium)}</dd>
+              </div>
+            </dl>
+            <p className="text-sm text-muted">{copy.buy.terms}</p>
+            <PinForm label={copy.buy.pay} onSubmit={buy} />
+            <Button variant="outline" onClick={() => setQuote(null)}>
+              {copy.buy.other}
+            </Button>
+          </div>
+        ) : (
+          <form onSubmit={ask} className="max-w-md space-y-4">
+            <Field
+              label={copy.buy.howMuch}
+              type="number"
+              min="1000"
+              step="1000"
+              required
+              value={cover}
+              onChange={(e) => setCover(e.target.value)}
+            />
+            <Button type="submit" variant="accent">
+              {copy.buy.quote}
+            </Button>
+          </form>
+        )}
+        <div className="mt-4 space-y-2">
+          <Note error={error} note={note} />
+          {/balance/i.test(error) && (
+            <Link to="/capital/dashboard/wallet" className="text-sm underline">
+              {copy.topUp}
+            </Link>
+          )}
+        </div>
+      </DashSection>
+      <DashSection n={3} id="mine" label={copy.mine.label} title={copy.mine.title}>
         {d.insurance.length === 0 && <p className="body text-muted">{copy.mine.empty}</p>}
         <ul className="border-t border-rule">
           {d.insurance.map((p) => (
             <li key={p._id} className="flex flex-wrap items-center justify-between gap-3 border-b border-rule py-4">
               <span>
                 <span className="block font-medium">
-                  {p.insurer} · {p.policyNo}
+                  {p.insurer}
+                  {p.policyNo && ` · ${p.policyNo}`}
                 </span>
                 <span className="text-sm text-muted">
-                  {copy.mine.cover(money(p.cover), day(p.expiresOn))}
+                  {p.expiresOn ? copy.mine.cover(money(p.cover), day(p.expiresOn)) : money(p.cover)} ·{' '}
+                  {copy.mine.premium(money(p.premium))}
                   {p.reason && ` · ${p.reason}`}
                 </span>
               </span>
-              <StatusTag status={p.status} />
+              <Tag tone={p.status === 'active' ? 'accent' : 'rule'}>{copy.mine.status[p.status]}</Tag>
             </li>
           ))}
         </ul>
-      </DashSection>
-      <DashSection n={3} id="add" label={copy.add.label} title={copy.add.title}>
-        <form onSubmit={submit} className="grid max-w-2xl gap-4 sm:grid-cols-2">
-          <Field label={copy.add.insurer} required value={form.insurer} onChange={set('insurer')} />
-          <Field label={copy.add.policyNo} required value={form.policyNo} onChange={set('policyNo')} />
-          <Field label={copy.add.cover} type="number" min="1000" required value={form.cover} onChange={set('cover')} />
-          <Field label={copy.add.expires} type="date" required value={form.expiresOn} onChange={set('expiresOn')} />
-          <label className="block sm:col-span-2">
-            <span className="text-sm font-medium">{copy.add.file}</span>
-            <input
-              type="file"
-              required
-              accept="application/pdf,image/jpeg,image/png"
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-              className="mt-2 block w-full text-sm"
-            />
-          </label>
-          <div className="space-y-3 sm:col-span-2">
-            <Note error={error} note={note} />
-            <Button type="submit" variant="accent" disabled={busy}>
-              {busy ? copy.add.sending : copy.add.send}
-            </Button>
-          </div>
-        </form>
       </DashSection>
     </>
   );

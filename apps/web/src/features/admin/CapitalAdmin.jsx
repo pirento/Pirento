@@ -7,7 +7,7 @@ import {StatsRow} from '../../components/ui/Blocks';
 import {Button} from '../../components/ui/Button';
 import {chip} from '../../components/ui/chip';
 import {Field} from '../../components/ui/Field';
-import {api, authFetch} from '../../lib/api/client';
+import {api} from '../../lib/api/client';
 import {useSession} from '../../lib/api/session';
 import {useApi} from '../../lib/api/useApi';
 import {formatDate, inr} from '../../lib/format';
@@ -18,7 +18,7 @@ const TABS = [
   ['overview', 'Overview'],
   ['shops', 'Businesses'],
   ['bills', 'Bills and defaults'],
-  ['insurance', 'Insurance'],
+  ['insurance', 'Insurance and agreements'],
   ['settings', 'Settings'],
 ];
 
@@ -33,9 +33,10 @@ function Overview() {
       <StatsRow
         compact
         stats={[
-          {value: String(d.shops.requested ?? 0), label: 'businesses to approve'},
+          {value: String((d.shops.requested ?? 0) + (d.shops.live_review ?? 0)), label: 'businesses to decide'},
           {value: String(d.shops.approved ?? 0), label: 'businesses approved'},
-          {value: String(d.insuranceToCheck), label: 'policies to check'},
+          {value: String(d.agreements), label: 'agreements in force'},
+          {value: String(d.insurancePending), label: 'policies the insurer has not issued'},
           {value: money(d.open.paise), label: `open · ${d.open.n} bills`},
           {value: money(d.paid.paise), label: `collected · ${d.paid.n} bills`},
           {value: money(d.defaulted.paise), label: `defaulted · ${d.defaulted.n} bills`},
@@ -79,15 +80,22 @@ function Shops() {
   const [status, setStatus] = useState('requested');
   const [q, setQ] = useState('');
   const list = useApi(`/capital/staff/merchants?status=${status}&q=${encodeURIComponent(q)}`);
+  // Each status, and what the team may do there (the service moves it one step).
   const actions = {
     requested: [
-      {label: 'Approve', send: {action: 'approve'}},
+      {label: 'Approve request', send: {action: 'approve'}},
+      {label: 'Reject', send: {action: 'reject'}, needsReason: true},
+    ],
+    invited: [],
+    live_review: [
+      {label: 'Approve live', send: {action: 'approve'}},
       {label: 'Reject', send: {action: 'reject'}, needsReason: true},
     ],
     approved: [{label: 'Pause', send: {action: 'pause'}, needsReason: true}],
     paused: [{label: 'Approve again', send: {action: 'approve'}}],
     rejected: [],
   };
+  const tabLabel = {live_review: 'live review', invited: 'invited (owner to finish)'};
   const small = (lines) => (
     <span className="block space-y-0.5">
       {lines.filter(Boolean).map((l, i) => (
@@ -109,7 +117,7 @@ function Shops() {
               onClick={() => setStatus(s)}
               className={chip(status === s)}
             >
-              {s}
+              {tabLabel[s] ?? s}
             </button>
           ))}
         </div>
@@ -118,7 +126,9 @@ function Shops() {
         </div>
       </div>
       <p className="text-sm text-muted">
-        Check the GSTIN on the GST portal: the legal name, state and status must match before you approve.
+        Approving a request makes or finds the owner’s account and sends a sign-in link by email and SMS. The owner then
+        adds their Bharat ID for the live review. Check the GSTIN on the GST portal (legal name, state, active) at both
+        steps.
       </p>
       <DataTable
         error={list.error}
@@ -138,7 +148,7 @@ function Shops() {
           },
           {label: 'Tax', cell: (m) => small([`GSTIN ${m.gstin || '—'}`, m.pan && `PAN ${m.pan}`, m.udyam])},
           {label: 'Address', cell: (m) => small([m.address, [m.city, m.state, m.pincode].filter(Boolean).join(', ')])},
-          {label: 'Contact', cell: (m) => small([m.phone, m.email, m.website])},
+          {label: 'Contact', cell: (m) => small([m.contactName, m.phone, m.email, m.website])},
           {label: 'Owner', cell: (m) => small([m.owner?.name, m.owner?.bharatId && `Bharat ID ${m.owner.bharatId}`])},
           {
             label: 'Action',
@@ -235,53 +245,74 @@ function Bills() {
   );
 }
 
+const INS = [
+  ['active', 'Active'],
+  ['pending', 'Not issued yet'],
+  ['failed', 'Failed'],
+];
+
 function Insurance() {
-  const list = useApi('/capital/staff/insurance?status=submitted');
-  const open = async (p) => {
-    const res = await authFetch(`/api/capital/staff/insurance/${p._id}/file`);
-    if (!res.ok) return;
-    window.open(URL.createObjectURL(await res.blob()), '_blank', 'noopener');
-  };
+  const [status, setStatus] = useState('active');
+  const list = useApi(`/capital/staff/insurance?status=${status}`);
+  const agreements = useApi('/capital/staff/agreements');
   return (
-    <DataTable
-      error={list.error}
-      rows={list.data}
-      empty="No policy waits to be checked."
-      columns={[
-        {label: 'Sent', cell: (p) => formatDate(p.createdAt)},
-        {label: 'Insurer', cell: (p) => `${p.insurer} · ${p.policyNo}`},
-        {label: 'Cover', right: true, cell: (p) => money(p.cover)},
-        {label: 'Expires', cell: (p) => formatDate(p.expiresOn)},
-        {
-          label: 'Document',
-          cell: (p) => (
-            <button type="button" onClick={() => open(p)} className="underline">
-              Open
+    <div className="space-y-10">
+      <div className="space-y-4">
+        <h2 className="text-2xl">Credit insurance</h2>
+        <p className="text-sm text-muted">
+          Bought by borrowers through Capital from the insurer’s API. A policy not issued yet is tried again with the
+          same reference on the person’s next visit; a refused one has its premium returned to the wallet.
+        </p>
+        <div role="tablist" aria-label="Status" className="flex flex-wrap gap-2">
+          {INS.map(([id, label]) => (
+            <button
+              key={id}
+              role="tab"
+              aria-selected={status === id}
+              onClick={() => setStatus(id)}
+              className={chip(status === id)}
+            >
+              {label}
             </button>
-          ),
-        },
-        {
-          label: 'Decision',
-          cell: (p) => (
-            <Decide
-              path={`/capital/staff/insurance/${p._id}`}
-              actions={[
-                {label: 'Verified', send: {decision: 'verified'}},
-                {label: 'Reject', send: {decision: 'rejected'}, needsReason: true},
-              ]}
-              onDone={list.reload}
-            />
-          ),
-        },
-      ]}
-    />
+          ))}
+        </div>
+        <DataTable
+          error={list.error}
+          rows={list.data}
+          empty="No policies here."
+          columns={[
+            {label: 'Bought', cell: (p) => formatDate(p.createdAt)},
+            {label: 'Policy', cell: (p) => `${p.insurer}${p.policyNo ? ` · ${p.policyNo}` : ''}`},
+            {label: 'Until', cell: (p) => (p.expiresOn ? formatDate(p.expiresOn) : '—')},
+            {label: 'Premium', right: true, cell: (p) => money(p.premium)},
+            {label: 'Cover', right: true, cell: (p) => money(p.cover)},
+            {label: 'Note', cell: (p) => p.reason || '—'},
+          ]}
+        />
+      </div>
+      <div className="space-y-4">
+        <h2 className="text-2xl">Credit agreements in force</h2>
+        <DataTable
+          error={agreements.error}
+          rows={agreements.data}
+          empty="No agreements signed yet."
+          columns={[
+            {label: 'Agreement', cell: (a) => `#${a.no}`},
+            {label: 'From', cell: (a) => formatDate(a.startsAt)},
+            {label: 'To', cell: (a) => formatDate(a.endsAt)},
+            {label: 'Policy', cell: (a) => a.policyNo || '—'},
+            {label: 'Limit', right: true, cell: (a) => money(a.limit)},
+          ]}
+        />
+      </div>
+    </div>
   );
 }
 
 const RUPEE_FIELDS = [
   ['flatFee', 'Flat fee per settlement (₹)'],
   ['esignAbove', 'Aadhaar eSign above (₹)'],
-  ['insuranceAbove', 'Insurance needed above (₹)'],
+  ['agreementFee', 'Fee for the yearly agreement, e-stamp and eSign (₹)'],
   ['maxLimit', 'Highest limit for anyone (₹)'],
 ];
 

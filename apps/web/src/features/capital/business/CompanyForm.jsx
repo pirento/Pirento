@@ -11,11 +11,13 @@ import {Note} from '../parts';
 const copy = capitalBusiness.onboarding;
 const GROUPS = [...new Set(MERCHANT_FIELDS.map((f) => f.group))];
 
-export function CompanyForm({merchant, onSent}) {
+/** `pub` sends a request from the public page (no sign-in); otherwise the console's onboarding. */
+export function CompanyForm({merchant, onSent, pub = false, submitLabel}) {
   const [form, setForm] = useState(() =>
     Object.fromEntries(MERCHANT_FIELDS.map((f) => [f.id, merchant?.[f.id] ?? ''])),
   );
   const [consent, setConsent] = useState(false);
+  const [trap, setTrap] = useState(''); // a field people never see; bots fill it
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -29,7 +31,10 @@ export function CompanyForm({merchant, onSent}) {
     if (Object.keys(problems).length || !consent) return;
     setBusy(true);
     try {
-      await api('/capital/shop/apply', {method: 'POST', body: {...form, consent: true}});
+      await api(pub ? '/capital/business/requests' : '/capital/shop/apply', {
+        method: 'POST',
+        body: pub ? {...form, acceptTerms: true, website_confirm: trap} : {...form, consent: true},
+      });
       onSent();
     } catch (err) {
       setError(err.message);
@@ -89,6 +94,16 @@ export function CompanyForm({merchant, onSent}) {
           })}
         </fieldset>
       ))}
+      <input
+        type="text"
+        name="website_confirm"
+        tabIndex={-1}
+        autoComplete="off"
+        aria-hidden
+        value={trap}
+        onChange={(e) => setTrap(e.target.value)}
+        className="hidden"
+      />
       <label className="flex items-start gap-3">
         <input
           type="checkbox"
@@ -106,7 +121,7 @@ export function CompanyForm({merchant, onSent}) {
       )}
       <Note error={error} />
       <Button type="submit" variant="accent" disabled={busy}>
-        {merchant ? copy.resend : copy.send}
+        {submitLabel ?? (merchant ? copy.resend : copy.send)}
       </Button>
     </form>
   );

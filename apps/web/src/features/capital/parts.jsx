@@ -23,6 +23,8 @@ const STATUS = {
   offered: 'Offered',
   active: 'Active',
   requested: 'Under review',
+  invited: 'Approved · go live',
+  live_review: 'Live review',
   rejected: 'Not approved',
   paused: 'Paused',
   submitted: 'Being checked',

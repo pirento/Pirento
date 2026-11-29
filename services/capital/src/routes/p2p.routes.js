@@ -55,6 +55,8 @@ p2pRoutes.post(
     const amount = req.body.amountRupees * 100;
     const view = await tokenized(check.targetId, amount);
     if (view.idStatus !== 'approved') throw conflict('ID_NOT_LIVE', 'This person has no live Bharat ID');
+    if (!view.agreementUntil)
+      throw conflict('NO_AGREEMENT', 'This person has not signed a Pirento Capital agreement yet');
     if (!view.quote.ok) throw conflict('OVER_LIMIT', `Safe up to ${view.safeUpTo / 100} rupees just now`);
     const loan = await Loan.create({
       no: await nextSeq('capital-loan'),

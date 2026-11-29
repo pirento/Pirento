@@ -90,7 +90,9 @@ export {
 export {PROGRAM_MONTHS, PROGRAM_SCORE, PROGRAM_PASS, gradeFor, finalMark} from './data/internProgram.js';
 export {GREEN_DONATION, GREEN_DRIVES} from './data/greenDrives.js';
 export {
+  AGREEMENT_MONTHS,
   CAPITAL_DEFAULTS,
+  RENEW_DAYS,
   RISK_STAGES,
   creditScore,
   feeOf,

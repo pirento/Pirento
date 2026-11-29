@@ -421,6 +421,32 @@ export const NOTICE_EVENTS = [
     },
   },
   {
+    id: 'capital.agreement',
+    product: 'capital',
+    title: 'Credit agreement signed, ending soon or ended',
+    channels: all,
+    important: true,
+    sample: {
+      brand: 'Pirento Capital',
+      label: 'Agreement #10000003',
+      big: 'Ends 12 Dec',
+      note: 'Sign the new one to keep your udhar running.',
+    },
+  },
+  {
+    id: 'capital.insurance',
+    product: 'capital',
+    title: 'Credit insurance bought, failed or ending',
+    channels: usual,
+    important: true,
+    sample: {
+      brand: 'Pirento Capital',
+      label: 'Policy CI-20931',
+      big: '₹1,00,000 cover',
+      note: 'Active until 29 Nov 2027.',
+    },
+  },
+  {
     id: 'capital.default',
     product: 'capital',
     title: 'Bill unpaid: default and Bharat ID suspended',

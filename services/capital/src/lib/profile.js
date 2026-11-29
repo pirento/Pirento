@@ -4,7 +4,8 @@ import {creditScore} from '@pirento/shared';
 import {ApiError, callService} from '@pirento/shared/server';
 import {config} from '../config.js';
 import {Bill} from '../models/Bill.js';
-import {insured} from '../models/Insurance.js';
+import {activeAgreement} from '../models/Agreement.js';
+import {coverOf, insured} from '../models/Insurance.js';
 import {Profile} from '../models/Profile.js';
 import {settings} from '../models/Settings.js';
 
@@ -45,20 +46,26 @@ export async function refresh(userId) {
 }
 
 /**
- * Takes `amount` of the limit in one conditional update, so two approvals at once can never pass it. Above the
- * insurance threshold the person needs verified cover.
+ * Takes `amount` of the limit in one conditional update, so two approvals at once can never pass it. The person
+ * needs an agreement in force and insurance covering what they will owe; the agreement's limit caps it too.
  */
 export async function takeLimit(userId, amount) {
-  const s = await settings();
-  const p = await refresh(userId);
-  if (p.used + amount > s.insuranceAbove && !(await insured(userId)))
+  const [p, agreement, cover] = await Promise.all([refresh(userId), activeAgreement(userId), coverOf(userId)]);
+  if (!agreement)
+    throw new ApiError(
+      400,
+      'NEEDS_AGREEMENT',
+      'Sign your Pirento Capital credit agreement first (Capital → Agreement).',
+    );
+  if (p.used + amount > cover)
     throw new ApiError(
       400,
       'NEEDS_INSURANCE',
-      'Amounts this big need verified insurance. Add your policy in Capital → Insurance.',
+      'Your credit insurance does not cover this much. Add cover in Capital → Insurance.',
     );
+  const cap = Math.min(agreement.limit, cover);
   const taken = await Profile.updateOne(
-    {userId, $expr: {$lte: [{$add: ['$used', amount]}, '$limit']}},
+    {userId, $expr: {$and: [{$lte: [{$add: ['$used', amount]}, '$limit']}, {$lte: [{$add: ['$used', amount]}, cap]}]}},
     {$inc: {used: amount}},
   );
   if (!taken.modifiedCount) throw new ApiError(400, 'OVER_LIMIT', 'This is more than the credit limit allows just now');

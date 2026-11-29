@@ -51,6 +51,8 @@ jobs:
           DIGIO_WEBHOOK_SECRET: test-digio-webhook
           DIGIO_ESTAMP_TAG: TEST_STAMP
           DIGIO_NACH_CONFIG: TEST_NACH # Capital's bank auto-pay
+          INSURER_URL: http://127.0.0.1:4090/insurer # Capital's credit insurance
+          INSURER_KEY: test
           # Vault linked accounts, death certificates and Blue Dart parcels against the same stand-in
           DIGIO_AA_URL: http://127.0.0.1:4090/fiu_api
           DIGIO_AA_TEMPLATE: TEST_TEMPLATE

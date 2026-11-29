@@ -88,7 +88,7 @@ export const productNav = {
       ['What it does', '/capital#features'],
       ['How it works', '/capital#how'],
       ['Questions', '/capital#faq'],
-      ['For business', '/capital/business/dashboard'],
+      ['For business', '/capital/business'],
     ],
     cta: ['See my credit', '/capital/dashboard', 'Open'],
   },
@@ -385,6 +385,7 @@ export const productDashboards = {
     {id: 'bills', label: 'Bills', icon: 'bills'},
     {id: 'p2p', label: 'P2P udhar', icon: 'p2p'},
     {id: 'shops', label: 'My shops', icon: 'shops'},
+    {id: 'agreement', label: 'Agreement', icon: 'agreement'},
     {id: 'insurance', label: 'Insurance', icon: 'insurance'},
     {id: 'autopay', label: 'Bank auto-pay', icon: 'autopay'},
   ),
@@ -399,6 +400,32 @@ export const productDashboards = {
 // Bharat ID for Business: the public page, the request form, the business dashboard and its API reference.
 // Pirento Capital for Business: the console where a business onboards, then gives udhar and gets paid.
 export const capitalBusiness = {
+  public: {
+    title: 'Give udhar / on a Bharat ID.',
+    hl: 'on a Bharat ID.',
+    intro:
+      'For shops and businesses: see a customer’s risk before you hand over the goods, they approve every entry, and Pirento collects each month’s bill for you.',
+    ask: 'Request access',
+    signIn: 'Business sign-in',
+    how: {
+      label: 'How it works',
+      title: 'From request / to live.',
+      steps: [
+        {title: 'Request', body: 'Send your company, GSTIN, PAN, address and contact. No sign-in needed.'},
+        {
+          title: 'Approved',
+          body: 'Our team checks it. Your account is made and a sign-in link comes by email and SMS.',
+        },
+        {
+          title: 'Live review',
+          body: 'Sign in, add the owner’s issued Bharat ID, check the details and agree to the terms.',
+        },
+        {title: 'Live', body: 'Once the team approves, find customers, verify them with an OTP and give udhar.'},
+      ],
+    },
+    form: {label: 'Request', title: 'Tell us about / your business.'},
+    sent: 'Thank you. Our team checks your request and writes to you. Once approved you get a sign-in link by email and SMS.',
+  },
   dashboard: {
     title: 'Pirento Capital for Business',
     sections: [
@@ -424,23 +451,22 @@ export const capitalBusiness = {
     intro:
       'Give udhar to your customers on their Bharat ID: you see their risk before you hand over the goods, they approve every entry, and the money is collected for you each month.',
     steps: [
-      {id: 'id', title: 'Your Bharat ID', body: 'The owner’s issued Bharat ID. Businesses join with it.'},
+      {id: 'request', title: 'Request', body: 'Your company, GSTIN, PAN, address and contact.'},
+      {id: 'approved', title: 'Request approved', body: 'Our team checks it and tells you by email and SMS.'},
       {
-        id: 'details',
-        title: 'Company details',
-        body: 'Legal name, GSTIN, PAN, address and contact, as on your GST certificate.',
+        id: 'live',
+        title: 'Live review',
+        body: 'The owner’s issued Bharat ID, the details checked again, the terms agreed.',
       },
-      {
-        id: 'review',
-        title: 'Our team checks',
-        body: 'We check the GSTIN and the details, then approve. You hear by email and SMS.',
-      },
-      {id: 'live', title: 'Start giving udhar', body: 'Find customers, verify them with an OTP, add udhar.'},
+      {id: 'go', title: 'Live', body: 'Find customers, verify them with an OTP, give udhar.'},
     ],
     getId: 'Get your Bharat ID',
+    needId: 'The owner’s issued Bharat ID is needed to go live. Get it first, then come back.',
+    idSuspended: 'Your Bharat ID is suspended. It must be live to go live.',
     idDone: (bid) => `Issued · ${bid}`,
-    idSuspended: 'Your Bharat ID is suspended. It must be live to join.',
-    review: 'Your details are with our team. You can still change them until we decide.',
+    requested: 'Your request is with our team. You can still change the details until we decide.',
+    invited: 'Your request is approved. Check the details below and send them with your Bharat ID to go live.',
+    liveReview: 'Your details and Bharat ID are with our team for the final check. You can still change them.',
     rejected: (why) =>
       `Our team could not approve it: ${why || 'no reason given'}. Fix the details and send them again.`,
     paused: (why) =>
@@ -448,9 +474,9 @@ export const capitalBusiness = {
     form: {label: 'Details', title: 'Your / company.'},
     consent:
       'I am the owner or authorised for this business. The details are true, and I agree to the Pirento Capital terms for businesses: I give udhar myself, Pirento checks, records and collects it, and takes its fee from each settlement.',
-    send: 'Send for approval',
+    send: 'Send the request',
+    goLive: 'Send for the live review',
     resend: 'Update and send again',
-    sent: 'Sent. Our team checks it and tells you.',
     locked: 'To change these details, write to support with your GST certificate.',
   },
   overview: {
@@ -854,8 +880,12 @@ export const appDashboards = {
       },
       shops: {title: 'Shops you / buy from.', intro: 'Shops you joined by reading out the OTP they sent you.'},
       insurance: {
-        title: 'Cover for / big amounts.',
-        intro: 'Big udhar needs a verified insurance policy on your name.',
+        title: 'Credit insurance, / bought here.',
+        intro: 'Every borrower keeps active cover, bought through Pirento Capital from our insurance partner.',
+      },
+      agreement: {
+        title: 'One agreement / a year.',
+        intro: 'Signed once with Aadhaar eSign on an e-stamp. It sets your limit and runs 12 months.',
       },
       autopay: {
         title: 'Never miss / a due date.',
@@ -866,6 +896,24 @@ export const appDashboards = {
     offAsk: 'Ask us when',
     overview: {
       noId: 'You need an issued Bharat ID before any shop or person can give you udhar.',
+      ready: {
+        label: 'Get started',
+        title: 'Three things / before udhar.',
+        steps: [
+          {id: 'id', text: 'An issued Bharat ID', to: '/bharat-id/dashboard'},
+          {
+            id: 'insurance',
+            text: 'Credit insurance bought through Pirento Capital',
+            to: '/capital/dashboard/insurance',
+          },
+          {
+            id: 'agreement',
+            text: 'Your yearly credit agreement, signed with Aadhaar eSign',
+            to: '/capital/dashboard/agreement',
+          },
+        ],
+        open: 'Do it',
+      },
       suspended: 'Your Bharat ID is suspended. Pay the unpaid bill in Bills to bring it back.',
       toId: 'Open Bharat ID',
       credit: {
@@ -910,6 +958,8 @@ export const appDashboards = {
       kyc: 'KYC done',
       noKyc: 'KYC not done',
       notLive: 'Their Bharat ID is not live. Do not give udhar on it.',
+      agreement: (until) => (until ? `Agreement in force until ${until}` : 'No credit agreement signed yet'),
+      insured: (yes) => (yes ? 'insured' : 'no insurance'),
       safe: 'Safe to give',
       onTime: 'Paid on time',
       late: 'Late or unpaid',
@@ -976,30 +1026,57 @@ export const appDashboards = {
     insurance: {
       why: {
         label: 'Why',
-        title: 'When cover / is needed.',
-        body: (above) =>
-          `Once your udhar in use goes above ${above}, every new entry or P2P loan needs a verified insurance policy. Verified cover also adds to your score.`,
-        buy: 'Buying cover through Pirento',
+        title: 'Cover for / every udhar.',
+        body: 'Everyone who takes udhar on Pirento Capital keeps credit insurance bought here, from our insurance partner, for a year at a time. Your udhar in use never goes above your cover, and active cover adds to your score.',
+        none: 'You have no active cover, so no shop or person can give you udhar yet.',
       },
+      buy: {
+        label: 'Buy',
+        title: 'Get / covered.',
+        off: 'Buying cover through Pirento Capital',
+        howMuch: 'Cover in rupees',
+        quote: 'See the premium',
+        cover: 'Cover for a year',
+        premium: 'Premium',
+        terms:
+          'The premium is paid from your Pirento wallet and the insurer issues the policy on your name. If the insurer turns it down, the premium comes back to your wallet.',
+        pay: 'Pay and buy',
+        other: 'Another amount',
+      },
+      bought: 'Your policy is issued.',
+      pending: 'Paid. The insurer has not answered yet; it finishes shortly.',
+      topUp: 'Add money to your wallet',
       mine: {
         label: 'Your policies',
-        title: 'What we / have checked.',
-        empty: 'No policy added yet.',
+        title: 'What you / are covered for.',
+        empty: 'No policy yet.',
         cover: (cover, until) => `${cover} cover until ${until}`,
+        premium: (p) => `premium ${p}`,
+        status: {active: 'Active', pending: 'Being issued', failed: 'Not issued'},
       },
-      add: {
-        label: 'Add',
-        title: 'Add a / policy.',
-        insurer: 'Insurer',
-        policyNo: 'Policy number',
-        cover: 'Cover in rupees',
-        expires: 'Expires on',
-        file: 'Policy document (PDF or photo, up to 4 MB)',
-        send: 'Send for checking',
-        sending: 'Sending…',
+    },
+    agreement: {
+      now: {
+        label: 'In force',
+        title: 'Your credit / agreement.',
+        none: 'You have no agreement in force, so no shop or person can give you udhar yet.',
+        no: (n) => `Agreement #${n}`,
+        limit: (l) => `limit ${l}`,
+        until: (from, to) => `${from} to ${to}`,
       },
-      fileSize: 'Add the policy as a PDF or photo up to 4 MB.',
-      sent: 'Sent. Our team checks it and tells you.',
+      sign: {
+        label: 'Sign',
+        title: 'Read it, / then sign.',
+        renewTitle: 'Sign the / new one.',
+        needInsurance: 'Buy your credit insurance first; the agreement names your policy.',
+        toInsurance: 'Open Insurance',
+        how: (fee) =>
+          `Signed once with Aadhaar eSign on an e-stamp, through Digio. It runs 12 months; we remind you 30 days before it ends.${fee ? ` ${fee} for the e-stamp and eSign is taken from your wallet.` : ''}`,
+        button: 'Sign with Aadhaar eSign',
+      },
+      signed: 'Signed. Your agreement is in force.',
+      notYet: 'The eSign is not finished yet. Try again once Digio shows it signed.',
+      past: {label: 'Before', title: 'Agreements / you signed.'},
     },
     autopay: {
       how: {

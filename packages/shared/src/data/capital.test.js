@@ -68,6 +68,7 @@ test('a business gives full details; the GSTIN must hold its PAN and state', () 
     pincode: '226001',
     phone: '98765 43210',
     email: 'shop@example.com',
+    contactName: 'Ramesh Gupta',
   };
   assert.deepEqual(merchantProblems(ok), {});
   assert.equal(merchantProblems({...ok, gstin: ''}).gstin, 'Required');

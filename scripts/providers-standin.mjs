@@ -1,5 +1,5 @@
 // A stand-in for the outside APIs in local tests and CI, kept in memory: Digio's KYC and sign endpoints (Bharat ID),
-// Digio's eNACH mandates and debits (Capital), Digio's Account Aggregator under /fiu_api (Vault linked accounts), API Setu's death certificates under /apisetu,
+// Digio's eNACH mandates and debits and the insurer under /insurer (Capital), Digio's Account Aggregator under /fiu_api (Vault linked accounts), API Setu's death certificates under /apisetu,
 // Blue Dart's gateway under /bluedart (shipments) and Meta's WhatsApp API under /whatsapp, plus /__test routes to
 // play the person or the courier, and to read what was sent on WhatsApp.
 // Usage: node scripts/providers-standin.mjs (port 4090).
@@ -13,6 +13,8 @@ const waSent = []; // WhatsApp messages Pirento sent
 const docs = new Map();
 const mandates = new Map(); // Digio eNACH mandates
 const debits = new Map(); // debits presented on them
+const quotes = new Map(); // the insurer's quotes (Capital)
+const policies = new Map(); // policies by Pirento's reference
 const byCallback = new Map();
 const id = (p) => p + crypto.randomBytes(8).toString('hex').toUpperCase();
 
@@ -27,7 +29,7 @@ const server = http.createServer(async (req, res) => {
   for await (const c of req) chunks.push(c);
   const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString() || '{}') : {};
   const path = url.pathname;
-  const digio = !/^\/(__test|apisetu|bluedart|whatsapp)/.test(path);
+  const digio = !/^\/(__test|apisetu|bluedart|whatsapp|insurer)/.test(path);
   if (digio && !/^Basic .+/.test(req.headers.authorization ?? '')) {
     return send(res, 401, {code: 'UNAUTHORIZED', message: 'No credentials'});
   }
@@ -76,6 +78,40 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && m) {
     const d = docs.get(m[1]);
     return d ? send(res, 200, {id: d.id, agreement_status: d.agreement_status}) : send(res, 404, {code: 'NOT_FOUND'});
+  }
+
+  // Pirento Capital's insurance partner: a quote at 1% of the cover, a policy issued once per reference.
+  if (path.startsWith('/insurer/')) {
+    if (req.headers.authorization !== 'Bearer test') return send(res, 401, {code: 'UNAUTHORIZED'});
+    if (req.method === 'POST' && path === '/insurer/quotes') {
+      if (!(body.cover_paise > 0) || !body.holder?.name)
+        return send(res, 400, {code: 'BAD_REQUEST', message: 'Cover and holder'});
+      const q = {
+        quote_id: id('QTE'),
+        cover_paise: body.cover_paise,
+        premium_paise: Math.round(body.cover_paise / 100),
+        valid_till: new Date(Date.now() + 86_400_000).toISOString(),
+      };
+      quotes.set(q.quote_id, q);
+      return send(res, 200, q);
+    }
+    m = path.match(/^\/insurer\/quotes\/([^/]+)$/);
+    if (req.method === 'GET' && m)
+      return quotes.has(m[1]) ? send(res, 200, quotes.get(m[1])) : send(res, 404, {code: 'NOT_FOUND'});
+    if (req.method === 'POST' && path === '/insurer/policies') {
+      if (!quotes.has(body.quote_id)) return send(res, 400, {code: 'NO_QUOTE', message: 'Unknown quote'});
+      const known = policies.get(body.reference);
+      const now = new Date();
+      const p = known ?? {
+        policy_no: id('CI-'),
+        starts_on: now.toISOString(),
+        ends_on: new Date(now.getTime() + 365 * 86_400_000).toISOString(),
+        status: 'active',
+      };
+      policies.set(body.reference, p);
+      return send(res, 200, p);
+    }
+    return send(res, 404, {code: 'NOT_FOUND'});
   }
 
   // Digio eNACH (Pirento Capital's bank auto-pay): a mandate waits until /__test/mandate/:id registers it; a debit

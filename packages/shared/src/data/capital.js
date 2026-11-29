@@ -18,12 +18,16 @@ export const CAPITAL_DEFAULTS = {
   flatFee: 0,
   graceDays: 5, // days after the month ends before the bill is cut (3 to 5)
   esignAbove: 2500000, // ₹25,000: bills and loans above this are Aadhaar eSigned and e-stamped; below, the Bharat ID PIN
-  insuranceAbove: 5000000, // ₹50,000: entries and loans that take the used amount above this need verified insurance
+  agreementFee: 0, // charged from the wallet when the yearly agreement is sent for eSign (the e-stamp and Digio's cost)
   defaultAfterDays: 7, // unpaid this many days after the due date: a default
   maxLimit: 50000000, // ₹5,00,000
   // The starting limit for each stage, before history adds to it.
   stageLimits: [2500000, 1500000, 700000, 200000, 0],
 };
+
+/** The credit agreement runs a year; renewal opens this many days before it ends. */
+export const AGREEMENT_MONTHS = 12;
+export const RENEW_DAYS = 30;
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const monthsSince = (d, now) => (d ? Math.max(0, (now - new Date(d)) / (30.44 * 86_400_000)) : 0);
@@ -166,6 +170,14 @@ export const MERCHANT_FIELDS = [
   {id: 'city', label: 'City', group: 'Address', required: true, max: 60},
   {id: 'state', label: 'State', group: 'Address', required: true, options: STATE_NAMES},
   {id: 'pincode', label: 'PIN code', group: 'Address', required: true, hint: '6 digits'},
+  {
+    id: 'contactName',
+    label: 'Your name',
+    group: 'Contact',
+    required: true,
+    max: 80,
+    hint: 'The owner or the person authorised',
+  },
   {id: 'phone', label: 'Business mobile', group: 'Contact', required: true, hint: '10 digits'},
   {id: 'email', label: 'Business email', group: 'Contact', required: true, max: 120},
   {id: 'website', label: 'Website (optional)', group: 'Contact', max: 200},

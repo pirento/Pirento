@@ -4891,7 +4891,8 @@ check('AI needs sign-in', (await call('/ai/status')).status === 401);
   const PIN = '271828';
   const n = String(Date.now()).slice(-6);
   async function holder(tag, name, mobile) {
-    const token = await login(`cap-${tag}-${Date.now()}@example.com`);
+    const email = `cap-${tag}-${Date.now()}@example.com`;
+    const token = await login(email);
     const aadhaar = `3${n}${tag === 'shop' ? '1234' : '5678'}`.slice(0, 11);
     const s = {
       contact: {mobile},
@@ -4926,7 +4927,7 @@ check('AI needs sign-in', (await call('/ai/status')).status === 401);
     const app = (await call('/identity/submit', {method: 'POST', token})).data;
     const ok = (await call(`/identity/staff/${app?._id}`, {method: 'PATCH', token: boss, body: {decision: 'approve'}}))
       .data;
-    return {token, bharatId: ok?.bharatId, id: (await call('/auth/me', {token})).data?._id};
+    return {token, email, bharatId: ok?.bharatId, id: (await call('/auth/me', {token})).data?._id};
   }
   const shop = await holder('shop', 'Ramesh Gupta', '9876533333');
   const cust = await holder('cust', 'Kavita Singh', '9876544444');
@@ -4962,87 +4963,121 @@ check('AI needs sign-in', (await call('/ai/status')).status === 401);
     city: 'Lucknow',
     state: 'Uttar Pradesh',
     pincode: '226001',
+    contactName: 'Ramesh Gupta',
     phone: '9876533333',
-    email: 'gupta@example.com',
-    consent: true,
+    email: shop.email,
   };
-  check(
-    'capital: onboarding shows the owner’s Bharat ID',
-    (await call('/capital/shop', {token: shop.token})).data?.owner.bharatId === shop.bharatId,
-  );
-  check(
-    'capital: a person without a Bharat ID cannot onboard',
-    (
-      await call('/capital/shop/apply', {
-        method: 'POST',
-        token: await login(`cap-noid-${Date.now()}@example.com`),
-        body: company,
-      })
-    ).error?.code === 'NEEDS_BHARAT_ID',
-  );
+  // The request comes from the public page, with no sign-in, as for Bharat ID for Business.
+  const ask = (body) => call('/capital/business/requests', {method: 'POST', body});
+  check('capital: a request needs the terms', (await ask(company)).status === 400);
   check(
     'capital: the GSTIN must hold the business PAN',
-    /inside your GSTIN/.test(
-      (await call('/capital/shop/apply', {method: 'POST', token: shop.token, body: {...company, pan: 'ZZZZZ9999Z'}}))
-        .error?.message ?? '',
-    ),
+    /inside your GSTIN/.test((await ask({...company, pan: 'ZZZZZ9999Z', acceptTerms: true})).error?.message ?? ''),
   );
   check(
     'capital: the GSTIN state must match',
-    /another state/.test(
-      (await call('/capital/shop/apply', {method: 'POST', token: shop.token, body: {...company, state: 'Delhi'}})).error
-        ?.message ?? '',
-    ),
+    /another state/.test((await ask({...company, state: 'Delhi', acceptTerms: true})).error?.message ?? ''),
   );
+  check('capital: a business asks from the public page', (await ask({...company, acceptTerms: true})).status === 201);
   check(
-    'capital: the terms must be agreed',
-    (await call('/capital/shop/apply', {method: 'POST', token: shop.token, body: {...company, consent: false}}))
-      .status === 400,
+    'capital: one request per GSTIN',
+    (await ask({...company, email: 'other@example.com', acceptTerms: true})).error?.code === 'GSTIN_TAKEN',
   );
-  const applied = await call('/capital/shop/apply', {method: 'POST', token: shop.token, body: company});
+  const queued = (await call(`/capital/staff/merchants?status=requested&q=${company.gstin}`, {token: boss})).data?.[0];
+  check('capital: the team sees the request', queued?.legalName === 'Gupta Traders' && !queued.userId, queued);
   check(
-    'capital: details can change until the team decides',
-    (await call('/capital/shop/apply', {method: 'POST', token: shop.token, body: {...company, category: 'Grocery'}}))
-      .data?.category === 'Grocery',
-  );
-  check(
-    'capital: the team sees the company and its owner',
-    (await call(`/capital/staff/merchants?status=requested&q=${company.gstin}`, {token: boss})).data?.[0]?.owner
-      ?.bharatId === shop.bharatId,
-  );
-  check(
-    'capital: a business asks to join with full details',
-    applied.data?.status === 'requested' &&
-      applied.data.gstin === company.gstin &&
-      applied.data.legalName === 'Gupta Traders',
-    applied,
-  );
-  check(
-    'capital: a customer cannot approve shops',
+    'capital: a customer cannot approve businesses',
     (
-      await call(`/capital/staff/merchants/${applied.data?._id}`, {
+      await call(`/capital/staff/merchants/${queued?._id}`, {
         method: 'PATCH',
         token: cust.token,
         body: {action: 'approve'},
       })
     ).status === 403,
   );
+  const invited = (
+    await call(`/capital/staff/merchants/${queued?._id}`, {method: 'PATCH', token: boss, body: {action: 'approve'}})
+  ).data;
   check(
-    'capital: staff approve the shop',
-    (
-      await call(`/capital/staff/merchants/${applied.data?._id}`, {
-        method: 'PATCH',
-        token: boss,
-        body: {action: 'approve'},
-      })
-    ).data?.status === 'approved',
+    'capital: approving the request finds the owner’s account and sends a sign-in link',
+    invited?.status === 'invited' && invited.userId === shop.id && /\/continue\?token=/.test(invited.devLink ?? ''),
+    invited,
   );
-
+  const base = {...company, consent: true};
+  check(
+    'capital: the live review needs the terms',
+    (await call('/capital/shop/apply', {method: 'POST', token: shop.token, body: {...base, consent: false}})).status ===
+      400,
+  );
+  const applied = await call('/capital/shop/apply', {method: 'POST', token: shop.token, body: base});
+  check(
+    'capital: the owner sends it for the live review with their Bharat ID',
+    applied.data?.status === 'live_review' && applied.data.owner?.bharatId === shop.bharatId,
+    applied,
+  );
+  check(
+    'capital: details can change until the team decides',
+    (await call('/capital/shop/apply', {method: 'POST', token: shop.token, body: {...base, category: 'Grocery'}})).data
+      ?.category === 'Grocery',
+  );
+  check(
+    'capital: staff approve it live',
+    (await call(`/capital/staff/merchants/${queued?._id}`, {method: 'PATCH', token: boss, body: {action: 'approve'}}))
+      .data?.status === 'approved',
+  );
   check(
     'capital: an approved business’s details are locked',
-    (await call('/capital/shop/apply', {method: 'POST', token: shop.token, body: company})).error?.code ===
+    (await call('/capital/shop/apply', {method: 'POST', token: shop.token, body: base})).error?.code ===
       'ALREADY_JOINED',
   );
+
+  // The customer gets ready: credit insurance bought through Capital, then the yearly agreement on Digio.
+  await call('/wallet/staff/adjust', {
+    method: 'POST',
+    token: boss,
+    body: {userId: cust.id, type: 'credit', amount: 1000, reason: 'Capital test'},
+  });
+  check(
+    'capital: the agreement needs insurance first',
+    (await call('/capital/agreement', {method: 'POST', token: cust.token})).error?.code === 'NEEDS_INSURANCE',
+  );
+  async function getReady(who) {
+    const q = (await call('/capital/insurance/quote?coverRupees=10000', {token: who.token})).data;
+    const policy = (
+      await call('/capital/insurance', {method: 'POST', token: who.token, body: {quoteId: q?.quoteId, pin: PIN}})
+    ).data;
+    const sent = (await call('/capital/agreement', {method: 'POST', token: who.token})).data;
+    await standin(`/__test/doc/${sent?.id}`, {status: 'completed'});
+    const signed = (await call('/capital/agreement/check', {method: 'POST', token: who.token})).data;
+    return {q, policy, sent, signed};
+  }
+  const custBalance0 = (await call('/wallet', {token: cust.token})).data.balance;
+  const ready = await getReady(cust);
+  check('capital: a quote from the insurer', ready.q?.premium === 10000 && ready.q.cover === 1000000, ready.q);
+  check(
+    'capital: the policy is issued',
+    ready.policy?.status === 'active' && /^CI-/.test(ready.policy.policyNo ?? ''),
+    ready.policy,
+  );
+  check(
+    'capital: the premium came from the wallet',
+    (await call('/wallet', {token: cust.token})).data.balance === custBalance0 - 10000,
+  );
+  check('capital: the agreement is sent for eSign', /^DID/.test(ready.sent?.id ?? ''), ready.sent);
+  check('capital: signed, the agreement is in force', ready.signed?.signed === true);
+  const meA = (await call('/capital/me', {token: cust.token})).data;
+  check(
+    'capital: in force for a year with the limit',
+    meA?.agreement?.limit > 0 &&
+      new Date(meA.agreement.endsAt) - new Date(meA.agreement.startsAt) > 360 * 86_400_000 &&
+      meA.canSign === false,
+    meA?.agreement,
+  );
+  check(
+    'capital: one agreement at a time',
+    (await call('/capital/agreement', {method: 'POST', token: cust.token})).error?.code === 'AGREEMENT_ACTIVE',
+  );
+
   const look = (
     await call('/capital/shop/lookup', {
       method: 'POST',
@@ -5184,6 +5219,7 @@ check('AI needs sign-in', (await call('/ai/status')).status === 401);
     body: {userId: cust.id, type: 'credit', amount: 2000, reason: 'Capital test'},
   });
   const shopBefore = (await call('/wallet', {token: shop.token})).data.balance;
+  const custBeforePay = (await call('/wallet', {token: cust.token})).data.balance;
   check(
     'capital: paying after a default',
     (await call(`/capital/bills/${bill?._id}/pay`, {method: 'POST', token: cust.token})).data?.result === 'paid',
@@ -5194,7 +5230,7 @@ check('AI needs sign-in', (await call('/ai/status')).status === 401);
   );
   check(
     'capital: the customer paid the bill',
-    (await call('/wallet', {token: cust.token})).data.balance === 200000 - 120000,
+    (await call('/wallet', {token: cust.token})).data.balance === custBeforePay - 120000,
   );
   check(
     'capital: the shop got it less the fee',
@@ -5245,6 +5281,17 @@ check('AI needs sign-in', (await call('/ai/status')).status === 401);
       body: {checkId: pl?.checkId, code: pl?.devCode},
     })
   ).data;
+  const offerBody = {
+    checkId: pv?.checkId,
+    amountRupees: 500,
+    dueOn: new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10),
+  };
+  check(
+    'capital: no udhar to someone without an agreement',
+    (await call('/capital/p2p', {method: 'POST', token: cust.token, body: offerBody})).error?.code === 'NO_AGREEMENT',
+  );
+  const shopReady = await getReady(shop);
+  check('capital: the borrower got ready too', shopReady.signed?.signed === true, shopReady);
   const offer = (
     await call('/capital/p2p', {
       method: 'POST',

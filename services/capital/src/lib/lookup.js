@@ -4,6 +4,8 @@ import {maskBharatId, maskMobile, maskName, safeFor, stageName, toPhone} from '@
 import {ApiError, callService, conflict, notFound} from '@pirento/shared/server';
 import {config} from '../config.js';
 import {Check} from '../models/Check.js';
+import {activeAgreement} from '../models/Agreement.js';
+import {coverOf} from '../models/Insurance.js';
 import {refresh} from './profile.js';
 import {rupees} from './money.js';
 
@@ -82,8 +84,9 @@ export async function verifiedCheck(byUserId, checkId, purpose) {
 
 /** What a shop or lender sees about a person: never their full details. */
 export async function tokenized(userId, amount) {
-  const p = await refresh(userId);
-  const left = Math.max(0, p.limit - p.used);
+  const [p, agreement, cover] = await Promise.all([refresh(userId), activeAgreement(userId), coverOf(userId)]);
+  // What may still be given: the lowest of the profile's limit, the agreement's limit and the insurance cover.
+  const left = agreement ? Math.max(0, Math.min(p.limit, agreement.limit, cover) - p.used) : 0;
   const view = {
     name: maskName(p.id.name),
     mobile: maskMobile(p.id.mobile),
@@ -95,6 +98,8 @@ export async function tokenized(userId, amount) {
     stageName: stageName(p.stage),
     safeUpTo: left,
     history: p.history,
+    agreementUntil: agreement?.endsAt ?? null,
+    insured: cover > 0,
     // The line everyone who checks this person sees while a default is unpaid.
     warning: p.history.defaults
       ? `Took ${rupees(p.lastDefault?.amount ?? 0)} and did not repay${p.lastDefault?.at ? ` (due ${new Date(p.lastDefault.at).toLocaleDateString('en-IN')})` : ''}.`
@@ -102,7 +107,9 @@ export async function tokenized(userId, amount) {
         ? 'Defaulted before, repaid later.'
         : '',
   };
-  if (amount)
-    Object.assign(view, {quote: {amount, ...safeFor(p, amount), stageName: stageName(safeFor(p, amount).stage)}});
+  if (amount) {
+    const q = safeFor({stage: p.stage, limit: left, used: 0}, amount);
+    view.quote = {amount, ...q, stageName: stageName(q.stage)};
+  }
   return view;
 }

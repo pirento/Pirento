@@ -4,6 +4,7 @@
 import {createApp, finish, requireAuth, start} from '@pirento/shared/server';
 import {config} from './config.js';
 import {startJobs} from './lib/jobs.js';
+import {businessRoutes} from './routes/business.routes.js';
 import {internalRoutes} from './routes/internal.routes.js';
 import {meRoutes} from './routes/me.routes.js';
 import {p2pRoutes} from './routes/p2p.routes.js';
@@ -11,7 +12,7 @@ import {shopRoutes} from './routes/shop.routes.js';
 import {staffRoutes} from './routes/staff.routes.js';
 
 const app = createApp('capital', {jsonLimit: '6mb'}); // an insurance policy comes as base64 in JSON
-app.use(internalRoutes);
+app.use(internalRoutes, businessRoutes); // the public business request needs no sign-in
 // Not behind requireBharatId: someone whose ID is suspended over a default must still see and pay their bill.
 app.use(requireAuth);
 app.use(staffRoutes, meRoutes, shopRoutes, p2pRoutes);
