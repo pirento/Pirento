@@ -3,7 +3,7 @@
 // account (orders, parcels, invoices, tickets, wallet, Bharat ID). Every message in and out is kept for the team's
 // inbox. Free text is sent only inside WhatsApp's 24-hour window; outside it the approved template carries it.
 import {WA_TEXT, waIntent} from '@pirento/shared';
-import {callService, env, sendWhatsApp} from '@pirento/shared/server';
+import {callService, env, indiaDay, sendWhatsApp} from '@pirento/shared/server';
 import {config} from '../config.js';
 import {Ticket} from '../models/Ticket.js';
 import {WaChat} from '../models/WaChat.js';
@@ -12,7 +12,6 @@ import {WaSettings} from '../models/WaSettings.js';
 import {openTicket} from './tickets.js';
 
 const DAY = 86_400_000;
-const indiaDay = (d = new Date()) => new Date(d.getTime() + 330 * 60_000).toISOString().slice(0, 10);
 
 export const waSettings = () =>
   WaSettings.findOneAndUpdate({_id: 'main'}, {$setOnInsert: {bot: true}}, {upsert: true, new: true}).lean();

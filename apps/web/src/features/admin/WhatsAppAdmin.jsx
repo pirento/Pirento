@@ -12,9 +12,7 @@ import {TextArea} from '../../components/ui/TextArea';
 import {api} from '../../lib/api/client';
 import {useApi} from '../../lib/api/useApi';
 import {formatDate} from '../../lib/format';
-
-const chip = (on) =>
-  `rounded-full border px-4 py-2 text-sm ${on ? 'border-ink bg-ink text-paper' : 'border-rule hover:border-ink'}`;
+import {chip} from '../../components/ui/chip';
 const masked = (wa) => `+${wa.slice(0, 2)} ••••• ${wa.slice(-5)}`;
 
 function Conversation({id, onChange}) {

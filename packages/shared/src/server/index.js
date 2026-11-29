@@ -8,6 +8,7 @@ export {safeEqual, requireInternal, callService, audit, notify, requireBharatId}
 export {validate} from './validate.js';
 export {sendWhatsApp, waId, whatsappNumber, whatsappOn, whatsappSignatureOk} from './whatsapp.js';
 export {start, nextSeq, isId, searchFilter} from './db.js';
+export {indiaDay} from './time.js';
 export {keyFrom, encrypt, decrypt} from './crypto.js';
 export {sealFile, openFile, dropFiles, fileStoreOn} from './files.js';
 export {redis, cached, forget, forgetOnWrite} from './cache.js';

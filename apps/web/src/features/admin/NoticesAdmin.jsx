@@ -13,6 +13,7 @@ import {Tag} from '../../components/ui/Tag';
 import {api} from '../../lib/api/client';
 import {useApi} from '../../lib/api/useApi';
 import {formatDate} from '../../lib/format';
+import {chip} from '../../components/ui/chip';
 
 // Events of the account centre and the team, which are not a product of their own.
 const GROUP = {
@@ -23,9 +24,6 @@ const GROUP = {
   pirento: 'Other',
 };
 const groupName = (g) => GROUP[g] ?? getProduct(g)?.name ?? g;
-
-const chip = (on) =>
-  `rounded-full border px-4 py-2 text-sm ${on ? 'border-ink bg-ink text-paper' : 'border-rule hover:border-ink'}`;
 
 function Preview({p}) {
   return (

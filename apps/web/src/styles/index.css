@@ -1,3 +1,5 @@
+/* The site's one stylesheet: fonts, Tailwind, the colour tokens (light and dark, from docs/BRAND_GUIDELINES.md), base
+   type, motion helpers and the print sheets for labels and invoices. Components use the tokens, never a hex value. */
 @import '@fontsource-variable/space-grotesk';
 @import '@fontsource-variable/inter';
 @import 'tailwindcss';

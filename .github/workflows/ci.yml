@@ -68,7 +68,7 @@ jobs:
           WHATSAPP_APP_SECRET: test-wa-secret
           WHATSAPP_VERIFY_TOKEN: test-verify
         run: |
-          node scripts/digio-standin.mjs > digio.log 2>&1 &
+          node scripts/providers-standin.mjs > providers.log 2>&1 &
           npm run dev > dev.log 2>&1 &
           for i in $(seq 1 60); do
             curl -sf http://127.0.0.1:4000/health && curl -sf http://127.0.0.1:4002/health && curl -sf http://127.0.0.1:4009/health && break

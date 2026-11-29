@@ -12,6 +12,7 @@ import {useCatalogEdits, useServicesFor} from '../../lib/prices';
 import {DataTable} from './DataTable';
 import {ServiceEditor} from './ServiceEditor';
 import {ProductIcon} from '../../components/ui/ProductIcon';
+import {chip} from '../../components/ui/chip';
 
 const selling = PRODUCTS.filter((p) => servicesFor(p.slug).length > 0);
 const CAN_EDIT = ['finance', 'superadmin'];
@@ -120,7 +121,7 @@ export function Services({id}) {
             role="tab"
             aria-selected={slug === p.slug}
             onClick={() => setParams({product: p.slug}, {replace: true})}
-            className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm ${slug === p.slug ? 'border-ink bg-ink text-paper' : 'border-rule hover:border-ink'}`}
+            className={`inline-flex items-center gap-2 ${chip(slug === p.slug)}`}
           >
             <ProductIcon product={p} className="size-5" />
             {p.name}

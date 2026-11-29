@@ -3,6 +3,7 @@
 import {useEffect, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {shippingCopy as copy} from '../../data/site';
+import {chip} from '../../components/ui/chip';
 
 export const FORMATS = {
   thermal: {label: copy.formats.thermal, page: '4in 6in', sheet: 'sheet-4x6'},
@@ -53,9 +54,6 @@ export function useAfterPrint(fn, deps) {
     };
   }, deps);
 }
-
-const chip = (on) =>
-  `rounded-full border px-4 py-2 text-sm ${on ? 'border-ink bg-ink text-paper' : 'border-rule hover:border-ink'}`;
 
 export function FormatPicker({format, onChange}) {
   return (

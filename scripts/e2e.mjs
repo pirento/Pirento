@@ -381,7 +381,7 @@ check(
     !JSON.stringify(draft).includes(aadhaarNo),
   draft,
 );
-// Verification runs on Digio; the stack points DIGIO_URL at scripts/digio-standin.mjs, which /__test drives.
+// Verification runs on Digio; the stack points DIGIO_URL at scripts/providers-standin.mjs, which /__test drives.
 const DIGIO = process.env.DIGIO_STANDIN ?? 'http://127.0.0.1:4090';
 const digioTest = (path, body) =>
   fetch(DIGIO + path, {

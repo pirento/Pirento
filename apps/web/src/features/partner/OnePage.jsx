@@ -16,6 +16,7 @@ import {useApi} from '../../lib/api/useApi';
 import {formatDate, inr} from '../../lib/format';
 import {usePageMeta} from '../../lib/page';
 import {AiTool} from '../ai/AiTool';
+import {chip} from '../../components/ui/chip';
 
 const copy = appDashboards.one;
 const PAID = ['paid', 'in_progress', 'completed'];
@@ -37,7 +38,7 @@ function ReferralList({orders}) {
             role="tab"
             aria-selected={filter === f.id}
             onClick={() => setFilter(f.id)}
-            className={`shrink-0 rounded-full border px-4 py-2 text-sm ${filter === f.id ? 'border-ink bg-ink text-paper' : 'border-rule hover:border-ink'}`}
+            className={`shrink-0 ${chip(filter === f.id)}`}
           >
             {f.label}
           </button>

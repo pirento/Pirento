@@ -3,7 +3,7 @@
 // the team's edits to AI drafts become example lessons. Lessons wait for a person to approve them, and only then
 // reach the prompts: chat lessons join the knowledge block, a job's lessons its own notes. The model is never
 // retrained; it is told, with each request, what the team has approved it should know.
-import {cached} from '@pirento/shared/server';
+import {cached, indiaDay} from '@pirento/shared/server';
 import {config} from '../config.js';
 import {AiLog} from '../models/AiLog.js';
 import {Feedback} from '../models/Feedback.js';
@@ -11,7 +11,6 @@ import {LearnRun} from '../models/LearnRun.js';
 import {Lesson} from '../models/Lesson.js';
 
 const DAY = 86_400_000;
-export const indiaDay = (d = new Date()) => new Date(d.getTime() + 330 * 60_000).toISOString().slice(0, 10);
 
 /** Keeps a record of one piece of work; a lost record never fails the work. */
 export function logAi(row) {

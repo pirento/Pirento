@@ -12,6 +12,7 @@ import {api} from '../../lib/api/client';
 import {useApi} from '../../lib/api/useApi';
 import {ReleaseSwitch} from './ReleaseSwitch';
 import {shown, useUnlock} from './unlock';
+import {chip} from '../../components/ui/chip';
 
 const copy = vaultCopy.records;
 const GROUPS = [...new Set(VAULT_KINDS.map((k) => k.group))];
@@ -163,7 +164,7 @@ export function Records({only}) {
               type="button"
               aria-pressed={group === g}
               onClick={() => setGroup(g)}
-              className={`rounded-full border px-4 py-2 text-sm ${group === g ? 'border-ink bg-ink text-paper' : 'border-rule hover:border-ink'}`}
+              className={chip(group === g)}
             >
               {g ?? copy.all}
             </button>

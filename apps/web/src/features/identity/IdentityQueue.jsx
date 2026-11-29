@@ -12,6 +12,7 @@ import {DigioFiles} from './DigioFiles';
 import {KycVideoPlayer} from './KycVideoPlayer';
 import {api} from '../../lib/api/client';
 import {formatDate} from '../../lib/format';
+import {chip} from '../../components/ui/chip';
 
 function Application({doc, onChange}) {
   const [reason, setReason] = useState('');
@@ -191,7 +192,7 @@ export function IdentityAdmin() {
             role="tab"
             aria-selected={view === id}
             onClick={() => setView(id)}
-            className={`rounded-full border px-4 py-2 text-sm ${view === id ? 'border-ink bg-ink text-paper' : 'border-rule hover:border-ink'}`}
+            className={chip(view === id)}
           >
             {label}
           </button>

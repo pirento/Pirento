@@ -14,11 +14,10 @@ import {saveFile} from '../../lib/api/binary';
 import {useApi} from '../../lib/api/useApi';
 import {formatDate, inr} from '../../lib/format';
 import {InvoiceSettingsTab} from './InvoiceSettings';
+import {chip} from '../../components/ui/chip';
 
 const thisMonth = () => new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 7);
 const rs = (p) => inr((p ?? 0) / 100);
-const chip = (on) =>
-  `rounded-full border px-4 py-2 text-sm ${on ? 'border-ink bg-ink text-paper' : 'border-rule hover:border-ink'}`;
 
 function List() {
   const [month, setMonth] = useState(thisMonth);

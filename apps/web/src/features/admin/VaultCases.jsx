@@ -12,6 +12,7 @@ import {api} from '../../lib/api/client';
 import {useApi} from '../../lib/api/useApi';
 import {useSession} from '../../lib/api/session';
 import {formatDate} from '../../lib/format';
+import {chip} from '../../components/ui/chip';
 
 const STAGES = vaultCopy.legacy.staffStages;
 const QUEUE = LEGACY.stages.filter((s) => s !== 'active');
@@ -281,7 +282,7 @@ export function VaultCases() {
             type="button"
             aria-pressed={stage === s}
             onClick={() => setStage(s)}
-            className={`rounded-full border px-4 py-2 text-sm ${stage === s ? 'border-ink bg-ink text-paper' : 'border-rule hover:border-ink'}`}
+            className={chip(stage === s)}
           >
             {s ? STAGES[s] : 'Needs the team'} {s && <span className="opacity-60">{counts[s] ?? 0}</span>}
           </button>

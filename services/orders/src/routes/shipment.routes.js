@@ -22,14 +22,21 @@ import {Invoice} from '../models/Invoice.js';
 import {Order} from '../models/Order.js';
 import {SHIPMENT_STATUSES, Shipment} from '../models/Shipment.js';
 import {ShipProduct, ShipSettings} from '../models/ShipSettings.js';
-import {bookShipment, shipSettings, shipperOf, shippableServices, sweepOrders, trackOne} from '../lib/shipments.js';
+import {
+  LIVE_ORDERS,
+  MOBILE,
+  PINCODE,
+  bookShipment,
+  shipSettings,
+  shipperOf,
+  shippableServices,
+  sweepOrders,
+  trackOne,
+} from '../lib/shipments.js';
 
 export const shipmentRoutes = Router();
 shipmentRoutes.use(['/staff/shipments', '/staff/shipping'], requireAuth, requireRole(...ACCESS.shipping));
 
-const LIVE_ORDERS = ['paid', 'in_progress', 'completed'];
-const PINCODE = /^[1-9]\d{5}$/;
-const MOBILE = /^[6-9]\d{9}$/;
 const toSchema = z.object({
   name: z.string().trim().min(2, 'Who it goes to').max(80),
   address: z.string().trim().min(10, 'Enter the full address').max(300),

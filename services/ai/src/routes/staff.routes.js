@@ -8,6 +8,7 @@ import {
   ApiError,
   audit,
   cached,
+  indiaDay,
   isId,
   notFound,
   requireAuth,
@@ -24,7 +25,7 @@ import {Subscription} from '../models/Subscription.js';
 import {Usage} from '../models/Usage.js';
 import {knowledgeText} from '../lib/knowledge.js';
 import {JOBS, runJob} from '../lib/jobs.js';
-import {indiaDay, recordCorrection, runLearning} from '../lib/learning.js';
+import {recordCorrection, runLearning} from '../lib/learning.js';
 import {AiLog} from '../models/AiLog.js';
 import {LearnRun} from '../models/LearnRun.js';
 import {Lesson} from '../models/Lesson.js';

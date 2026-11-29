@@ -15,7 +15,8 @@ import {useApi} from '../../lib/api/useApi';
 import {formatDate} from '../../lib/format';
 import {usePageMeta} from '../../lib/page';
 import {usePageMotion} from '../../lib/motion';
-import {WhatsAppPanel} from './WhatsAppPage';
+import {WhatsAppPanel} from './WhatsAppPanel';
+import {chip} from '../../components/ui/chip';
 
 const MUTABLE = PRODUCTS.map((p) => ({slug: p.slug, name: p.name}));
 
@@ -74,7 +75,7 @@ function Choices() {
             type="button"
             aria-pressed={f.muted.includes(p.slug)}
             onClick={() => toggleMute(p.slug)}
-            className={`rounded-full border px-4 py-2 text-sm ${f.muted.includes(p.slug) ? 'border-ink bg-ink text-paper' : 'border-rule hover:border-ink'}`}
+            className={chip(f.muted.includes(p.slug))}
           >
             {p.name}
           </button>
@@ -177,7 +178,7 @@ export function Notifications() {
             role="tab"
             aria-selected={tab === id}
             onClick={() => setParams(id === 'inbox' ? {} : {tab: id})}
-            className={`rounded-full border px-4 py-2 text-sm ${tab === id ? 'border-ink bg-ink text-paper' : 'border-rule hover:border-ink'}`}
+            className={chip(tab === id)}
           >
             {label}
           </button>

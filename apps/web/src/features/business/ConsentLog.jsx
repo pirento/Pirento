@@ -6,6 +6,7 @@ import {useApi} from '../../lib/api/useApi';
 import {formatDate} from '../../lib/format';
 import {AppFrame} from '../products/AppFrame';
 import {DataTable} from '../admin/DataTable';
+import {chip} from '../../components/ui/chip';
 
 export function ConsentLog({frame}) {
   const [mode, setMode] = useState('test');
@@ -23,7 +24,7 @@ export function ConsentLog({frame}) {
             role="tab"
             aria-selected={mode === m}
             onClick={() => setMode(m)}
-            className={`rounded-full border px-4 py-2 text-sm capitalize ${mode === m ? 'border-ink bg-ink text-paper' : 'border-rule hover:border-ink'}`}
+            className={`capitalize ${chip(mode === m)}`}
           >
             {m}
           </button>

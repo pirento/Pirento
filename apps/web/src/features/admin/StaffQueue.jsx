@@ -4,6 +4,7 @@ import {useSearchParams} from 'react-router-dom';
 import {PRODUCTS} from '@pirento/shared';
 import {useApi} from '../../lib/api/useApi';
 import {useSession} from '../../lib/api/session';
+import {chip} from '../../components/ui/chip';
 
 // `byProduct` turns on the product picker; its `none` label, if given, adds requests tied to no product.
 // `search` is the search box's placeholder; a search looks across every status, so the pills step aside.
@@ -68,7 +69,7 @@ export function StaffQueue({path, filters, render, byProduct, search}) {
               setFilter(f.value);
               setQ('');
             }}
-            className={`shrink-0 rounded-full border px-4 py-2 text-sm ${!term && filter === f.value ? 'border-ink bg-ink text-paper' : 'border-rule hover:border-ink'}`}
+            className={`shrink-0 ${chip(!term && filter === f.value)}`}
           >
             {f.label}
           </button>

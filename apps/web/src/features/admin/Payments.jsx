@@ -5,6 +5,7 @@ import {StatsRow} from '../../components/ui/Blocks';
 import {useApi} from '../../lib/api/useApi';
 import {formatDate, inr} from '../../lib/format';
 import {DataTable} from './DataTable';
+import {chip} from '../../components/ui/chip';
 
 const TYPES = [
   {label: 'All', value: ''},
@@ -31,7 +32,7 @@ export function Payments() {
             role="tab"
             aria-selected={type === t.value}
             onClick={() => setType(t.value)}
-            className={`rounded-full border px-4 py-2 text-sm ${type === t.value ? 'border-ink bg-ink text-paper' : 'border-rule hover:border-ink'}`}
+            className={chip(type === t.value)}
           >
             {t.label}
           </button>

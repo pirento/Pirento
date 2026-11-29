@@ -12,6 +12,7 @@ import {useApi} from '../../lib/api/useApi';
 import {formatDate} from '../../lib/format';
 import {shippingCopy} from '../../data/site';
 import {ShippingSettings} from './ShippingSettings';
+import {chip} from '../../components/ui/chip';
 
 const STATUS = {
   created: 'Not booked',
@@ -251,8 +252,6 @@ export function Shipments() {
       : null,
   );
   const d = list.data;
-  const chip = (on) =>
-    `rounded-full border px-4 py-2 text-sm ${on ? 'border-ink bg-ink text-paper' : 'border-rule hover:border-ink'}`;
   return (
     <div className="mt-8 space-y-8">
       <div className="flex gap-2" role="tablist">

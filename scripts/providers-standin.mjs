@@ -2,7 +2,7 @@
 // Digio's Account Aggregator under /fiu_api (Vault linked accounts), API Setu's death certificates under /apisetu,
 // Blue Dart's gateway under /bluedart (shipments) and Meta's WhatsApp API under /whatsapp, plus /__test routes to
 // play the person or the courier, and to read what was sent on WhatsApp.
-// Usage: node scripts/digio-standin.mjs (port 4090).
+// Usage: node scripts/providers-standin.mjs (port 4090).
 import http from 'node:http';
 import crypto from 'node:crypto';
 

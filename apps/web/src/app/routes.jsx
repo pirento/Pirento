@@ -42,7 +42,7 @@ export const ROUTES = [
     layout: 'app',
     Page: page(() => import('../features/notices/NotificationsPage'), 'Notifications'),
   },
-  {path: '/whatsapp', layout: 'app', Page: page(() => import('../features/notices/WhatsAppPage'), 'WhatsApp')},
+  {path: '/whatsapp', layout: 'app', Page: page(() => import('../features/notices/WhatsAppPanel'), 'WhatsApp')},
   {path: '/account', layout: 'app', Page: page(() => import('../features/account/AccountPage'), 'Account')},
   {path: '/wallet', layout: 'app', Page: page(() => import('../features/account/WalletPage'), 'Wallet')},
 

@@ -18,9 +18,9 @@ export const WORDS = {
   returned: 'Coming back to us',
   failed: 'Delivery attempt failed',
 };
-const LIVE_ORDERS = ['paid', 'in_progress', 'completed'];
-const PINCODE = /^[1-9]\d{5}$/;
-const MOBILE = /^[6-9]\d{9}$/;
+export const LIVE_ORDERS = ['paid', 'in_progress', 'completed'];
+export const PINCODE = /^[1-9]\d{5}$/;
+export const MOBILE = /^[6-9]\d{9}$/;
 
 /** The settings row, made on first read. */
 export const shipSettings = () =>

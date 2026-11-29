@@ -1134,7 +1134,7 @@ export const noticesCopy = {
   more: 'Show older',
 };
 
-// Pirento on WhatsApp (features/notices/WhatsAppPage.jsx). The menu itself is WA_MENU (shared).
+// Pirento on WhatsApp (features/notices/WhatsAppPanel.jsx). The menu itself is WA_MENU (shared).
 export const whatsappCopy = {
   title: 'Pirento on WhatsApp',
   intro:
