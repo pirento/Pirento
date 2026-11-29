@@ -11,7 +11,6 @@ import {
   ACCESS,
   ApiError,
   audit,
-  callService,
   conflict,
   isId,
   notFound,
@@ -27,6 +26,7 @@ import {contactsOf} from '../lib/contacts.js';
 import {logAction} from '../lib/log.js';
 import {openFields} from './record.routes.js';
 import {fetchDeathCertificate, readCertificate} from '../lib/apisetu.js';
+import {caseCalled, caseReadyToRelease, caseReleased, nomineeText} from '../lib/notices.js';
 
 export const staffRoutes = Router();
 staffRoutes.use('/staff', requireAuth, requireRole(...ACCESS.vault));
@@ -106,6 +106,7 @@ staffRoutes.post(
           ? {stage: 'nominee-reached'}
           : {};
     const done = await Legacy.updateOne({_id: plan._id, stage: plan.stage}, {$push: {calls: call}, $set: set});
+    if (done.modifiedCount) caseCalled(plan);
     if (!done.modifiedCount) throw conflict('CHANGED', 'This case just changed; reload it');
     await logAction(plan.userId, `call.${req.body.outcome}`, {by: 'staff'});
     await audit(req, `vault.call.${req.body.outcome}`, String(plan._id));
@@ -172,6 +173,7 @@ staffRoutes.post(
     if (!done.modifiedCount) throw conflict('CHANGED', 'This case just changed; reload it');
     await logAction(plan.userId, `certificate.${certificate.method}`, {target: certificate.number, by: 'staff'});
     await audit(req, 'vault.certificate', String(plan._id));
+    caseReadyToRelease(plan, certificate);
     res.json({data: {stage: 'verified', certificate}});
   },
 );
@@ -196,15 +198,8 @@ staffRoutes.post('/staff/cases/:id/release', requireRole(...ACCESS.vaultRelease)
   const done = await Legacy.updateOne({_id: plan._id, stage: 'verified'}, {$set: {stage: 'released', release, claims}});
   if (!done.modifiedCount) throw conflict('WRONG_STAGE', 'Verify the death certificate first');
   const link = `${config.siteUrl}/vault/release/${token}`;
-  await callService(config.authUrl, '/internal/notify-to', {
-    phone: `+91${contacts.nominee.mobile}`,
-    event: 'vault.release',
-    brand: 'Pirento Vault',
-    label: 'You are a nominee',
-    big: 'Open what was left for you',
-    note: `${contacts.name} named you as nominee. A code goes to this mobile when you open it.`,
-    link,
-  }).catch((err) => console.error('release sms', err.message));
+  await nomineeText(contacts.nominee.mobile, contacts.name, link);
+  caseReleased(plan);
   await logAction(plan.userId, 'released', {by: 'staff'});
   await audit(req, 'vault.release', String(plan._id));
   // The link also comes back, so the team can share it on the call if the text does not arrive.

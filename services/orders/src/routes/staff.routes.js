@@ -4,7 +4,8 @@ import {z} from 'zod';
 import {
   FULFILMENT,
   STAFF_TRANSITIONS,
-  getProduct,
+  greenCertNo,
+  hasGreenCert,
   packageOf,
   statusLabel,
   validateFulfilment,
@@ -19,7 +20,6 @@ import {
   conflict,
   isId,
   notFound,
-  notify,
   productScope,
   requireAuth,
   requireRole,
@@ -44,21 +44,20 @@ import {
   seesAllWork,
 } from '../lib/orders.js';
 import {refundOrder} from '../lib/wallet.js';
+import {
+  moneyFailed,
+  orderAssigned,
+  orderTaken,
+  orderUpdate,
+  refundFailed,
+  refunded,
+  teamWrote,
+  treesPlanted,
+} from '../lib/notices.js';
 
 export const staffRoutes = Router();
 staffRoutes.use('/staff', requireAuth, requireRole(...ACCESS.orders));
 const DAY = 86_400_000;
-
-/** Emails the customer about their order, in that product's name. */
-const tell = (order, big, note) =>
-  notify(order.userId, {
-    event: 'order.update',
-    link: `/${order.product}/dashboard/orders/${order._id}`,
-    brand: getProduct(order.product)?.name,
-    label: `Order #${order.orderNo}`,
-    big,
-    note,
-  });
 
 /** The filter that keeps product-scoped staff to their products. */
 const scoped = (req, filter = {}) => {
@@ -273,7 +272,7 @@ staffRoutes.post(
       ...(req.body.note ? {messages: [{from: 'team', body: req.body.note, by: req.user.email}]} : {}),
     });
     audit(req, 'order.book', `#${order.orderNo}`, `${service.slug} for ${customer.email}`);
-    tell(
+    orderUpdate(
       order,
       'Ready to pay',
       `Our team booked ${service.name} for you. Pay for it from your dashboard to get started.`,
@@ -310,17 +309,9 @@ staffRoutes.patch(
       new: true,
     });
     audit(req, 'order.assign', `#${order.orderNo}`, assignee?.email ?? 'unassigned');
-    // Work handed to someone else lands in their bell (and inbox); taking it yourself needs no notice.
-    if (assignee && assignee.id !== req.user.sub) {
-      notify(assignee.id, {
-        event: 'staff.assigned',
-        link: `/orders/${order._id}`,
-        brand: 'Pirento admin',
-        label: `Order #${order.orderNo}`,
-        big: 'Assigned to you',
-        note: `${order.serviceName}, from ${req.user.email}.`,
-      });
-    }
+    // Taken: out of the team's "new order" bells. Handed to someone else: in theirs (taking it yourself needs none).
+    if (assignee) orderTaken(order);
+    if (assignee && assignee.id !== req.user.sub) orderAssigned(order, assignee, req.user.email);
     res.json({data: updated});
   },
 );
@@ -342,7 +333,8 @@ staffRoutes.patch(
     if (!updated) throw conflict('NOT_LIVE', 'Record a delivery only on a paid order that is not cancelled');
     audit(req, 'order.fulfilment', `#${order.orderNo}`, Object.values(answers).join(' · '));
     const spec = FULFILMENT[order.product];
-    tell(order, spec.title, spec.note(order, answers));
+    if (hasGreenCert(updated)) treesPlanted(updated, greenCertNo(updated));
+    else orderUpdate(order, spec.title, spec.note(order, answers));
     res.json({data: updated});
   },
 );
@@ -377,7 +369,7 @@ staffRoutes.post(
       {new: true},
     );
     audit(req, 'order.message', `#${order.orderNo}`, req.body.note);
-    tell(order, 'New message', `The team wrote about ${order.serviceName}: "${req.body.note.slice(0, 300)}"`);
+    teamWrote(order, req.body.note);
     res.json({data: updated});
   },
 );
@@ -415,9 +407,10 @@ staffRoutes.patch(
       if (!updated) throw conflict('CHANGED', 'Someone else just updated this order. Reload and try again.');
       // A failed credit stays owed on the order; finance sends it again from admin → Partners.
       if (updated.commission) {
-        await payCommission(updated).catch((err) =>
-          console.error(`commission for order #${updated.orderNo} owed:`, err.message),
-        );
+        await payCommission(updated).catch((err) => {
+          console.error(`commission for order #${updated.orderNo} owed:`, err.message);
+          moneyFailed(`Order #${updated.orderNo}`, 'Commission not credited', err.message, '/admin/partners');
+        });
       }
     }
 
@@ -425,8 +418,13 @@ staffRoutes.patch(
       // Both are idempotent (the wallet by ref, Razorpay by key), so two quick retries refund once.
       const card = order.payment.method === 'razorpay';
       let refundId;
-      if (card) refundId = await refundCard(order);
-      else await refundOrder(order);
+      try {
+        if (card) refundId = await refundCard(order);
+        else await refundOrder(order);
+      } catch (err) {
+        refundFailed(order, err.message);
+        throw err;
+      }
       const done = card ? 'Refunded to your card or UPI; banks take 5 to 7 working days' : 'Refunded to your wallet';
       updated =
         (await Order.findOneAndUpdate(
@@ -438,13 +436,15 @@ staffRoutes.patch(
           {new: true},
         )) ?? (await Order.findById(order._id));
       // A cancelled paid order gets a credit note against its invoice.
-      await cancelInvoice(order, note || 'Order cancelled').catch((err) =>
+      const credit = await cancelInvoice(order, note || 'Order cancelled').catch((err) =>
         console.error('credit note', order.orderNo, err.message),
       );
+      refunded(order, card, credit?.creditNote?.no);
     }
     audit(req, `order.${status}`, `#${order.orderNo}`, note);
     if (!retryRefund) {
-      tell(
+      if (status === 'cancelled') orderTaken(order);
+      orderUpdate(
         order,
         statusLabel(status),
         `${order.serviceName}${note ? `: ${note}` : ''}. Open your dashboard for the details.`,

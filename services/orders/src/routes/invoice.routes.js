@@ -1,10 +1,11 @@
-// Invoices. The customer (or staff) reads an order's invoice; finance and superadmins (admin → Invoices) list them
+// Invoices. The customer reads their invoices (every order's, and those of plans, places, carbon credits and API calls
+// paid from the wallet), staff an order's; finance and superadmins (admin → Invoices) list them
 // by month, product and status with the GST totals, export a month as CSV for GST returns, print many at once,
 // issue any missing, and set the seller address, number prefix and each product's SAC/HSN code and GST rate.
 import {Router} from 'express';
 import {z} from 'zod';
 import {GST_RATES, PRODUCTS} from '@pirento/shared';
-import {ACCESS, audit, isId, notFound, requireAuth, requireRole, validate} from '@pirento/shared/server';
+import {ACCESS, audit, canUse, isId, notFound, requireAuth, requireRole, validate} from '@pirento/shared/server';
 import {findAccessible} from '../lib/orders.js';
 import {invoiceProducts, invoiceSettings, issueInvoice, sweepInvoices} from '../lib/invoices.js';
 import {Invoice} from '../models/Invoice.js';
@@ -30,7 +31,7 @@ function filterOf(query) {
   if (/^\d{1,8}$/.test(q)) f.orderNo = Number(q);
   else if (q) {
     const text = {$regex: q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i'};
-    f.$or = [{invoiceNo: text}, {'buyer.email': text}, {'buyer.name': text}, {'buyer.gstin': text}];
+    f.$or = [{invoiceNo: text}, {ref: text}, {'buyer.email': text}, {'buyer.name': text}, {'buyer.gstin': text}];
   }
   return f;
 }
@@ -71,7 +72,7 @@ invoiceRoutes.get('/staff/invoices/export', async (req, res) => {
   const head = [
     'Invoice no',
     'Date',
-    'Order no',
+    'Order no / ref',
     'Kind',
     'Status',
     'Credit note',
@@ -93,7 +94,7 @@ invoiceRoutes.get('/staff/invoices/export', async (req, res) => {
   const rows = items.map((i) => [
     i.invoiceNo,
     new Date(i.issuedAt).toISOString().slice(0, 10),
-    i.orderNo,
+    i.orderNo ?? i.ref,
     i.kind,
     i.status,
     i.creditNote?.no ?? '',
@@ -155,7 +156,7 @@ invoiceRoutes.put(
   },
 );
 
-/** One product's SAC/HSN code and GST rate. Only products the catalogue sells; none is added here. */
+/** One product's (or wallet sale's) SAC/HSN code and GST rate. Only what Pirento sells; none is added here. */
 invoiceRoutes.put(
   '/staff/invoices/settings/products/:product',
   validate(
@@ -166,7 +167,7 @@ invoiceRoutes.put(
   ),
   async (req, res) => {
     const known = invoiceProducts(await invoiceSettings()).some((p) => p.product === req.params.product);
-    if (!known) throw notFound('Not a product sold through orders');
+    if (!known) throw notFound('Not something Pirento sells');
     await InvoiceSettings.updateOne(
       {_id: 'main'},
       {$set: {[`products.${req.params.product}`]: req.body, updatedBy: req.user.email}},
@@ -191,5 +192,24 @@ invoiceRoutes.get('/:id/invoice', requireAuth, async (req, res) => {
     (await Invoice.findOne({orderId: String(order._id)}).lean()) ??
     (order.payment?.method ? await issueInvoice(await Order.findById(order._id).lean()) : null);
   if (!invoice) throw notFound('This order has no invoice yet');
+  res.json({data: invoice});
+});
+
+/** Every invoice of the signed-in person, newest first: orders and wallet sales alike. */
+invoiceRoutes.get('/invoices/mine', requireAuth, async (req, res) => {
+  const items = await Invoice.find(
+    {userId: req.user.sub},
+    {invoiceNo: 1, kind: 1, product: 1, orderId: 1, orderNo: 1, ref: 1, issuedAt: 1, status: 1, line: 1, amounts: 1},
+  )
+    .sort({issuedAt: -1})
+    .limit(300)
+    .lean();
+  res.json({data: items});
+});
+
+/** One invoice, for the person it was made out to, or for finance. */
+invoiceRoutes.get('/invoices/:id', requireAuth, async (req, res) => {
+  const invoice = isId(req.params.id) && (await Invoice.findById(req.params.id).lean());
+  if (!invoice || (invoice.userId !== req.user.sub && !canUse(req, 'payments'))) throw notFound('Invoice not found');
   res.json({data: invoice});
 });

@@ -63,3 +63,38 @@ test('without a code and rate, or without the seller address, the invoice is pla
   // No state anywhere: the supply is in the seller's own state.
   assert.equal(buildInvoice({order: order({product: 'legal'}), settings}).placeOfSupply.code, '09');
 });
+
+test('a wallet sale is invoiced from its own settings row, with its ledger ref and no order', async () => {
+  const {invoiceProducts, saleAsOrder} = await import('./invoices.js');
+  const {walletSaleOf} = await import('@pirento/shared');
+  const withAi = {...settings, products: {...settings.products, ai: {code: '998431', rate: 18}}};
+  const row = {ref: 'ai-plan-u1-p1-2026-11-29', userId: 'u1', amount: 59000, note: 'Pirento AI · Plus plan'};
+  const inv = buildInvoice({
+    order: {...saleAsOrder(row, walletSaleOf(row.ref)), email: 'a@example.com'},
+    settings: withAi,
+    billing: {state: 'Uttar Pradesh'},
+  });
+  assert.equal(inv.kind, 'tax');
+  assert.equal(inv.ref, row.ref);
+  assert.equal(inv.orderId, undefined);
+  assert.equal(inv.product, 'ai');
+  assert.equal(inv.line.code, '998431');
+  assert.equal(inv.line.description, 'Pirento AI · Plus plan');
+  assert.equal(inv.amounts.total, 59000);
+  // Carbon credits are not the tree sponsorship: their own row, plain until it is set.
+  const credits = {ref: 'green-buy-t1', userId: 'u1', amount: 50000, note: 'Bought 1.00 carbon credits'};
+  assert.equal(buildInvoice({order: saleAsOrder(credits, walletSaleOf(credits.ref)), settings: withAi}).kind, 'plain');
+  const keys = invoiceProducts(withAi).map((p) => p.product);
+  for (const k of ['legal', 'giftox', 'ai', 'intern', 'one', 'green-credits', 'bharat-id'])
+    assert.ok(keys.includes(k), k);
+  assert.equal(walletSaleOf('topup-order_1'), null); // money in is not a sale
+});
+
+test('a month of API calls is one invoice line', async () => {
+  const {saleAsOrder} = await import('./invoices.js');
+  const {WALLET_SALES} = await import('@pirento/shared');
+  const monthly = WALLET_SALES.find((w) => w.monthly);
+  const o = saleAsOrder({ref: 'bid-u1-2026-10', userId: 'u1', amount: 62000, note: '2026-10', calls: 124}, monthly);
+  assert.equal(o.serviceName, 'Bharat ID for Business API calls, 124 calls (2026-10)');
+  assert.equal(o.settingsKey, 'bharat-id');
+});

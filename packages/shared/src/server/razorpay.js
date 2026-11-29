@@ -2,6 +2,7 @@
 // Read lazily so tests and dev can run without keys. No keys = Razorpay off.
 import crypto from 'node:crypto';
 import {safeEqual} from './internal.js';
+import {alertTeam} from './notices.js';
 
 export const razorpayConfig = () => {
   const keyId = process.env.RAZORPAY_KEY_ID;
@@ -9,6 +10,16 @@ export const razorpayConfig = () => {
   const url = process.env.RAZORPAY_URL || 'https://api.razorpay.com'; // a stand-in server in local tests
   return keyId && keySecret ? {keyId, keySecret, url, webhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET} : null;
 };
+
+/** fetch to Razorpay; a network failure or a 5xx tells the superadmins (once an hour) before the caller sees it. */
+async function reach(url, init) {
+  const res = await fetch(url, init).catch((err) => {
+    alertTeam('Razorpay', `${err.name}: ${err.message}`);
+    throw Object.assign(new Error('Razorpay did not answer'), {status: 502, code: 'GATEWAY_ERROR'});
+  });
+  if (res.status >= 500) alertTeam('Razorpay', `${new URL(url).pathname} answered ${res.status}`);
+  return res;
+}
 
 const hmac = (secret, data) => crypto.createHmac('sha256', secret).update(data).digest('hex');
 
@@ -21,7 +32,7 @@ export const webhookSignatureOk = (secret, rawBody, signature) =>
   Boolean(secret && rawBody) && safeEqual(hmac(secret, rawBody), signature);
 
 export async function createRazorpayOrder({keyId, keySecret, url}, amount, receipt) {
-  const res = await fetch(`${url}/v1/orders`, {
+  const res = await reach(`${url}/v1/orders`, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
@@ -40,7 +51,7 @@ export async function createRazorpayOrder({keyId, keySecret, url}, amount, recei
  * dashboard) counts as done and comes back as {id: null}.
  */
 export async function refundPayment({keyId, keySecret, url}, paymentId, key) {
-  const res = await fetch(`${url}/v1/payments/${encodeURIComponent(paymentId)}/refund`, {
+  const res = await reach(`${url}/v1/payments/${encodeURIComponent(paymentId)}/refund`, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',

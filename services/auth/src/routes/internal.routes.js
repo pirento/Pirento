@@ -1,12 +1,13 @@
-// Called by other services only: they report staff actions, look up an account, email a notice, and make
-// the sign-in for an approved Bharat ID for Business customer.
+// Called by other services only: they report staff actions, look up an account, send notices to a person or the
+// team, and make the sign-in for an approved Bharat ID for Business customer.
 import {Router} from 'express';
 import {z} from 'zod';
 import {TERMS_VERSION, toPhone} from '@pirento/shared';
-import {conflict, isId, isProduction, requireInternal, validate} from '@pirento/shared/server';
+import {ACCESS, conflict, isId, isProduction, requireInternal, validate} from '@pirento/shared/server';
 import {AuditLog} from '../models/AuditLog.js';
 import {User} from '../models/User.js';
-import {deliver, sendDirect} from '../lib/notices.js';
+import {deliver, sendDirect, takeOnce, toStaff} from '../lib/notices.js';
+import {Notice} from '../models/Notice.js';
 import {firstPassword, freeUsername} from '../lib/businessAccount.js';
 import {LoginLink} from '../models/LoginLink.js';
 import {config} from '../config.js';
@@ -42,26 +43,56 @@ internalRoutes.post('/internal/user', validate(z.object({id: z.string().max(40)}
   res.json({data: user ? {id: String(user._id), email: user.email, role: user.role, suspended: user.suspended} : null});
 });
 
-/** A short email to one account: an order moved, the team replied. Suspended and deleted accounts get nothing. */
+const noticeRow = {
+  event: z.string().max(40).default('general'),
+  brand: z.string().max(60),
+  label: z.string().max(80),
+  big: z.string().max(80),
+  note: z.string().max(600),
+  link: z.string().max(300).default(''),
+  once: z.string().max(200).optional(),
+};
+
+/** A notice to one account (an order moved, the team replied). Suspended and deleted accounts get nothing. */
 internalRoutes.post(
   '/internal/notify',
+  validate(z.object({userId: z.string().max(40), ...noticeRow})),
+  async (req, res) => {
+    const {once, ...row} = req.body;
+    const user = isId(row.userId) && (await User.findById(row.userId));
+    const reachable = user && !user.suspended && !user.email.endsWith('.invalid') && (await takeOnce(once));
+    // Answered at once; the channels' speed is not the caller's problem.
+    if (reachable) deliver(user, row).catch((err) => console.error('notice failed', row.event, err.message));
+    res.json({data: {sent: Boolean(reachable)}});
+  },
+);
+
+/** A notice to the team: everyone whose role works `area` (ACCESS), limited by `product` for scoped staff. */
+internalRoutes.post(
+  '/internal/notify-staff',
   validate(
     z.object({
-      userId: z.string().max(40),
-      event: z.string().max(40).default('general'),
-      brand: z.string().max(60),
-      label: z.string().max(80),
-      big: z.string().max(80),
-      note: z.string().max(600),
-      link: z.string().max(300).default(''),
+      area: z.enum(Object.keys(ACCESS)),
+      product: z.string().max(40).optional(),
+      key: z.string().max(80).optional(),
+      ...noticeRow,
     }),
   ),
   async (req, res) => {
-    const user = isId(req.body.userId) && (await User.findById(req.body.userId));
-    const reachable = user && !user.suspended && !user.email.endsWith('.invalid');
-    // Answered at once; the channels' speed is not the caller's problem.
-    if (reachable) deliver(user, req.body).catch((err) => console.error('notice failed', req.body.event, err.message));
-    res.json({data: {sent: Boolean(reachable)}});
+    const {area, once, ...row} = req.body;
+    const first = await takeOnce(once);
+    if (first) toStaff(area, row).catch((err) => console.error('staff notice failed', row.event, err.message));
+    res.json({data: {sent: first}});
+  },
+);
+
+/** Someone took the work (or it is done): its notices leave every staffer's bell. */
+internalRoutes.post(
+  '/internal/notice-clear',
+  validate(z.object({key: z.string().min(1).max(80)})),
+  async (req, res) => {
+    const {deletedCount} = await Notice.deleteMany({key: req.body.key});
+    res.json({data: {cleared: deletedCount}});
   },
 );
 

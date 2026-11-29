@@ -23,6 +23,7 @@ import {WaChat} from '../models/WaChat.js';
 import {WaMessage} from '../models/WaMessage.js';
 import {WaSettings} from '../models/WaSettings.js';
 import {handleInbound, sendText, statusUpdate, waSettings, windowOpen} from '../lib/whatsapp.js';
+import {chatTaken} from '../lib/notices.js';
 
 export const whatsappWebhook = Router();
 export const whatsappStaff = Router();
@@ -108,6 +109,7 @@ whatsappStaff.post(
       {_id: chat._id},
       {$set: {mode: 'staff', assignee: {id: req.user.sub, email: req.user.email}, unread: 0}},
     );
+    chatTaken(chat);
     const msg = await sendText(chat, req.body.text, {from: 'staff', by: req.user.email});
     if (chat.ticketId) {
       await Ticket.updateOne(
@@ -135,6 +137,7 @@ whatsappStaff.post(
         ? {$set: {mode: 'staff', assignee: {id: req.user.sub, email: req.user.email}}}
         : {$set: {mode: 'bot'}, $unset: {assignee: 1}};
     const updated = await WaChat.findByIdAndUpdate(chat._id, set, {new: true});
+    if (req.body.mode === 'staff') chatTaken(chat);
     audit(req, `whatsapp.${req.body.mode}`, chat.wa.slice(-4));
     res.json({data: updated});
   },

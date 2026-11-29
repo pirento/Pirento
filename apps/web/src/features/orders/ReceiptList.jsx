@@ -8,7 +8,8 @@ import {orderTitle} from './helpers';
 
 export function ReceiptList({orders, showProduct = false}) {
   const paid = (orders ?? []).filter(hasReceipt).sort((a, b) => new Date(paidAt(b)) - new Date(paidAt(a)));
-  if (orders && paid.length === 0) return <p className="text-muted">No receipts yet. They appear once you pay.</p>;
+  if (orders && paid.length === 0)
+    return <p className="text-muted">No order receipts yet. They appear once you pay for an order.</p>;
   return (
     <ul className="border-t border-rule">
       {paid.map((o) => {

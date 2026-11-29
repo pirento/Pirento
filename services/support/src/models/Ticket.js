@@ -35,6 +35,7 @@ export const Ticket = mongoose.model(
       ],
       // Team-only: who is on it, and notes the customer never sees.
       assignee: {_id: false, id: String, email: String},
+      callbackAt: Date, // when the team will call the customer back (a callback request, or any ticket)
       notes: [{_id: false, by: String, body: String, at: {type: Date, default: Date.now}}],
     },
     {timestamps: true},

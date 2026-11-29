@@ -1,0 +1,233 @@
+// Every notice the orders service sends, worded once: to the customer about their order, payment, refund, parcel
+// and planting; to Pirento One partners; and to the team about work waiting for them. Call sites name what
+// happened; the words and links live here. None of these ever fails the caller (see @pirento/shared/server).
+import {getProduct} from '@pirento/shared';
+import {alertTeam, clearStaffNotices, notify, notifyStaff} from '@pirento/shared/server';
+
+const rupees = (paise) => `₹${Math.round(paise / 100).toLocaleString('en-IN')}`;
+const brandOf = (order) => getProduct(order.product)?.name ?? 'Pirento';
+const customerLink = (order) => `/${order.product}/dashboard/orders/${order._id}`;
+const staffLink = (order) => `/orders/${order._id}`;
+const label = (order) => `Order #${order.orderNo}`;
+
+const toCustomer = (order, event, big, note, extra = {}) =>
+  notify(order.userId, {
+    event,
+    brand: brandOf(order),
+    label: label(order),
+    big,
+    note,
+    link: customerLink(order),
+    ...extra,
+  });
+
+// ── The customer ──
+
+/** The order moved (in progress, completed, cancelled, booked for them, a delivery record). */
+export const orderUpdate = (order, big, note) => toCustomer(order, 'order.update', big, note);
+
+export const orderPaid = (order, invoice) =>
+  toCustomer(
+    order,
+    'order.paid',
+    `Paid · ${rupees(order.amount)}`,
+    `${order.serviceName}.${invoice ? ` Invoice ${invoice.invoiceNo}.` : ''}`,
+    {
+      link: `/${order.product}/dashboard/receipts/${order._id}`,
+    },
+  );
+
+export const teamWrote = (order, text) =>
+  toCustomer(
+    order,
+    'order.message',
+    'New message',
+    `The team wrote about ${order.serviceName}: "${text.slice(0, 300)}"`,
+  );
+
+export const teamSharedFile = (order, name) =>
+  toCustomer(order, 'order.message', 'New document', `The team added "${name}" to ${order.serviceName}.`);
+
+/** The service still needs the customer's answers: a reminder on day 1 and day 3, each sent once. */
+export const detailsWaiting = (order, day) =>
+  toCustomer(order, 'order.waiting', 'Waiting on you', `${order.serviceName} needs a few answers from you to start.`, {
+    once: `order-waiting-${order._id}-${day}`,
+  });
+
+export const refunded = (order, card, creditNote) =>
+  toCustomer(
+    order,
+    'order.refund',
+    `Refunded · ${rupees(order.amount)}`,
+    `${card ? 'To your card or UPI; banks take 5 to 7 working days.' : 'To your Pirento wallet.'}${creditNote ? ` Credit note ${creditNote}.` : ''}`,
+  );
+
+/** A refund did not go: the customer hears it is being retried, finance gets it to send again. */
+export function refundFailed(order, reason) {
+  toCustomer(
+    order,
+    'order.refund',
+    'Refund delayed',
+    'Your refund did not go through yet. Our team is sending it again.',
+  );
+  moneyFailed(label(order), 'Refund failed', `${reason}. Retry it from the order.`, staffLink(order));
+}
+
+export const treesPlanted = (order, certificate) =>
+  toCustomer(
+    order,
+    'green.certificate',
+    `${order.quantity ?? 1} tree${(order.quantity ?? 1) === 1 ? '' : 's'} planted`,
+    `Certificate ${certificate}. Print it or save it as a PDF.`,
+    {link: `/green/dashboard/certificates/${order._id}`},
+  );
+
+// ── Pirento One partners ──
+
+export const referralCame = (partner, order) =>
+  notify(partner.userId, {
+    event: 'partner.referral',
+    brand: 'Pirento One',
+    label: label(order),
+    big: 'New referral',
+    note: `${order.serviceName}, paid through your link. Your share comes when it is complete.`,
+    link: '/one/dashboard',
+  });
+
+export const commissionPaid = (order, c) =>
+  notify(c.userId, {
+    event: 'commission.paid',
+    brand: 'Pirento One',
+    label: label(order),
+    big: `${rupees(c.amount)} commission`,
+    note: 'An order placed through your link is complete. Your commission is in your wallet.',
+    link: '/one/dashboard',
+  });
+
+export const partnerPlanEnding = (partner) =>
+  notify(partner.userId, {
+    event: 'partner.expiring',
+    brand: 'Pirento One',
+    label: `${partner.plan.name} partner plan`,
+    big: 'Ends in 7 days',
+    note: `Buy it again to keep ${partner.plan.commissionPct}% on referred orders.`,
+    link: '/one/dashboard/plans',
+    once: `partner-expiring-${partner.userId}-${new Date(partner.plan.until).toISOString().slice(0, 10)}`,
+  });
+
+// ── Parcels (Giftox, and parcels the team books by hand) ──
+
+const parcelRow = (s, big, note) => ({
+  brand: s.orderNo ? (getProduct(s.product)?.name ?? 'Pirento') : 'Pirento',
+  label: s.orderNo ? `Order #${s.orderNo}` : 'Your parcel',
+  big,
+  note: note ?? `Blue Dart waybill ${s.awb}${s.said ? `: ${s.said}` : ''}.`,
+  link: s.orderId && s.product ? `/${s.product}/dashboard/orders/${s.orderId}` : '',
+});
+
+/** A parcel's news for the person: booked and on its way, delivered, or a delivery that went wrong. */
+export function parcelNews(s, status, big) {
+  if (!s.userId) return;
+  if (status === 'delivered') {
+    return notify(s.userId, {
+      event: 'shipment.delivered',
+      ...parcelRow(s, 'Delivered', 'Tell us how it went from your order.'),
+    });
+  }
+  if (status === 'failed' || status === 'returned') {
+    notify(s.userId, {event: 'shipment.problem', ...parcelRow(s, big)});
+    return parcelProblem(s, big);
+  }
+  return notify(s.userId, {event: 'shipment.update', ...parcelRow(s, big)});
+}
+
+// ── The team ──
+
+/** A paid order nobody has taken: in the bells of operations staff who work its product, until someone takes it. */
+export const newOrder = (order) =>
+  notifyStaff('orders', {
+    event: 'staff.order-new',
+    label: label(order),
+    big: 'New order',
+    note: `${order.serviceName} · ${rupees(order.amount)}.`,
+    link: staffLink(order),
+    product: order.product,
+    key: `order-${order._id}`,
+  });
+
+export const orderTaken = (order) => clearStaffNotices(`order-${order._id}`);
+
+export const orderAssigned = (order, assignee, by) =>
+  notify(assignee.id, {
+    event: 'staff.assigned',
+    brand: 'Pirento admin',
+    label: label(order),
+    big: 'Assigned to you',
+    note: `${order.serviceName}, from ${by}.`,
+    link: staffLink(order),
+  });
+
+/** The customer wrote, answered the questions or added a document: the staffer working it hears. */
+export function customerAnswered(order, what) {
+  if (!order.assignee?.id) return;
+  notify(order.assignee.id, {
+    event: 'staff.reply',
+    brand: 'Pirento admin',
+    label: label(order),
+    big: 'Customer replied',
+    note: `${what} on ${order.serviceName}.`,
+    link: staffLink(order),
+  });
+}
+
+const shipLink = () => '/admin/shipments';
+
+export const parcelNeedsLook = (s) =>
+  notifyStaff('shipping', {
+    event: s.review.some((r) => r.startsWith('E-way')) ? 'staff.ewaybill' : 'staff.ship-review',
+    label: s.orderNo ? `Order #${s.orderNo}` : `Parcel ${s.shipmentNo}`,
+    big: s.review.some((r) => r.startsWith('E-way')) ? 'E-way bill needed' : 'Needs a look',
+    note: s.review.join('; ').slice(0, 500),
+    link: shipLink(s),
+    key: `parcel-${s._id}`,
+  });
+
+export const parcelBooked = (s) => clearStaffNotices(`parcel-${s._id}`);
+
+const parcelProblem = (s, big) =>
+  notifyStaff('shipping', {
+    event: 'staff.ship-problem',
+    label: `Waybill ${s.awb}`,
+    big,
+    note: `${s.orderNo ? `Order #${s.orderNo}. ` : ''}${s.said ?? ''}`.trim(),
+    link: shipLink(s),
+  });
+
+/** Money that did not move (a refund, a commission credit): finance sends it again. */
+export const moneyFailed = (what, big, note, link) =>
+  notifyStaff('payments', {event: 'staff.money-failed', label: what, big, note, link});
+
+/** Invoices went out plain this week because GST details are missing: finance hears once a week. */
+export const invoicesPlain = (count, week) =>
+  notifyStaff('payments', {
+    event: 'staff.invoice-setup',
+    label: 'Invoices',
+    big: `${count} plain invoice${count === 1 ? '' : 's'} this week`,
+    note: 'Set the registered address and each product’s SAC/HSN code and GST rate in admin → Invoices → Settings.',
+    link: '/admin/invoices',
+    once: `invoice-setup-${week}`,
+  });
+
+/** The superadmins' morning summary of yesterday. */
+export const morningDigest = (day, d) =>
+  notifyStaff('audit', {
+    event: 'staff.digest',
+    label: `Yesterday, ${day}`,
+    big: `${rupees(d.sales)} · ${d.orders} order${d.orders === 1 ? '' : 's'}`,
+    note: `${d.tickets ?? '?'} tickets open, ${d.unassigned} orders not taken, ${d.refunds} refunds waiting, ${d.parcels} parcels need a look.`,
+    link: '/admin',
+    once: `digest-${day}`,
+  });
+
+/** Blue Dart or Razorpay is failing: once an hour to the superadmins. */
+export const providerDown = (source, message) => alertTeam(source, message);

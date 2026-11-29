@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 import {ApiError, jwtSecret} from '@pirento/shared/server';
 import {config} from '../config.js';
 import {RefreshToken} from '../models/RefreshToken.js';
+import {noteSignIn} from './accountNotices.js';
 
 export const sha256 = (value) => crypto.createHash('sha256').update(value).digest('hex');
 
@@ -40,6 +41,7 @@ export async function issueSession(res, user) {
   const claims = {sub: String(user._id), email: user.email, role: user.role};
   if (user.role === 'staff' && user.products?.length) claims.products = user.products;
   const token = jwt.sign(claims, jwtSecret(), {expiresIn: config.accessTokenLife});
+  noteSignIn(user, res.req?.headers['user-agent']).catch((err) => console.error('sign-in note', err.message));
   res.json({data: {token, user}});
 }
 

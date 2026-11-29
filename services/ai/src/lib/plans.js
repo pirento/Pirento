@@ -37,7 +37,7 @@ export async function buyPlan(userId, planId, now = new Date()) {
     userId,
     amount: plan.price,
     ref,
-    note: `Pirento AI · ${plan.name} plan, ${plan.months} months`.slice(0, 140),
+    note: `Pirento AI · ${plan.name} plan, ${plan.months} month${plan.months === 1 ? '' : 's'}`.slice(0, 140),
   });
   const from = running ? new Date(running.until) : now;
   const set = {

@@ -10,6 +10,7 @@ import {Record} from '../models/Record.js';
 import {Legacy} from '../models/Legacy.js';
 import {VaultLog} from '../models/VaultLog.js';
 import {Link} from '../models/Link.js';
+import {VaultDevice} from '../models/VaultDevice.js';
 
 export const internalRoutes = Router();
 internalRoutes.use('/internal', requireInternal);
@@ -21,6 +22,7 @@ internalRoutes.post('/internal/forget', validate(z.object({userId: z.string().mi
     Credential.deleteMany({userId}),
     VaultFile.deleteMany({userId}),
     VaultUsage.deleteMany({userId}),
+    VaultDevice.deleteMany({userId}),
     Record.deleteMany({userId}),
     Legacy.deleteMany({userId}),
     VaultLog.deleteMany({userId}),

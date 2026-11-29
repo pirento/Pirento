@@ -5,6 +5,7 @@ import {pinProblem} from '@pirento/shared';
 import {ApiError, badInput, notFound, requireAuth, validate} from '@pirento/shared/server';
 import {Identity} from '../models/Identity.js';
 import {checkPin, hashPin, samePin} from '../lib/pin.js';
+import {pinChanged} from '../lib/notices.js';
 
 export const pinRoutes = Router();
 
@@ -36,6 +37,7 @@ pinRoutes.put(
       },
       {new: true},
     );
+    pinChanged(saved, !doc.pin?.hash);
     res.json({data: saved});
   },
 );

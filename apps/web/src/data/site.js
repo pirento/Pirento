@@ -1162,6 +1162,7 @@ export const invoiceCopy = {
   shipTo: 'Ship to',
   code: 'code',
   order: 'Order',
+  ref: 'Reference',
   place: 'Place of supply',
   paid: 'Paid',
   shipment: 'Shipment',
@@ -1376,6 +1377,12 @@ export const orderDashboard = {
 // The Pirento dashboard's own pages: the account's money and records across every product.
 export const hub = {
   payments: {title: 'Payments', label: 'Every product', heading: 'Every rupee, / in and out.'},
+  invoices: {
+    label: 'Plans and purchases',
+    heading: 'Paid from your wallet, / invoiced too.',
+    empty: 'No invoices for plans or purchases yet. They appear when you buy a plan, a place or carbon credits.',
+    back: 'Receipts',
+  },
   subscriptions: {
     title: 'Subscriptions',
     label: 'Plans',

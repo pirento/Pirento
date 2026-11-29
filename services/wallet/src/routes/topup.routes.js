@@ -14,6 +14,7 @@ import {config} from '../config.js';
 import {newId, query} from '../lib/db.js';
 import {move} from '../lib/move.js';
 import {toPaise} from '../lib/money.js';
+import {toppedUp} from '../lib/notices.js';
 
 export const topupRoutes = Router();
 
@@ -35,6 +36,7 @@ async function credit(topup, paymentId) {
     topup.id,
     paymentId,
   ]);
+  toppedUp(topup.user_id, topup.amount, wallet.balance, `topup-${topup.razorpay_order_id}`);
   return wallet;
 }
 

@@ -9,13 +9,13 @@ import {
   conflict,
   isId,
   notFound,
-  notify,
   requireAuth,
   requireRole,
   validate,
 } from '@pirento/shared/server';
 import {Identity} from '../models/Identity.js';
 import {ChangeRequest} from '../models/ChangeRequest.js';
+import {changeDecided, changeToReview, reviewed} from '../lib/notices.js';
 
 export const changeRoutes = Router();
 changeRoutes.use('/changes', requireAuth);
@@ -51,6 +51,7 @@ changeRoutes.post(
         data: checked.data,
         note,
       });
+      changeToReview(made, titleOf(section));
       res.status(201).json({data: made});
     } catch (err) {
       if (err.code === 11000) throw conflict('OPEN', 'You already have a change waiting for our team');
@@ -63,6 +64,7 @@ changeRoutes.post(
 changeRoutes.delete('/changes/:id', async (req, res) => {
   if (!isId(req.params.id)) throw notFound('Request not found');
   const gone = await ChangeRequest.findOneAndDelete({_id: req.params.id, userId: req.user.sub, status: 'pending'});
+  if (gone) reviewed(`change-${gone._id}`); // nothing left for the reviewers
   if (!gone) throw notFound('No waiting request to take back');
   res.json({data: {ok: true}});
 });
@@ -124,17 +126,8 @@ changeRoutes.patch(
       }
     }
     audit(req, `bharat-id.change.${decision}`, ask.bharatId, titleOf(ask.section));
-    notify(ask.userId, {
-      event: 'bharat-id.change',
-      link: '/bharat-id/dashboard',
-      brand: 'Bharat ID',
-      label: `Change to ${titleOf(ask.section).toLowerCase()}`,
-      big: decision === 'approve' ? 'Updated' : 'Not changed',
-      note:
-        decision === 'approve'
-          ? 'Our team approved your change. Your Bharat ID now shows the new details.'
-          : `Our team could not make this change: ${reason}. You can ask again from your Bharat ID dashboard.`,
-    });
+    reviewed(`change-${ask._id}`);
+    changeDecided(ask, titleOf(ask.section), decision, reason);
     res.json({data: done});
   },
 );

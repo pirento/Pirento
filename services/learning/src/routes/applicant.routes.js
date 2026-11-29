@@ -10,6 +10,7 @@ import {Resume} from '../models/Resume.js';
 import {Employer} from '../models/Employer.js';
 import {APPLICANT_MOVES, canMove} from '../lib/pipeline.js';
 import {sendFile, uploadName} from '../lib/files.js';
+import {newApplicant} from '../lib/notices.js';
 
 export const applicantRoutes = Router();
 
@@ -84,6 +85,8 @@ applicantRoutes.post(
         email: req.user.email,
         history: [{status: 'new', by: req.user.email}],
       });
+      const employer = opening.employerId && (await Employer.findById(opening.employerId, {userId: 1}));
+      if (employer) newApplicant(employer, opening, req.body.fullName ?? req.body.name);
       res.status(201).json({data: doc});
     } catch (err) {
       if (err.code === 11000) throw conflict('APPLIED', 'You have already applied');

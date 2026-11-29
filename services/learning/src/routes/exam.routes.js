@@ -8,6 +8,7 @@ import {Certificate} from '../models/Certificate.js';
 import {EXAM_MINUTES, PASS_PERCENT, publicQuestions, score, withinTime} from '../lib/exam.js';
 import {bankOf, trackOf} from '../lib/bank.js';
 import {newCertificateCode, publicCertificate, shuffled} from '../lib/certificate.js';
+import {examResult} from '../lib/notices.js';
 
 export const examRoutes = Router();
 examRoutes.use(requireAuth);
@@ -131,6 +132,7 @@ examRoutes.post(
       });
       certificate = publicCertificate(cert);
     }
+    examResult(req.user.sub, (await trackOf(attempt.track))?.name, result.percent, result.passed);
     res.json({data: {percent: result.percent, passed: result.passed, certificate}});
   },
 );

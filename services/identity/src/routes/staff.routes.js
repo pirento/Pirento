@@ -11,7 +11,6 @@ import {
   isId,
   nextSeq,
   notFound,
-  notify,
   requireAuth,
   requireRole,
   validate,
@@ -22,6 +21,7 @@ import {KycVideo} from '../models/KycVideo.js';
 import {kycMedia, signedDocument} from '../lib/digio.js';
 import {UNSIGN, kycDone, refreshKyc, refreshSign, signed} from '../lib/verification.js';
 import {flagsFor, lookalikes} from '../lib/flags.js';
+import {applicationDecided, idHeld, reviewed} from '../lib/notices.js';
 
 export const staffRoutes = Router();
 staffRoutes.use('/staff', requireAuth, requireRole(...ACCESS.identity));
@@ -131,20 +131,8 @@ staffRoutes.patch(
       await doc.save();
     }
     audit(req, `bharat-id.${decision}`, doc.bharatId ?? String(doc._id), reason);
-    notify(doc.userId, {
-      event: 'bharat-id.decision',
-      link: '/bharat-id/dashboard',
-      brand: 'Bharat ID',
-      label: 'Your application',
-      big: decision === 'approve' ? doc.bharatId : 'Needs changes',
-      note:
-        decision === 'approve'
-          ? // The PIN itself is never emailed: only how to use it, or where to set it.
-            doc.pin?.hash
-            ? 'Your Bharat ID is issued. You can now sign in with your Bharat ID, the PIN you set and your date of birth. Open the Bharat ID dashboard to see and download your card.'
-            : 'Your Bharat ID is issued. Set your 6-digit PIN in the Bharat ID dashboard (PIN) to sign in with it, and open the dashboard to see your card.'
-          : `Our team could not approve it yet: ${reason}. Fix it and submit again from your dashboard.`,
-    });
+    reviewed(`identity-${doc._id}`);
+    applicationDecided(doc, decision, reason);
     res.json({data: doc});
   },
 );
@@ -170,17 +158,7 @@ staffRoutes.patch(
     );
     if (!doc) throw conflict('CHANGED', `This ID is not ${from}`);
     audit(req, `bharat-id.${action}`, doc.bharatId, reason);
-    notify(doc.userId, {
-      event: 'bharat-id.status',
-      link: '/bharat-id/dashboard',
-      brand: 'Bharat ID',
-      label: action === 'suspend' ? 'Your Bharat ID is suspended' : 'Your Bharat ID works again',
-      big: doc.bharatId,
-      note:
-        action === 'suspend'
-          ? `Our team suspended it: ${reason}. It cannot be used to sign in or be checked until it is restored. Reply to this email or open a support ticket if you think this is wrong.`
-          : 'Our team restored it. You can sign in and share it again as before.',
-    });
+    idHeld(doc, action, reason);
     res.json({data: doc});
   },
 );

@@ -12,6 +12,7 @@ import {applicantRoutes} from './routes/applicant.routes.js';
 import {openingRoutes} from './routes/opening.routes.js';
 import {programRoutes} from './routes/program.routes.js';
 import {programStaffRoutes} from './routes/programStaff.routes.js';
+import {startNoticeJobs} from './lib/noticeJobs.js';
 
 const app = createApp('learning');
 // examRoutes requires sign-in for everything after it, so it stays last.
@@ -29,3 +30,4 @@ app.use(
 );
 
 start(finish(app), {name: 'learning', port: config.port, mongoUri: config.mongoUri});
+startNoticeJobs(); // classes about to start, tasks due, places ending

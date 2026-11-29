@@ -4,7 +4,7 @@
 import {useState} from 'react';
 import {useSearchParams} from 'react-router-dom';
 import {Send} from 'lucide-react';
-import {CHANNEL_NAMES, NOTICE_CHANNELS, getProduct} from '@pirento/shared';
+import {CHANNEL_NAMES, NOTICE_CHANNELS, QUIET_HOURS, audienceOf, getProduct} from '@pirento/shared';
 import {Button} from '../../components/ui/Button';
 import {Field} from '../../components/ui/Field';
 import {TextArea} from '../../components/ui/TextArea';
@@ -24,6 +24,13 @@ const GROUP = {
   pirento: 'Other',
 };
 const groupName = (g) => GROUP[g] ?? getProduct(g)?.name ?? g;
+
+// Who receives each event: customers, business owners, or the team (by the admin area their role works).
+const AUDIENCES = [
+  ['customer', 'Customers'],
+  ['business', 'Businesses'],
+  ['team', 'The team'],
+];
 
 function Preview({p}) {
   return (
@@ -86,7 +93,9 @@ function EventRow({e, ready, onSaved}) {
       <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-4 py-4 [&::-webkit-details-marker]:hidden">
         <span className="min-w-0">
           <span className="block font-medium">
-            {e.title} {e.important && <Tag tone="rule">Important</Tag>} {e.staff && <Tag tone="rule">Staff</Tag>}{' '}
+            {e.title} {e.important && <Tag tone="rule">Important</Tag>}{' '}
+            {e.staff && <Tag tone="rule">{e.area ? `Team · ${e.area}` : 'Team · the one staffer'}</Tag>}{' '}
+            {e.critical && <Tag tone="rule">Critical · texts too</Tag>}{' '}
             {e.system && <Tag tone="rule">System · fixed channels</Tag>}
           </span>
           <span className="block font-mono text-xs text-muted">{e.id}</span>
@@ -125,9 +134,11 @@ function EventRow({e, ready, onSaved}) {
 
 function Events() {
   const one = useApi('/auth/staff/notices');
+  const [audience, setAudience] = useState('customer');
   const d = one.data;
   if (!d) return <p className="text-sm text-muted">Loading…</p>;
-  const groups = [...new Set(d.events.map((e) => e.product))];
+  const events = d.events.filter((e) => audienceOf(e) === audience);
+  const groups = [...new Set(events.map((e) => e.product))];
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap gap-2 text-sm">
@@ -137,16 +148,31 @@ function Events() {
           </Tag>
         ))}
       </div>
-      <p className="text-sm text-muted">
+      <p className="max-w-3xl text-sm text-muted">
         WhatsApp notices go from +{d.whatsapp.number} with the approved template “{d.whatsapp.template}” (four values:
         product, subject, what happened, details and link), to people who said yes. Important notices ignore a person’s
-        email and SMS switches.
+        email and SMS switches. Texts that are not important wait from {QUIET_HOURS.from}:00 to {QUIET_HOURS.to}:00
+        India time. The team gets the bell and email only, except critical alerts; work nobody has taken leaves
+        everyone’s bell once someone takes it.
       </p>
+      <div className="flex flex-wrap gap-2">
+        {AUDIENCES.map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={audience === id}
+            onClick={() => setAudience(id)}
+            className={chip(audience === id)}
+          >
+            {label} <span className="opacity-60">{d.events.filter((e) => audienceOf(e) === id).length}</span>
+          </button>
+        ))}
+      </div>
       {groups.map((g) => (
         <div key={g}>
           <p className="text-xs tracking-[0.12em] text-muted uppercase">{groupName(g)}</p>
           <div className="mt-2 border-t border-rule">
-            {d.events
+            {events
               .filter((e) => e.product === g)
               .map((e) => (
                 <EventRow key={e.id} e={e} ready={d.ready} onSaved={one.reload} />
@@ -177,7 +203,7 @@ function Log() {
             {c ? CHANNEL_NAMES[c] : 'All channels'}
           </button>
         ))}
-        {['', 'sent', 'skipped', 'failed'].map((s) => (
+        {['', 'sent', 'queued', 'skipped', 'failed'].map((s) => (
           <button
             key={s || 'any'}
             type="button"

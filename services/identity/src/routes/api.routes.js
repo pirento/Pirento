@@ -6,7 +6,7 @@ import mongoose from 'mongoose';
 import {Router} from 'express';
 import {z} from 'zod';
 import {AUTH_METHODS, CONSENT_FIELDS, authMethod, isBharatId} from '@pirento/shared';
-import {ApiError, isId, isProduction, notFound, notify, validate} from '@pirento/shared/server';
+import {ApiError, isId, isProduction, notFound, validate} from '@pirento/shared/server';
 import {config} from '../config.js';
 import {AuthSession} from '../models/AuthSession.js';
 import {Consent} from '../models/Consent.js';
@@ -16,6 +16,7 @@ import {charge} from '../lib/billing.js';
 import {SANDBOX_PERSON, detailsOf, pick, requireApiKey, sandboxStatus} from '../lib/business.js';
 import {providerFor} from '../lib/providers.js';
 import {publicName} from '../lib/publicName.js';
+import {sharingAsked} from '../lib/notices.js';
 
 export const apiRoutes = Router();
 apiRoutes.use('/v1', requireApiKey);
@@ -111,14 +112,7 @@ apiRoutes.post(
     });
     logAccess(req, {bharatId, userId: consent.userId, action: 'consent.request', fields});
     if (req.mode === 'live') {
-      notify(doc.userId, {
-        event: 'bharat-id.sharing',
-        link: '/bharat-id/dashboard/sharing',
-        brand: 'Bharat ID',
-        label: 'Sharing request',
-        big: consent.businessName.slice(0, 80),
-        note: `${consent.businessName} asks to see your ${fields.map((f) => CONSENT_FIELDS[f]).join(', ')}, for: ${consent.purpose}. Open your Bharat ID dashboard to allow or decline it.`,
-      });
+      sharingAsked(doc.userId, consent, fields);
     }
     res.status(201).json({data: consentView(consent)});
   },

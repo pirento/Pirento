@@ -15,6 +15,7 @@ import {
   validate,
 } from '@pirento/shared/server';
 import {ENQUIRY_STATUSES, Enquiry} from '../models/Enquiry.js';
+import {enquiryCame, enquiryHandled} from '../lib/notices.js';
 
 /** Mounted before sign-in is required: a visitor without an account can write. The gateway rate-limits it. */
 export const publicEnquiryRoutes = Router();
@@ -44,6 +45,7 @@ publicEnquiryRoutes.post(
       phone: phone ? toPhone(phone) : undefined,
       service: body.service || undefined,
     });
+    enquiryCame(enquiry);
     res.status(201).json({data: {received: true, enquiryNo: enquiry.enquiryNo}});
   },
 );
@@ -76,6 +78,7 @@ staffEnquiryRoutes.patch(
       {new: true},
     );
     audit(req, `enquiry.${req.body.status}`, `#${enquiry.enquiryNo}`);
+    if (req.body.status !== 'new') enquiryHandled(enquiry);
     res.json({data: updated});
   },
 );

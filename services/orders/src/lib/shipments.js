@@ -1,14 +1,15 @@
 // Blue Dart parcels end to end: the shipping settings, booking a parcel (and writing its waybill on the order),
 // making one by itself when a shippable order is paid (Pirento AI checks the address first), following live parcels
 // every hour, and the notice the customer gets at each change.
-import {SHIPPABLE, editedServicesFor, getProduct} from '@pirento/shared';
-import {callService, nextSeq, notify} from '@pirento/shared/server';
+import {SHIPPABLE, editedServicesFor} from '@pirento/shared';
+import {callService, nextSeq} from '@pirento/shared/server';
 import {bluedartOn, config} from '../config.js';
 import {Invoice} from '../models/Invoice.js';
 import {Order} from '../models/Order.js';
 import {LIVE_SHIPMENTS, Shipment} from '../models/Shipment.js';
 import {DEFAULT_PARCEL, ShipProduct, ShipSettings} from '../models/ShipSettings.js';
 import {bookWaybill, trackWaybill} from './bluedart.js';
+import {parcelBooked, parcelNeedsLook, parcelNews} from './notices.js';
 
 export const HOUR = 3_600_000;
 export const WORDS = {
@@ -50,19 +51,6 @@ export async function shippableServices() {
   );
 }
 
-/** Tells the person a parcel's news: their order's product, or Pirento for a parcel of its own. */
-export function tellAbout(s, big) {
-  if (!s.userId) return;
-  notify(s.userId, {
-    event: 'shipment.update',
-    brand: s.orderNo ? (getProduct(s.product)?.name ?? 'Pirento') : 'Pirento',
-    label: s.orderNo ? `Order #${s.orderNo}` : 'Your parcel',
-    big,
-    note: `Blue Dart waybill ${s.awb}${s.said ? `: ${s.said}` : ''}.`,
-    link: s.orderId && s.product ? `/${s.product}/dashboard/orders/${s.orderId}` : '',
-  });
-}
-
 /**
  * Books a saved parcel with Blue Dart. On success the order (if any) shows the waybill and the customer is told;
  * on failure the parcel keeps the reason for the team. Claimed on "no waybill yet", so it books once.
@@ -92,7 +80,8 @@ export async function bookShipment(shipment, by = 'system') {
     product = order?.product;
     await Invoice.updateOne({orderId: done.orderId}, {$set: {shipping: {courier: 'Blue Dart', awb}}});
   }
-  tellAbout({...done, product}, WORDS.booked);
+  parcelBooked(done);
+  parcelNews({...done, product}, 'booked', WORDS.booked);
   return done;
 }
 
@@ -179,6 +168,7 @@ export async function autoShip(order) {
     if (err.code === 11000) return null; // another copy made it first
     throw err;
   }
+  if (review.length) parcelNeedsLook(shipment);
   if (review.length || !bluedartOn()) return shipment;
   return bookShipment(shipment);
 }
@@ -218,7 +208,7 @@ export async function trackOne(s) {
   );
   if (changed) {
     const order = updated.orderId ? await Order.findById(updated.orderId, {product: 1}) : null;
-    tellAbout({...updated.toObject(), product: order?.product}, WORDS[t.status] ?? t.said);
+    parcelNews({...updated.toObject(), product: order?.product}, t.status, WORDS[t.status] ?? t.said);
   }
   return updated;
 }

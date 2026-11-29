@@ -1,5 +1,6 @@
 // The Digio API calls Bharat ID needs: a KYC request and its result, a sign request for the declaration and its file.
 import {ApiError} from '@pirento/shared/server';
+import {digioDown} from './notices.js';
 import {config, digioOn} from '../config.js';
 
 const auth = () => `Basic ${Buffer.from(`${config.digio.clientId}:${config.digio.clientSecret}`).toString('base64')}`;
@@ -11,10 +12,14 @@ async function call(method, path, body, {raw = false} = {}) {
     headers: {authorization: auth(), ...(body ? {'content-type': 'application/json'} : {})},
     body: body ? JSON.stringify(body) : undefined,
     signal: AbortSignal.timeout(20_000),
+  }).catch((err) => {
+    digioDown(`${method} ${path}: ${err.message}`);
+    throw new ApiError(502, 'DIGIO_FAILED', 'Digio did not answer. Try again in a minute.');
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     console.error('digio', method, path, res.status, err.code, err.message);
+    if (res.status >= 500) digioDown(`${method} ${path} answered ${res.status}`);
     throw new ApiError(502, 'DIGIO_FAILED', err.message || 'Digio did not answer. Try again in a minute.');
   }
   return raw ? res : res.json();

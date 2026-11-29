@@ -8,6 +8,7 @@ import {Centre} from '../models/Centre.js';
 import {signedDocument} from '../lib/digio.js';
 import {remindFromNow} from '../lib/reminders.js';
 import {UNSIGN, kycDone, refreshKyc, refreshSign, signed, startKyc, startSign} from '../lib/verification.js';
+import {applicationSubmitted, applicationToReview} from '../lib/notices.js';
 
 export const applicationRoutes = Router();
 applicationRoutes.use(['/me', '/start', '/draft', '/kyc', '/sign', '/declaration', '/submit'], requireAuth);
@@ -150,5 +151,7 @@ applicationRoutes.post('/submit', async (req, res) => {
     {new: true},
   );
   if (!submitted) throw conflict('CHANGED', 'Your application changed. Reload and try again.');
+  applicationSubmitted(submitted);
+  applicationToReview(submitted);
   res.json({data: submitted});
 });

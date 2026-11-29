@@ -11,7 +11,6 @@ import {
   isId,
   isStaff,
   notFound,
-  notify,
   requireAuth,
   requireRole,
   validate,
@@ -20,6 +19,7 @@ import {Application} from '../models/Application.js';
 import {Employer} from '../models/Employer.js';
 import {Opening} from '../models/Opening.js';
 import {teamRoutes} from './team.js';
+import {companyDecided, companyToReview, openingReviewed, openingToReview, reviewed} from '../lib/notices.js';
 
 export const openingRoutes = Router();
 
@@ -84,17 +84,9 @@ staff.patch(
     const doc = await Opening.findByIdAndUpdate(before._id, {$set: set}, {new: true});
     audit(req, review ? `opening.${review}` : 'opening.update', doc.title, doc.open ? 'open' : 'closed');
     if (review) {
+      reviewed(`opening-${doc._id}`);
       const employer = await Employer.findById(doc.employerId);
-      if (employer) {
-        notify(employer.userId, {
-          event: 'intern.opening',
-          link: '/intern/dashboard/company',
-          brand: 'Pirento Intern',
-          label: doc.title,
-          big: review === 'approved' ? 'Your opening is live' : 'Your opening was not approved',
-          note: review === 'approved' ? 'People can apply now.' : 'Edit it from your company page and send it again.',
-        });
-      }
+      if (employer) openingReviewed(employer, doc, review);
     }
     res.json({data: doc});
   },
@@ -116,12 +108,6 @@ employerStaff.get('/', async (req, res) => {
   res.json({data: await Employer.find(filter).sort({status: 1, createdAt: -1}).limit(300)});
 });
 
-const DECISION = {
-  approved: ['Your company is approved', 'Post your first internship from Pirento Intern → Company.'],
-  rejected: ['Your company request was not approved', ''],
-  suspended: ['Your company page is paused', 'Its openings are closed for now. Write to support to talk about it.'],
-};
-
 employerStaff.patch(
   '/:id',
   validate(
@@ -139,15 +125,8 @@ employerStaff.patch(
     // A paused or refused company's openings close at once; approving again does not reopen them by itself.
     if (doc.status !== 'approved') await Opening.updateMany({employerId: String(doc._id)}, {$set: {open: false}});
     audit(req, `employer.${doc.status}`, doc.company, req.body.note);
-    const [big, note] = DECISION[doc.status];
-    notify(doc.userId, {
-      event: 'intern.opening',
-      link: '/intern/dashboard/company',
-      brand: 'Pirento Intern',
-      label: doc.company,
-      big,
-      note: req.body.note || note,
-    });
+    reviewed(`employer-${doc._id}`);
+    companyDecided(doc, req.body.note);
     res.json({data: doc});
   },
 );
@@ -171,8 +150,10 @@ openingRoutes.post('/employers', requireAuth, validate(employerBody), async (req
   if (isStaff(req)) throw new ApiError(403, 'FORBIDDEN', 'Staff accounts cannot run a company page');
   const set = {...req.body, email: req.user.email, status: 'requested', note: ''};
   try {
-    const doc = await Employer.findOneAndUpdate({userId: req.user.sub, status: 'rejected'}, {$set: set}, {new: true});
-    res.status(201).json({data: doc ?? (await Employer.create({...set, userId: req.user.sub}))});
+    const again = await Employer.findOneAndUpdate({userId: req.user.sub, status: 'rejected'}, {$set: set}, {new: true});
+    const doc = again ?? (await Employer.create({...set, userId: req.user.sub}));
+    companyToReview(doc);
+    res.status(201).json({data: doc});
   } catch (err) {
     if (err.code === 11000) throw conflict('ALREADY_ASKED', 'Your company page already exists');
     throw err;
@@ -207,6 +188,7 @@ company.post('/', validate(openingBody), async (req, res) => {
     company: req.employer.company,
     createdBy: req.user.email,
   });
+  openingToReview(doc);
   res.status(201).json({data: doc});
 });
 
@@ -222,5 +204,7 @@ company.patch('/:id', validate(openingPatch), async (req, res) => {
     if (before.review !== 'approved') throw conflict('IN_REVIEW', 'This opening is waiting for Pirento to approve it');
     set.open = open;
   }
-  res.json({data: await Opening.findOneAndUpdate(mine, {$set: set}, {new: true})});
+  const doc = await Opening.findOneAndUpdate(mine, {$set: set}, {new: true});
+  if (set.review === 'pending') openingToReview(doc); // new words go back to review
+  res.json({data: doc});
 });

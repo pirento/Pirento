@@ -7,6 +7,7 @@ import {MIN_PASSWORD, hashPassword, verifyPassword} from '../lib/password.js';
 import {DeletionRequest} from '../models/DeletionRequest.js';
 import {User} from '../models/User.js';
 import {Notice} from '../models/Notice.js';
+import {deletionNotice, deletionToDecide, passwordChanged} from '../lib/accountNotices.js';
 
 export const meRoutes = Router();
 meRoutes.use('/me', requireAuth);
@@ -66,6 +67,9 @@ meRoutes.post(
     }
     try {
       const doc = await DeletionRequest.create({userId: req.user.sub, email: req.user.email, reason: req.body.reason});
+      const user = await User.findById(req.user.sub);
+      if (user) deletionNotice(user, 'requested');
+      deletionToDecide(doc);
       res.status(201).json({data: doc});
     } catch (err) {
       if (err.code === 11000) throw conflict('OPEN_REQUEST', 'Your request is already with our team');
@@ -76,7 +80,8 @@ meRoutes.post(
 
 /** Changed your mind? Withdraw it before the team decides. */
 meRoutes.delete('/me/deletion', async (req, res) => {
-  await DeletionRequest.deleteOne({userId: req.user.sub, status: 'requested'});
+  const open = await DeletionRequest.findOneAndDelete({userId: req.user.sub, status: 'requested'});
+  if (open) await Notice.deleteMany({key: `deletion-${open._id}`}); // nothing left for the team to decide
   res.json({data: {withdrawn: true}});
 });
 
@@ -99,6 +104,7 @@ meRoutes.patch(
     }
     user.passwordHash = await hashPassword(req.body.next);
     await user.save();
+    passwordChanged(user);
     res.json({data: {changed: true}});
   },
 );
@@ -127,7 +133,6 @@ meRoutes.patch(
   },
 );
 
-/** The bell in every dashboard: the latest notices, newest first, with how many are unread. */
 /** Your notices, newest first; `?before=<id>` pages back, `?product=` narrows to one product's brand. */
 meRoutes.get('/me/notices', async (req, res) => {
   const filter = {userId: req.user.sub};

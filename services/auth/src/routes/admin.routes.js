@@ -20,7 +20,9 @@ import {endAllSessions} from '../lib/session.js';
 import {MIN_PASSWORD, hashPassword} from '../lib/password.js';
 import {STAFF_ID} from './door.routes.js';
 import {forgetUser} from '../lib/forget.js';
+import {Notice} from '../models/Notice.js';
 import {DeletionRequest} from '../models/DeletionRequest.js';
+import {deletionDone, deletionNotice, passwordChanged, staffChanged} from '../lib/accountNotices.js';
 
 export const adminRoutes = Router();
 adminRoutes.use('/admin', requireAuth);
@@ -113,6 +115,7 @@ adminRoutes.patch('/admin/users/:id/role', superOnly, validate(z.object({role: z
   // means the new role applies within one token lifetime (15 minutes).
   await endAllSessions(user._id);
   await log(req, 'role.change', user, `${from} → ${user.role}`);
+  staffChanged(req.user.email, user, `Role ${from} → ${user.role}`);
   res.json({data: user});
 });
 
@@ -198,6 +201,12 @@ adminRoutes.patch(
       target: doc.email,
       detail: req.body.answer,
     });
+    await Notice.deleteMany({key: `deletion-${doc._id}`}); // decided: out of the team's bells
+    if (target) deletionDone(doc.email);
+    else {
+      const user = await User.findById(doc.userId);
+      if (user) deletionNotice(user, 'rejected', req.body.answer);
+    }
     res.json({data: done});
   },
 );
@@ -230,6 +239,7 @@ adminRoutes.post(
     await user.save();
     await endAllSessions(user._id); // a changed role must not ride on an old token
     await log(req, 'staff.create', user, `${staffId} · ${role}`);
+    staffChanged(req.user.email, user, 'New staff member');
     res.status(201).json({data: user});
   },
 );
@@ -242,5 +252,6 @@ adminRoutes.patch('/admin/users/:id/password', superOnly, validate(z.object({pas
   await user.save();
   await endAllSessions(user._id);
   await log(req, 'staff.password_reset', user, user.staffId);
+  passwordChanged(user);
   res.json({data: {reset: true}});
 });

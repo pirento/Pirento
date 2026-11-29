@@ -13,6 +13,8 @@ import {getProduct} from '@pirento/shared';
 import {hub} from '../../data/site';
 import {formatDate, inr} from '../../lib/format';
 import {paymentHistory} from './payments';
+import {FileText} from 'lucide-react';
+import {Link} from 'react-router-dom';
 
 function HubPage({title, children}) {
   const ref = useRef(null);
@@ -84,8 +86,11 @@ export function AllOrders() {
 export function AllReceipts() {
   const {redirect, user} = useSignedIn();
   const orders = useApi(user ? '/orders' : null);
+  const invoices = useApi(user ? '/orders/invoices/mine' : null);
   const [product, setProduct] = useState('');
   if (redirect) return redirect;
+  // Orders' invoices sit on their receipts above; these are the sales paid from the wallet.
+  const sales = invoices.data?.filter((i) => i.ref && (!product || i.product === product));
   return (
     <HubPage title="Receipts">
       <DashSection
@@ -96,6 +101,27 @@ export function AllReceipts() {
         action={<ProductFilter orders={orders.data} value={product} onChange={setProduct} />}
       >
         <ReceiptList orders={orders.data?.filter((o) => !product || o.product === product)} showProduct />
+      </DashSection>
+      <DashSection n={2} id="wallet-invoices" label={hub.invoices.label} title={hub.invoices.heading}>
+        {sales && sales.length === 0 && <p className="text-muted">{hub.invoices.empty}</p>}
+        <ul className="border-t border-rule">
+          {sales?.map((i) => (
+            <li key={i._id} data-reveal>
+              <Link to={`/invoices/${i._id}`} className="group flex items-center gap-4 border-b border-rule py-4">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-full border border-rule transition-colors group-hover:border-ink">
+                  <FileText aria-hidden className="size-4" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium group-hover:underline sm:truncate">{i.line.description}</span>
+                  <span className="block text-sm text-muted">
+                    {getProduct(i.product)?.name} · Invoice {i.invoiceNo} · {formatDate(i.issuedAt)}
+                  </span>
+                </span>
+                <span className="shrink-0 tabular-nums">{inr(i.amounts.total / 100)}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
       </DashSection>
     </HubPage>
   );

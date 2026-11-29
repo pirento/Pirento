@@ -8,6 +8,7 @@ export const config = {
   catalogUrl: env('CATALOG_URL', 'http://127.0.0.1:4003'),
   authUrl: env('AUTH_URL', 'http://127.0.0.1:4001'), // who a staff booking is for
   aiUrl: env('AI_URL', 'http://127.0.0.1:4009'), // checks a customer's documents before the team does
+  supportUrl: env('SUPPORT_URL', 'http://127.0.0.1:4008'), // open tickets, for the superadmins' morning summary
   /** Encrypts the documents attached to orders. Changing it makes stored documents unreadable. */
   fileKey: keyFrom(env('ORDERS_FILE_KEY', 'dev-only-orders-file-key')),
   // Inside MongoDB a document holds at most 16 MB; with FILES_S3_BUCKET set the bytes live in the bucket, and

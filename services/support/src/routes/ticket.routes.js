@@ -1,10 +1,11 @@
 // Opening a ticket, reading it, replying and closing.
 import {Router} from 'express';
 import {z} from 'zod';
-import {ApiError, audit, canUse, isId, notFound, notify, validate} from '@pirento/shared/server';
-import {PRODUCTS, getProduct} from '@pirento/shared';
+import {ApiError, audit, canUse, isId, notFound, validate} from '@pirento/shared/server';
+import {PRODUCTS} from '@pirento/shared';
 import {PRIORITIES, Ticket} from '../models/Ticket.js';
 import {openTicket} from '../lib/tickets.js';
+import {callbackSet, customerWrote, ticketAnswered, ticketAssigned, ticketClosed, ticketTaken} from '../lib/notices.js';
 
 export const ticketRoutes = Router();
 
@@ -71,21 +72,24 @@ ticketRoutes.post('/:id/messages', validate(z.object({body: messageBody})), asyn
   );
   if (from === 'staff') {
     audit(req, 'ticket.reply', `#${ticket.ticketNo ?? ticket._id}`);
-    notify(ticket.userId, {
-      event: 'ticket.reply',
-      link: `/support/${ticket._id}`,
-      brand: getProduct(ticket.product ?? '')?.name,
-      label: `Ticket #${ticket.ticketNo}`,
-      big: 'New reply',
-      note: `The team answered "${ticket.subject}". Open Support in your dashboard to read it and reply.`,
-    });
-  }
+    ticketTaken(ticket);
+    ticketAnswered(ticket);
+  } else customerWrote(ticket, req.body.body);
   res.json({data: forCaller(req, updated)});
 });
 
 ticketRoutes.post('/:id/close', async (req, res) => {
   const ticket = await findTicket(req);
-  res.json({data: forCaller(req, await Ticket.findByIdAndUpdate(ticket._id, {status: 'closed'}, {new: true}))});
+  const closed = await Ticket.findOneAndUpdate(
+    {_id: ticket._id, status: {$ne: 'closed'}},
+    {status: 'closed'},
+    {new: true},
+  );
+  if (closed) {
+    ticketTaken(ticket);
+    if (ticket.userId !== req.user.sub) ticketClosed(ticket); // the team closed it: the customer hears
+  }
+  res.json({data: forCaller(req, closed ?? ticket)});
 });
 
 /** Staff only, on someone else's ticket. */
@@ -121,16 +125,22 @@ ticketRoutes.patch(
       {new: true},
     );
     audit(req, 'ticket.assign', `#${ticket.ticketNo}`, assignee?.email ?? 'unassigned');
-    if (assignee && assignee.id !== req.user.sub) {
-      notify(assignee.id, {
-        event: 'staff.assigned',
-        link: `/support/${ticket._id}`,
-        brand: 'Pirento admin',
-        label: `Ticket #${ticket.ticketNo}`,
-        big: 'Assigned to you',
-        note: `${ticket.subject ?? 'A support ticket'}, from ${req.user.email}.`,
-      });
-    }
+    if (assignee) ticketTaken(ticket);
+    if (assignee && assignee.id !== req.user.sub) ticketAssigned(ticket, assignee, req.user.email);
+    res.json({data: forCaller(req, updated)});
+  },
+);
+
+/** The team sets (or moves) the time they will call the customer back; the customer is told. */
+ticketRoutes.patch(
+  '/:id/callback',
+  validate(z.object({at: z.coerce.date().refine((d) => d > new Date(), 'Pick a time from now on')})),
+  async (req, res) => {
+    const ticket = await staffTicket(req);
+    const updated = await Ticket.findByIdAndUpdate(ticket._id, {$set: {callbackAt: req.body.at}}, {new: true});
+    audit(req, 'ticket.callback', `#${ticket.ticketNo}`, req.body.at.toISOString());
+    ticketTaken(ticket);
+    callbackSet(updated);
     res.json({data: forCaller(req, updated)});
   },
 );

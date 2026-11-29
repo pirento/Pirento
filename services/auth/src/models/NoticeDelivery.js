@@ -10,7 +10,7 @@ export const NoticeDelivery = mongoose.model(
       userId: {type: String, index: true},
       event: String,
       channel: {type: String, enum: ['dashboard', 'email', 'sms', 'whatsapp']},
-      status: {type: String, enum: ['sent', 'skipped', 'failed']},
+      status: {type: String, enum: ['sent', 'skipped', 'failed', 'queued']},
       reason: {type: String, maxlength: 200},
       ref: String, // the provider's message id
       to: String, // for someone with no account: the address or mobile, masked

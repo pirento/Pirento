@@ -12,6 +12,7 @@ import {AccessLog} from '../models/AccessLog.js';
 import {AuthSession} from '../models/AuthSession.js';
 import {MAY_USE, newKey} from '../lib/business.js';
 import {readPrices} from '../models/BusinessPricing.js';
+import {businessToReview, keyMade, keyRevoked} from '../lib/notices.js';
 
 export const businessRoutes = Router();
 
@@ -23,7 +24,10 @@ businessRoutes.post('/business/requests', async (req, res) => {
   const {data, error} = validateFields(BUSINESS_REQUEST.fields, req.body);
   if (error) throw badInput(error);
   try {
-    await Business.create({request: data, open: data.email, termsAcceptedAt: new Date()});
+    businessToReview(
+      await Business.create({request: data, open: data.email, termsAcceptedAt: new Date()}),
+      'New request',
+    );
   } catch (err) {
     if (err.code === 11000) throw conflict('ALREADY_ASKED', 'A request from this email is already with our team');
     throw err;
@@ -99,6 +103,7 @@ businessRoutes.post('/business/me/live', async (req, res) => {
     {new: true},
   );
   if (!saved) throw conflict('CHANGED', 'Live access was already asked for');
+  businessToReview(saved, 'Asks for live access');
   res.json({data: saved});
 });
 
@@ -125,6 +130,7 @@ businessRoutes.post(
       prefix,
       label: req.body.label,
     });
+    keyMade(business, saved);
     res.status(201).json({data: {key, id: String(saved._id), mode: saved.mode, prefix, label: saved.label}});
   },
 );
@@ -139,6 +145,7 @@ businessRoutes.delete('/business/me/keys/:id', async (req, res) => {
       {new: true},
     ));
   if (!key) throw notFound('No such key');
+  keyRevoked(business, key);
   res.json({data: {revoked: true}});
 });
 

@@ -13,6 +13,7 @@ import {VaultLog} from '../models/VaultLog.js';
 import {maskedContacts} from '../lib/contacts.js';
 import {checkChain, logAction} from '../lib/log.js';
 import {requireUnlock} from '../lib/unlock.js';
+import {nomineePlan} from '../lib/notices.js';
 
 export const legacyRoutes = Router();
 
@@ -38,6 +39,7 @@ legacyRoutes.post('/legacy', requireUnlock, validate(z.object({consent: z.litera
     {upsert: true, new: true},
   );
   await logAction(req.user.sub, 'legacy.on', {pin: true});
+  nomineePlan(req.user.sub, true);
   res.status(201).json({data: plan});
 });
 
@@ -49,6 +51,7 @@ legacyRoutes.delete('/legacy', requireUnlock, async (req, res) => {
   });
   if (!done.deletedCount) throw conflict('LEGACY_LOCKED', 'This plan can no longer be turned off');
   await logAction(req.user.sub, 'legacy.off', {pin: true});
+  nomineePlan(req.user.sub, false);
   res.json({data: {deleted: true}});
 });
 

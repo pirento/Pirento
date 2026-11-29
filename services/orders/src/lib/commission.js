@@ -1,9 +1,10 @@
 // Pirento One commission: fixed on the order when it completes, then credited to the partner's wallet once.
-import {callService, notify} from '@pirento/shared/server';
+import {callService} from '@pirento/shared/server';
 import {config} from '../config.js';
 import {Order} from '../models/Order.js';
 import {Partner} from '../models/Partner.js';
 import {rateFor} from './plans.js';
+import {commissionPaid} from './notices.js';
 
 /** Paise for `pct` percent of `amount` paise, rounded down. */
 export const commissionOf = (amount, pct) => Math.floor((amount * pct) / 100);
@@ -29,13 +30,6 @@ export async function payCommission(order) {
     note: `Pirento One commission, order #${order.orderNo}`,
   });
   await Order.updateOne({_id: order._id}, {$set: {'commission.paid': true}});
-  notify(c.userId, {
-    event: 'commission.paid',
-    link: '/one/dashboard',
-    brand: 'Pirento One',
-    label: `Order #${order.orderNo}`,
-    big: `₹${(c.amount / 100).toLocaleString('en-IN')} commission`,
-    note: 'An order placed through your link is complete. Your commission is in your wallet.',
-  });
+  commissionPaid(order, c);
   return true;
 }

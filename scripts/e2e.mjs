@@ -4537,6 +4537,67 @@ check('paid once', (await call('/wallet', {token: user})).data.balance === aiWal
 await call(`/ai/plans/${aiPlan._id}/buy`, {method: 'POST', token: user});
 check('a double click pays once', (await call('/wallet', {token: user})).data.balance === aiWalletBefore - 9900);
 check('the plan raises the allowance', (await call('/ai/usage', {token: user})).data?.limit === 200);
+// ── Invoices for what is paid from the wallet ──
+{
+  const salesOf = async (tok) => ((await call('/orders/invoices/mine', {token: tok})).data ?? []).filter((i) => i.ref);
+  let mine = [];
+  for (let i = 0; i < 40 && !mine.some((x) => x.product === 'ai'); i++) {
+    mine = await salesOf(user);
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  const aiInvoices = mine.filter((i) => i.product === 'ai');
+  check(
+    'an AI plan bought from the wallet gets one invoice, however many clicks',
+    aiInvoices.length === 1 && aiInvoices[0].ref.startsWith('ai-plan-') && aiInvoices[0].amounts.total === 9900,
+    aiInvoices,
+  );
+  check(
+    'the Intern place has its invoice too',
+    mine.some((i) => i.product === 'intern' && i.ref.startsWith('intern-program-')),
+  );
+  const one = (await call(`/orders/invoices/${aiInvoices[0]?._id}`, {token: user})).data;
+  check(
+    'it opens in full, plain until its GST row is set, with no order number',
+    one?.kind === 'plain' &&
+      !one.orderId &&
+      one.line.description.includes('Pirento AI') &&
+      /^PIR\//.test(one.invoiceNo),
+    one,
+  );
+  const stranger = await login(`s${Date.now()}@example.com`);
+  check(
+    'nobody else opens it',
+    (await call(`/orders/invoices/${aiInvoices[0]?._id}`, {token: stranger})).status === 404,
+  );
+  check('finance does', (await call(`/orders/invoices/${aiInvoices[0]?._id}`, {token: boss})).status === 200);
+  const rows = (await call('/orders/staff/invoices/settings', {token: boss})).data?.products ?? [];
+  check(
+    'invoice settings list every sale, wallet ones included',
+    ['legal', 'giftox', 'ai', 'intern', 'one', 'green-credits', 'bharat-id'].every((k) =>
+      rows.some((r) => r.product === k),
+    ),
+    rows.map((r) => r.product),
+  );
+  await call('/orders/staff/invoices/settings/products/ai', {
+    method: 'PUT',
+    token: boss,
+    body: {code: '998431', rate: 18},
+  });
+  check(
+    'and each takes its own SAC code and rate',
+    (await call('/orders/staff/invoices/settings', {token: boss})).data?.products.find((r) => r.product === 'ai')
+      ?.code === '998431',
+  );
+  check(
+    'admin finds it by its ref',
+    (await call(`/orders/staff/invoices?q=${encodeURIComponent(aiInvoices[0]?.ref ?? 'x')}`, {token: boss})).data?.items
+      .length === 1,
+  );
+  check(
+    'wallet sales lists stay internal',
+    (await call('/wallet/internal/sales', {method: 'POST', token: user, body: {}})).status === 404,
+  );
+}
 check(
   'auto-renew can be switched on for the running plan',
   (await call('/ai/plans/auto-renew', {method: 'PUT', token: user, body: {on: true}})).data?.autoRenew === true &&
@@ -4651,6 +4712,151 @@ else
     (await call('/ai/chats/new/messages', {method: 'POST', token: user, body: {content: 'hi'}})).status === 503,
   );
 check('AI needs sign-in', (await call('/ai/status')).status === 401);
+
+// ── Notifications to the right people: security, the team's queues, tickets ─────────────────────
+{
+  const until = async (fn, tries = 40) => {
+    for (let i = 0; i < tries; i++) {
+      const v = await fn();
+      if (v) return v;
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    return null;
+  };
+  const bellOf = async (tok, event) => (await call(`/auth/me/notices?event=${event}`, {token: tok})).data?.items ?? [];
+  const IPHONE =
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
+  const signIn = async (email, ua) => {
+    const headers = ua ? {'user-agent': ua} : {};
+    const {data} = await call('/auth/otp/request', {method: 'POST', body: {email}, headers});
+    return (
+      await call('/auth/otp/verify', {method: 'POST', headers, body: {email, code: data.devCode, acceptTerms: true}})
+    ).data.token;
+  };
+
+  const email = `n${Date.now()}@example.com`;
+  const first = await signIn(email);
+  await signIn(email); // the same browser again: nothing to tell
+  await signIn(email, IPHONE);
+  const seen = await until(async () =>
+    (await bellOf(first, 'account.signin')).find((n) => n.big === 'Safari on iPhone'),
+  );
+  check('a sign-in from a new browser is told, by name', seen?.label === 'New sign-in', seen);
+  check('a known browser is not', (await bellOf(first, 'account.signin')).length === 1);
+
+  await call('/auth/me/password', {method: 'PATCH', token: first, body: {current: '', next: 'a-new-pass-123'}});
+  check(
+    'a changed password is told',
+    Boolean(await until(async () => (await bellOf(first, 'account.changed')).length === 1)),
+  );
+
+  // A paid order nobody has taken waits in the team's bells, and leaves them once someone takes it.
+  await call('/wallet/topup', {method: 'POST', token: first, body: {amount: 5000}});
+  const o = (await call('/orders', {method: 'POST', token: first, body: {serviceSlug: 'gst-registration', intake}}))
+    .data;
+  await call(`/orders/${o._id}/pay/wallet`, {method: 'POST', token: first});
+  const queued = await until(async () =>
+    (await bellOf(boss, 'staff.order-new')).find((n) => n.label === `Order #${o.orderNo}`),
+  );
+  check(
+    'a new paid order rings the team, with its link',
+    queued?.big === 'New order' && queued.link === `/orders/${o._id}`,
+    queued,
+  );
+  const me = (await call('/auth/me', {token: boss})).data;
+  await call(`/orders/staff/${o._id}/assign`, {
+    method: 'PATCH',
+    token: boss,
+    body: {assignee: {id: me._id, email: me.email}},
+  });
+  check(
+    'taking it clears it from the bells',
+    Boolean(
+      await until(async () => !(await bellOf(boss, 'staff.order-new')).some((n) => n.label === `Order #${o.orderNo}`)),
+    ),
+  );
+  await call(`/orders/${o._id}/messages`, {method: 'POST', token: first, body: {body: 'Here is my PAN card'}});
+  check(
+    'the customer writing tells the staffer on it',
+    Boolean(
+      await until(async () =>
+        (await bellOf(boss, 'staff.reply')).some((n) => n.label === `Order #${o.orderNo}` && /PAN/.test(n.note)),
+      ),
+    ),
+  );
+  await call(`/orders/staff/${o._id}/message`, {method: 'POST', token: boss, body: {note: 'Your draft is ready'}});
+  check(
+    'a team message is its own kind of notice',
+    Boolean(await until(async () => (await bellOf(first, 'order.message')).some((n) => /draft is ready/.test(n.note)))),
+  );
+
+  // Tickets: the queue, the answer, a callback, closing.
+  const t = (
+    await call('/support', {
+      method: 'POST',
+      token: first,
+      body: {subject: 'Money taken twice', message: 'Please check', priority: 'high'},
+    })
+  ).data;
+  const urgent = await until(async () =>
+    (await bellOf(boss, 'staff.ticket-urgent')).find((n) => n.label === `Ticket #${t.ticketNo}`),
+  );
+  check('a high-priority ticket reaches the support team as urgent', urgent?.big === 'High priority', urgent);
+  await call(`/support/${t._id}/messages`, {method: 'POST', token: boss, body: {body: 'We are looking now'}});
+  check(
+    'answering takes it out of the queue',
+    Boolean(
+      await until(
+        async () => !(await bellOf(boss, 'staff.ticket-urgent')).some((n) => n.label === `Ticket #${t.ticketNo}`),
+      ),
+    ),
+  );
+  const at = new Date(Date.now() + 2 * 86_400_000).toISOString();
+  const cb = await call(`/support/${t._id}/callback`, {method: 'PATCH', token: boss, body: {at}});
+  check('the team sets a callback time', cb.data?.callbackAt === at, cb);
+  check(
+    'a callback in the past is refused',
+    (await call(`/support/${t._id}/callback`, {method: 'PATCH', token: boss, body: {at: '2020-01-01T00:00:00Z'}}))
+      .status === 400,
+  );
+  check(
+    'customers cannot set callbacks',
+    (await call(`/support/${t._id}/callback`, {method: 'PATCH', token: first, body: {at}})).status === 404,
+  );
+  check(
+    'the customer hears when they will be called',
+    Boolean(await until(async () => (await bellOf(first, 'ticket.callback')).some((n) => /^We call at/.test(n.big)))),
+  );
+  await call(`/support/${t._id}/close`, {method: 'POST', token: boss});
+  check(
+    'closing by the team is told to the customer',
+    Boolean(await until(async () => (await bellOf(first, 'ticket.closed')).length === 1)),
+  );
+
+  // Who can do what: a new staffer is told to the superadmins.
+  const sid = `n${Date.now().toString(36)}`;
+  await call('/auth/admin/staff', {
+    method: 'POST',
+    token: boss,
+    body: {staffId: sid, email: `${sid}@example.com`, role: 'support', password: 'a-long-pass-1234'},
+  });
+  check(
+    'a new staff member reaches the superadmins',
+    Boolean(await until(async () => (await bellOf(boss, 'staff.security')).some((n) => n.note.startsWith(sid)))),
+  );
+
+  const ev = (await call('/auth/staff/notices', {token: boss})).data?.events ?? [];
+  check(
+    'admin sees who each event is for',
+    ev.find((e) => e.id === 'staff.order-new')?.area === 'orders' &&
+      ev.find((e) => e.id === 'business.credit')?.business === true &&
+      ev.find((e) => e.id === 'system.alert')?.critical === true,
+  );
+  check(
+    'team events never text the team',
+    ev.filter((e) => e.staff && !e.critical).every((e) => !e.channels.sms && !e.channels.whatsapp),
+  );
+}
 
 console.log(`${ok} passed, ${bad} failed`);
 process.exitCode = bad ? 1 : 0;

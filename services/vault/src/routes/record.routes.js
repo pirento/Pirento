@@ -11,6 +11,7 @@ import {VaultFile} from '../models/VaultFile.js';
 import {findOwned} from './owned.js';
 import {logAction} from '../lib/log.js';
 import {requireUnlock, unlockWith} from '../lib/unlock.js';
+import {noteUnlock} from '../lib/notices.js';
 
 export const recordRoutes = Router();
 
@@ -24,6 +25,7 @@ recordRoutes.post(
   async (req, res) => {
     const out = await unlockWith(req.user.sub, req.body.pin);
     await logAction(req.user.sub, 'unlock', {pin: true});
+    noteUnlock(req.user.sub, req.headers['user-agent']).catch((err) => console.error('unlock note', err.message));
     res.set('cache-control', 'no-store').json({data: out});
   },
 );

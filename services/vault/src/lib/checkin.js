@@ -4,10 +4,9 @@
 // Each step is claimed by one conditional update, so with many copies of the service it still happens once.
 import crypto from 'node:crypto';
 import {LEGACY, quietStage} from '@pirento/shared';
-import {notify} from '@pirento/shared/server';
-import {config} from '../config.js';
 import {Legacy} from '../models/Legacy.js';
 import {logAction} from './log.js';
+import {caseNeedsCall, checkinReminder} from './notices.js';
 
 const MONTH = 30 * 86_400_000;
 const HOUR = 3_600_000;
@@ -39,17 +38,11 @@ export async function runCheckins(now = new Date()) {
     if (!claimed.modifiedCount) continue;
     if (stage === 'call-nominee') {
       await logAction(plan.userId, 'case.call-nominee', {by: 'system'});
+      caseNeedsCall(plan);
       continue; // the team's queue shows it; nothing more goes to the owner
     }
     await logAction(plan.userId, 'reminder', {target: `${reminder} of ${LEGACY.reminderMonths.length}`, by: 'system'});
-    notify(plan.userId, {
-      event: 'vault.checkin',
-      brand: 'Pirento Vault',
-      label: 'Are you well?',
-      big: `Reminder ${reminder} of ${LEGACY.reminderMonths.length}`,
-      note: `We have not seen you in your vault for ${months} months. Tap the link to tell us you are here. If we hear nothing after the last reminder, our team will call your nominee.`,
-      link: `${config.siteUrl}/vault/alive?t=${token}`,
-    });
+    checkinReminder(plan, reminder, months, token);
   }
 }
 

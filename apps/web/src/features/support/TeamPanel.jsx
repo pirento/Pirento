@@ -1,4 +1,5 @@
-// The team's side of a ticket: who is on it and notes the customer never sees.
+// The team's side of a ticket: who is on it, when the team calls the customer back (they are told), and notes the
+// customer never sees.
 import {useState} from 'react';
 import {Button} from '../../components/ui/Button';
 import {TextArea} from '../../components/ui/TextArea';
@@ -10,6 +11,7 @@ export function TeamPanel({ticket, me, onChange}) {
   const isSuper = me?.role === 'superadmin';
   const team = useApi(isSuper ? '/auth/admin/team' : null);
   const [note, setNote] = useState('');
+  const [callback, setCallback] = useState('');
   const [error, setError] = useState('');
   const mine = ticket.assignee?.id === me?._id;
 
@@ -59,6 +61,29 @@ export function TeamPanel({ticket, me, onChange}) {
           </Button>
         )}
       </div>
+      <form
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          call('callback', 'PATCH', {at: new Date(callback).toISOString()}, () => setCallback(''));
+        }}
+        className="mt-4 flex flex-wrap items-end gap-3 text-sm"
+      >
+        <label className="block">
+          <span className="text-muted">
+            Call back {ticket.callbackAt ? `(set for ${formatDate(ticket.callbackAt)})` : '(the customer is told)'}
+          </span>
+          <input
+            type="datetime-local"
+            value={callback}
+            onChange={(e) => setCallback(e.target.value)}
+            className="mt-1 block rounded-full border border-rule bg-paper px-3 py-1.5"
+          />
+        </label>
+        <Button type="submit" variant="outline" icon={null} disabled={!callback}>
+          {ticket.callbackAt ? 'Move the call' : 'Set the call'}
+        </Button>
+      </form>
       <ol className="mt-6 space-y-3">
         {(ticket.notes ?? []).map((n, i) => (
           <li key={i} className="rounded-[14px] bg-stone p-4 text-sm">

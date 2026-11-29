@@ -53,6 +53,7 @@ export const ROUTES = [
   {path: '/orders', layout: 'app', Page: page(() => import('../features/account/HubPages'), 'AllOrders')},
   {path: '/receipts', layout: 'app', Page: page(() => import('../features/account/HubPages'), 'AllReceipts')},
   {path: '/payments', layout: 'app', Page: page(() => import('../features/account/HubPages'), 'AllPayments')},
+  {path: '/invoices/:id', layout: 'app', Page: page(() => import('../features/orders/InvoicePage'), 'InvoicePage')},
   {path: '/subscriptions', layout: 'app', Page: page(() => import('../features/account/HubPages'), 'Subscriptions')},
   {path: '/orders/:id', Page: page(() => import('../features/orders/OrderPage'), 'OrderPage')},
 
