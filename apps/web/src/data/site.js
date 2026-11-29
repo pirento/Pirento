@@ -1,14 +1,14 @@
 // All site copy lives here; components only render it.
-import {PRODUCTS, SERVICES, LEGAL_CATALOGUE} from '@pirento/shared';
+import {COMPANY, PRODUCTS, SERVICES, LEGAL_CATALOGUE} from '@pirento/shared';
 
 export const brand = {
   name: 'Pirento',
   // Pirento Ecosystem is a brand; the company behind it is Venturecore.
-  legalName: 'Venturecore Solutions Private Limited',
-  cin: 'U63121UP2023PTC188021',
-  gstin: '09AAJCV6240P1ZL',
+  legalName: COMPANY.legalName,
+  cin: COMPANY.cin,
+  gstin: COMPANY.gstin,
   email: 'hello@pirento.com',
-  supportEmail: 'support@pirento.com',
+  supportEmail: COMPANY.supportEmail,
   status: 'Legal services open',
   motto: 'One account. Every record in one place.',
 };
@@ -361,8 +361,13 @@ export const productDashboards = {
     {id: 'company', label: 'Company', icon: 'company'},
   ),
   vault: APP_SECTIONS(
-    {id: 'files', label: 'Files', icon: 'files'},
+    {id: 'records', label: 'Records', icon: 'records'},
+    {id: 'linked', label: 'Linked accounts', icon: 'linked'},
+    {id: 'files', label: 'Documents', icon: 'files'},
     {id: 'passwords', label: 'Passwords', icon: 'passwords'},
+    {id: 'networth', label: 'Net worth', icon: 'networth'},
+    {id: 'will', label: 'Will', icon: 'will'},
+    {id: 'legacy', label: 'Nominee and legacy', icon: 'legacy'},
   ),
   ai: [
     {id: 'overview', label: 'Chat', icon: 'chat'},
@@ -732,7 +737,7 @@ export const appDashboards = {
   vault: {
     hello: 'Your vault, / locked.',
     intro:
-      'Files and passwords, encrypted with AES-256-GCM before they are stored. Pirento holds the key, so this is not end-to-end encryption.',
+      'Records, documents and passwords, sealed with AES-256-GCM before they are stored, and opened only with your Bharat ID PIN. Pirento holds the key, so this is not end-to-end encryption.',
     glance: {label: 'At a glance', title: 'What you / keep here.'},
     health: {
       label: 'Password health',
@@ -811,6 +816,189 @@ export const appDashboards = {
 };
 
 // A service's own page (features/legal/ServicePage.jsx): headings around the catalogue's sections.
+// Pirento Vault's dashboard and its two public pages (the "I am here" link and a nominee's release).
+export const vaultCopy = {
+  unlock: {
+    title: 'Confirm it is you',
+    body: 'Type your Bharat ID PIN. Your vault stays open for ten minutes, and every action is logged as confirmed.',
+    label: 'Bharat ID PIN',
+    submit: 'Unlock',
+    checking: 'Checking',
+    cancel: 'Cancel',
+    cancelled: 'Not unlocked',
+  },
+  records: {
+    label: 'Records',
+    title: 'Everything / you keep.',
+    intro:
+      'Accounts, policies, money lent and owed, dreams, a will. Only the title shows in the list; the rest is sealed until you open it with your PIN.',
+    add: 'Add a record',
+    kind: 'What is it?',
+    name: 'Title',
+    release: 'Give this to my nominee',
+    save: 'Save record',
+    open: 'Open',
+    close: 'Close',
+    edit: 'Edit',
+    remove: 'Delete',
+    all: 'All',
+    empty: 'Nothing here yet. Add your first record.',
+  },
+  linked: {
+    label: 'Linked accounts',
+    title: 'Investments / and cover.',
+    intro: 'Mutual funds, stocks, ETFs and insurance in one place, sealed like everything else in your vault.',
+    connectTitle: 'Fetch them automatically',
+    connectBody:
+      'Approve once on your Account Aggregator through Digio. Your mutual funds, stocks, ETFs and insurance come in sealed, and again every month.',
+    offBody:
+      'Your mutual funds, stocks, ETFs and insurance through Digio, with your consent. Until it is switched on, add them here by hand.',
+    connect: 'Link through Digio',
+    opening: 'Opening…',
+    statuses: {
+      pending: 'Waiting for your approval',
+      approved: 'Approved, waiting for your providers',
+      active: 'Linked',
+      rejected: 'You turned it down',
+      revoked: 'Consent withdrawn',
+      paused: 'Paused in your AA app',
+      expired: 'Consent ended',
+      failed: 'Could not be set up',
+    },
+    accounts: (n) => `${n} account${n === 1 ? '' : 's'}`,
+    fetched: 'Last fetched',
+    asked: 'Asked',
+    refresh: 'Check now',
+    remove: 'Remove this link',
+    removeConfirm:
+      'Remove this link and the holdings it fetched? To stop sharing for good, also revoke the consent in your Account Aggregator app.',
+  },
+  networth: {
+    title: 'What you / are worth.',
+    intro:
+      'Added up from your records, the ones you typed and the ones fetched through Digio, behind your Bharat ID PIN.',
+    show: 'Show my net worth',
+    net: 'Net worth',
+    assets: 'What you own',
+    debts: 'What you owe',
+    cover: 'Insurance cover',
+    coverTag: 'cover, not counted',
+    coverNote: 'Cover is paid only on a claim, so it is shown apart and not counted in your net worth.',
+    byKind: 'Where it is',
+    items: 'Counted records',
+    empty:
+      'Nothing to add up yet. Add bank balances, investments, money lent or owed in Records, or link your accounts.',
+    note: 'Only records with an amount are counted, at the value you or your provider gave. It is not a valuation.',
+  },
+  will: {
+    title: 'Your will, / in one safe place.',
+    intro:
+      'Draft it, sign it with two witnesses, register it if you choose, and keep the registered copy here for your nominee.',
+    steps: [
+      ['Draft it', 'Pirento AI writes a first draft from your own words. A lawyer must check it before you sign.'],
+      ['Sign it', 'Sign and date every page in front of two witnesses who get nothing under the will; they sign too.'],
+      [
+        'Register it (optional)',
+        'At the Sub-Registrar’s office for your area. Registration is not required by law but makes a will harder to dispute.',
+      ],
+      ['Keep it here', 'Upload the signed or registered copy and its details. Choose whether it goes to your nominee.'],
+    ],
+    draft: 'Draft with Pirento AI',
+    details: 'Will details',
+    files: 'Will documents',
+    legal:
+      'Pirento does not make a will valid. Its validity depends on how it is signed and witnessed and on the law that applies to you.',
+  },
+  legacy: {
+    label: 'Nominee and legacy',
+    title: 'If something / happens to you.',
+    intro:
+      'Choose what goes to your nominee. We release it only after our team has spoken to your nominee and checked a death certificate.',
+    how: [
+      [
+        'You choose',
+        'Mark the records, passwords and documents that should go to your nominee. The rest is never released.',
+      ],
+      [
+        'We check in',
+        'Any visit to your vault tells us you are well. After three quiet months we remind you in the 4th, 5th and 6th month by email and SMS.',
+      ],
+      ['We call', 'If no reminder is answered, our team calls your nominee, and your emergency contact if needed.'],
+      [
+        'We verify',
+        'Our team checks the death certificate with the body that issued it through API Setu, and Pirento AI checks the name on it is yours. Bodies not on API Setu are checked against the original.',
+      ],
+      [
+        'We release',
+        'Your nominee gets a link on their mobile, proves it with a code, and sees only what you chose, to save as a PDF.',
+      ],
+      ['We help claim', 'Our team helps your nominee claim each insurance policy you released.'],
+    ],
+    on: 'Turn on my legacy plan',
+    off: 'Turn off',
+    consent:
+      'I agree that the items I mark go to my nominee named in my Bharat ID, after Pirento has verified my death as described here.',
+    status: 'Status',
+    lastSeen: 'Last seen',
+    reminders: 'Reminders sent',
+    nominee: 'Nominee',
+    emergency: 'Emergency contact',
+    fromId: 'From your Bharat ID. To change them, ask for a change in your Bharat ID dashboard.',
+    releasing: (n) => {
+      const of = (k, one, many) => `${n[k]} ${n[k] === 1 ? one : many}`;
+      return `${of('records', 'record', 'records')}, ${of('credentials', 'password', 'passwords')} and ${of('files', 'document', 'documents')} will go to your nominee.`;
+    },
+    none: 'Not on yet.',
+    alive: 'I am here',
+    log: 'Every action',
+    intact: 'The log is whole: no entry has been changed or removed.',
+    broken: 'An entry in the log does not match. Contact support.',
+    legal:
+      'Every action is confirmed with your Bharat ID PIN and kept in a log whose entries are chained by hash, so a change shows. This record is not a will: a will must be made the way the law asks. Keep the original safe and note in a Will record where it is.',
+    // The same stages as the team's desk names them.
+    staffStages: {
+      active: 'Active',
+      reminding: 'Reminders sent',
+      'call-nominee': 'Call the nominee',
+      'nominee-reached': 'Nominee reached',
+      verified: 'Certificate verified',
+      released: 'Released',
+      closed: 'Closed',
+    },
+    stages: {
+      active: 'Active: we see you',
+      reminding: 'Reminders sent',
+      'call-nominee': 'Our team will call your nominee',
+      'nominee-reached': 'Our team has spoken to your nominee',
+      verified: 'Death certificate verified',
+      released: 'Released to your nominee',
+      closed: 'Closed',
+    },
+  },
+  alive: {
+    title: 'Thank you. / We know you are well.',
+    body: 'Your legacy plan is active again. Nothing has been released.',
+    failed: 'This link has been used or is no longer needed. Open your vault to check your plan.',
+    checking: 'Telling your vault you are here…',
+  },
+  release: {
+    title: 'What was / left for you.',
+    intro:
+      'Someone named you as their nominee in Pirento Vault. To open what they left, we send a code to your mobile.',
+    send: 'Send the code',
+    code: '6-digit code',
+    open: 'Open',
+    print: 'Save as PDF',
+    from: 'From',
+    certificate: 'Death certificate',
+    records: 'Records',
+    passwords: 'Passwords',
+    files: 'Documents',
+    download: 'Download',
+    note: 'This page shows only what the owner chose to give you. Pirento verified the death certificate before releasing it. Keep these details private.',
+  },
+};
+
 // Pirento Legal's home: the price rail and the service page's bar on a phone.
 export const legalCopy = {
   popular: 'Asked for most',
@@ -924,6 +1112,140 @@ export const checkoutGuest = {
 };
 
 // The printable payment receipt for a paid order (features/orders/ReceiptPage.jsx).
+// Notifications (features/notices/): what a person receives, where, and the history of what was sent.
+export const noticesCopy = {
+  title: 'Notifications',
+  intro: 'Choose where Pirento reaches you, product by product. Everything also stays here and in the bell.',
+  channels: {
+    dashboard: ['Dashboard', 'The bell in every dashboard, and the history below. Always on.'],
+    email: ['Email', 'To the email you sign in with.'],
+    sms: ['SMS', 'Short texts to the mobile on your account.'],
+    whatsapp: ['WhatsApp', 'From Pirento’s WhatsApp number. Needs your yes, and you can type STOP any time.'],
+  },
+  important:
+    'Notices about money, your Bharat ID and your vault’s safety always come by email and SMS, whatever you choose here.',
+  noMobile: 'Add a mobile number to your account first, to get SMS and WhatsApp.',
+  products: 'Products to keep quiet',
+  productsNote: 'Muted products still show in the bell; they skip email, SMS and WhatsApp.',
+  save: 'Save choices',
+  saved: 'Saved.',
+  history: 'Everything we sent you',
+  empty: 'Nothing yet.',
+  more: 'Show older',
+};
+
+// Pirento on WhatsApp (features/notices/WhatsAppPanel.jsx). The menu itself is WA_MENU (shared).
+export const whatsappCopy = {
+  title: 'Pirento on WhatsApp',
+  intro:
+    'Ask about your orders, parcels, invoices, tickets, wallet and Bharat ID on WhatsApp. Pirento AI answers at once; a person takes over whenever you ask.',
+  open: 'Open WhatsApp',
+  scan: 'Scan to chat on your phone',
+  can: 'What you can do there',
+  linked: (phone) =>
+    `Your account’s mobile ${phone} is linked: the bot can read your own account when you write from it.`,
+  notLinked: 'Add your mobile number to your account, then write from that number, so the bot knows it is you.',
+  notices: 'Notices on WhatsApp',
+  noticesOn: 'On: order, parcel and ticket updates come to you on WhatsApp.',
+  noticesOff: 'Off. Turn them on in Notifications, or type START in the chat.',
+  privacy:
+    'The bot only reads your own account, and only when you write from your account’s mobile. It never asks for your PIN, passwords or OTPs; never share them in a chat.',
+  firstMessage: 'Hi',
+};
+
+// Invoices (features/orders/InvoiceDoc.jsx, admin → Invoices, the account's billing details).
+export const invoiceCopy = {
+  taxTitle: 'Tax invoice',
+  plainTitle: 'Invoice',
+  from: 'Sold by',
+  to: 'Bill to',
+  shipTo: 'Ship to',
+  code: 'code',
+  order: 'Order',
+  place: 'Place of supply',
+  paid: 'Paid',
+  shipment: 'Shipment',
+  item: 'Description',
+  qty: 'Qty',
+  amount: 'Amount',
+  discount: 'Discount',
+  taxable: 'Taxable value',
+  total: 'Total',
+  included: 'GST is included in the price paid.',
+  cancelled: 'Cancelled',
+  creditNote: 'Credit note',
+  taxNote: 'This is a computer-made invoice for a payment received on Pirento.',
+  plainNote:
+    'This invoice confirms a payment made on Pirento. It is not a GST tax invoice: Pirento had not set the tax details for this product when it was issued.',
+  billing: {
+    title: 'Billing details',
+    intro:
+      'For invoices from now on: a business name and GSTIN to claim input tax credit, and the address and state to bill. All optional.',
+    name: 'Name on invoices',
+    gstin: 'GSTIN',
+    address: 'Billing address',
+    state: 'State',
+    save: 'Save billing details',
+    saved: 'Saved. Your next invoices use these details.',
+  },
+};
+
+// Admin → Shipments: the label and invoice print, and the settings tab.
+export const shippingCopy = {
+  back: 'Back to shipments',
+  print: 'Print or save as PDF',
+  printTitle: 'Labels and invoices',
+  printPages: (n) => `Print ${n} page${n === 1 ? '' : 's'}`,
+  format: 'Paper',
+  formats: {thermal: '4 × 6 in · thermal label printer', a4: 'A4 · office printer'},
+  include: 'Print',
+  kinds: {label: 'Shipping labels', invoice: 'Invoices'},
+  parcels: (n) => `${n} parcel${n === 1 ? '' : 's'}`,
+  thermalTip:
+    'In the print window choose your label printer, paper 4 × 6 in (100 × 150 mm), margins none, scale 100%. Each label and each invoice prints on its own sheet.',
+  a4Tip:
+    'Each label prints on its own A4 page in a 4 × 6 in box to cut out; each invoice on its own page. Set margins to none and scale to 100%.',
+  cutHere: 'Cut along the dashed line and stick the label flat on the largest side of the box.',
+  prepaid: 'PREPAID',
+  box: 'Box',
+  contents: 'Contents',
+  order: 'Order',
+  parcel: 'Parcel',
+  invoiceNo: 'Invoice',
+  scanOrder: 'Scan for the order',
+  scanParcel: 'Parcel details',
+  priority: 'Domestic Priority',
+  to: 'Deliver to',
+  from: 'From (return to)',
+  noAwb: 'Not booked yet: no waybill',
+  weight: 'Weight',
+  pieces: 'Pieces',
+  value: 'Declared value',
+  invoice: 'Packing slip and invoice',
+  billedTo: 'Ordered by',
+  shipTo: 'Shipped to',
+  paidOn: 'Paid on',
+  method: 'Paid by',
+  item: 'Item',
+  qty: 'Qty',
+  amount: 'Amount',
+  discount: 'Discount',
+  total: 'Total paid',
+  awb: 'Blue Dart waybill',
+  tabs: {parcels: 'Parcels', settings: 'Settings'},
+  settings: {
+    auto: 'Ship paid orders by themselves',
+    autoNote:
+      'A paid Giftox order makes its parcel at once: Pirento AI checks the address, and a clean one is booked with Blue Dart. One with a problem waits here for the team.',
+    shipper: 'Pickup address',
+    shipperNote: 'Where Blue Dart collects parcels. Left empty, the address set on the server is used.',
+    services: 'Each product’s parcel',
+    servicesNote:
+      'Every Giftox product is listed here from the catalogue by itself. Set its weight and box; a quantity multiplies the weight.',
+    sweep: 'Ship waiting orders now',
+  },
+};
+
 export const receipt = {
   title: 'Payment receipt',
   note: 'This receipt confirms a payment made on Pirento. It is not a GST tax invoice.',

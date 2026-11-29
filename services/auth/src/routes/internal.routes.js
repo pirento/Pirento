@@ -2,14 +2,13 @@
 // the sign-in for an approved Bharat ID for Business customer.
 import {Router} from 'express';
 import {z} from 'zod';
-import {TERMS_VERSION} from '@pirento/shared';
+import {TERMS_VERSION, toPhone} from '@pirento/shared';
 import {conflict, isId, isProduction, requireInternal, validate} from '@pirento/shared/server';
 import {AuditLog} from '../models/AuditLog.js';
 import {User} from '../models/User.js';
-import {sendNoticeEmail} from '../lib/email.js';
+import {deliver, sendDirect} from '../lib/notices.js';
 import {firstPassword, freeUsername} from '../lib/businessAccount.js';
 import {LoginLink} from '../models/LoginLink.js';
-import {sendSms} from '../lib/sms.js';
 import {config} from '../config.js';
 import crypto from 'node:crypto';
 
@@ -49,21 +48,48 @@ internalRoutes.post(
   validate(
     z.object({
       userId: z.string().max(40),
+      event: z.string().max(40).default('general'),
       brand: z.string().max(60),
       label: z.string().max(80),
       big: z.string().max(80),
       note: z.string().max(600),
+      link: z.string().max(300).default(''),
     }),
   ),
   async (req, res) => {
-    const {userId, ...notice} = req.body;
-    const user = isId(userId) && (await User.findById(userId));
+    const user = isId(req.body.userId) && (await User.findById(req.body.userId));
     const reachable = user && !user.suspended && !user.email.endsWith('.invalid');
-    if (reachable) {
-      // Answer now; the mail server's speed is not the caller's problem.
-      sendNoticeEmail(user.email, notice).catch((err) => console.error('notice email failed', err.message));
-    }
+    // Answered at once; the channels' speed is not the caller's problem.
+    if (reachable) deliver(user, req.body).catch((err) => console.error('notice failed', req.body.event, err.message));
     res.json({data: {sent: Boolean(reachable)}});
+  },
+);
+
+/** Whose account a mobile is (WhatsApp writes from it): the account it is on, if any. */
+internalRoutes.post('/internal/account-by-phone', validate(z.object({phone: z.string().max(20)})), async (req, res) => {
+  const phone = toPhone(req.body.phone);
+  const user = phone && (await User.findOne({phone, suspended: {$ne: true}}, {email: 1, name: 1, noticePrefs: 1}));
+  res.json({
+    data: user && {
+      userId: String(user._id),
+      email: user.email,
+      name: user.name,
+      whatsapp: Boolean(user.noticePrefs?.whatsapp),
+    },
+  });
+});
+
+/** WhatsApp notices on or off from the chat itself (START / STOP). */
+internalRoutes.post(
+  '/internal/notice-prefs',
+  validate(z.object({userId: z.string().max(40), whatsapp: z.boolean()})),
+  async (req, res) => {
+    const set = {
+      'noticePrefs.whatsapp': req.body.whatsapp,
+      ...(req.body.whatsapp && {'noticePrefs.whatsappAt': new Date()}),
+    };
+    await User.updateOne({_id: req.body.userId}, {$set: set});
+    res.json({data: {whatsapp: req.body.whatsapp}});
   },
 );
 
@@ -75,11 +101,39 @@ const notice = {
 };
 
 /** A notice to an address with no account yet, e.g. a Bharat ID for Business request that was not approved. */
-internalRoutes.post('/internal/notify-email', validate(z.object({email: z.email(), ...notice})), async (req, res) => {
-  const {email, ...rest} = req.body;
-  await sendNoticeEmail(email, rest);
-  res.json({data: {sent: true}});
-});
+internalRoutes.post(
+  '/internal/notify-email',
+  validate(z.object({email: z.email(), event: z.string().max(40).default('business.request'), ...notice})),
+  async (req, res) => {
+    const {email, ...row} = req.body;
+    await sendDirect({email}, row, {channels: ['email'], strict: true});
+    res.json({data: {sent: true}});
+  },
+);
+
+/**
+ * A system message to someone who may have no account (a Vault nominee): an email and/or a +91 mobile, on the
+ * event's channels, logged with every other notice.
+ */
+internalRoutes.post(
+  '/internal/notify-to',
+  validate(
+    z.object({
+      email: z.email().optional(),
+      phone: z
+        .string()
+        .regex(/^\+91\d{10}$/)
+        .optional(),
+      event: z.string().max(40),
+      ...notice,
+      link: z.string().max(300).default(''),
+    }),
+  ),
+  async (req, res) => {
+    const {email, phone, ...row} = req.body;
+    res.json({data: {sent: await sendDirect({email, phone}, row)}});
+  },
+);
 
 /**
  * The sign-in for an approved Bharat ID for Business customer. A new account gets a user ID and a first
@@ -104,12 +158,18 @@ internalRoutes.post(
     if (existing?.staffId)
       throw conflict('STAFF_EMAIL', 'This email belongs to a staff account; ask for another email');
     if (existing) {
-      await sendNoticeEmail(email, {
-        brand,
-        label: company.slice(0, 80),
-        big: 'Approved',
-        note: `Your Bharat ID for Business access is approved. Sign in with your existing Pirento account at ${loginUrl}`,
-      });
+      await sendDirect(
+        {email, userId: String(existing._id)},
+        {
+          event: 'business.account',
+          brand,
+          label: company.slice(0, 80),
+          big: 'Approved',
+          note: 'Your Bharat ID for Business access is approved. Sign in with your existing Pirento account.',
+          link: loginUrl,
+        },
+        {channels: ['email'], strict: true},
+      );
       return res.json({data: {userId: String(existing._id), created: false}});
     }
     const username = await freeUsername(email);
@@ -123,12 +183,18 @@ internalRoutes.post(
       termsVersion: TERMS_VERSION,
     });
     try {
-      await sendNoticeEmail(email, {
-        brand,
-        label: 'Your user ID',
-        big: username,
-        note: `Your Bharat ID for Business access for ${company} is approved. Your password is ${password} . Sign in at ${loginUrl} with your user ID and password, then change the password on your account page.`,
-      });
+      await sendDirect(
+        {email, userId: String(user._id)},
+        {
+          event: 'business.account',
+          brand,
+          label: 'Your user ID',
+          big: username,
+          note: `Your Bharat ID for Business access for ${company} is approved. Your password is ${password} . Sign in with your user ID and password, then change the password on your account page.`,
+          link: loginUrl,
+        },
+        {channels: ['email'], strict: true},
+      );
     } catch (err) {
       await User.deleteOne({_id: user._id});
       throw err;
@@ -170,6 +236,27 @@ internalRoutes.post(
   async (req, res) => {
     await checkCode(codeKey(req.body), req.body.code);
     res.json({data: {ok: true}});
+  },
+);
+
+/** A code to any +91 mobile, for someone with no Pirento account yet (a Vault nominee). Checked with codes/check. */
+internalRoutes.post(
+  '/internal/codes/send-to',
+  validate(
+    z.object({
+      purpose: z.string().regex(/^[\w-]{6,64}$/),
+      phone: z.string().regex(/^\+91\d{10}$/),
+      brand: z.string().max(60),
+    }),
+  ),
+  async (req, res) => {
+    if (!phoneCodesOn()) throw conflict('NO_SMS', 'Mobile codes are not set up yet');
+    const sent = await sendKeyedCode(
+      codeKey({purpose: req.body.purpose, channel: 'mobile'}),
+      {phone: req.body.phone},
+      req.body.brand,
+    );
+    res.json({data: {...sent, sentTo: `+91 ••••• •${req.body.phone.slice(-4)}`}});
   },
 );
 
@@ -226,16 +313,35 @@ internalRoutes.post(
     const link = `${config.siteUrl}/continue?token=${token}&next=${encodeURIComponent(req.body.next)}`;
     const {brand, label, note} = req.body;
     // Each channel on its own: a failed text never stops the email, and the reverse.
-    const [email, sms] = await Promise.allSettled([
-      sendNoticeEmail(user.email, {brand, label, big: 'Continue', note: `${note} ${link} (works once, for 3 days)`}),
-      req.body.phone ? sendSms(req.body.phone, `${brand}: ${note} ${link}`) : Promise.reject(new Error('no phone')),
-    ]);
+    const sent = await sendDirect(
+      {email: user.email, phone: req.body.phone, userId: String(user._id)},
+      {event: 'bharat-id.continue', brand, label, big: 'Continue', note: `${note} (works once, for 3 days)`, link},
+      {channels: ['email', ...(req.body.phone ? ['sms'] : [])]},
+    );
     res.json({
       data: {
-        email: email.status === 'fulfilled' ? maskEmail(user.email) : null,
-        sms: sms.status === 'fulfilled' ? `+91 ••••• •${req.body.phone.slice(-4)}` : null,
+        email: sent.email ? maskEmail(user.email) : null,
+        sms: sent.sms ? `+91 ••••• •${req.body.phone.slice(-4)}` : null,
         ...(!isProduction() && {devLink: link}),
       },
     });
   },
 );
+
+/** Who an invoice is made out to: the billing details if set, else the account's name, email and mobile. */
+internalRoutes.post('/internal/billing', validate(z.object({userId: z.string().min(1).max(40)})), async (req, res) => {
+  const user =
+    isId(req.body.userId) && (await User.findById(req.body.userId, {name: 1, email: 1, phone: 1, billing: 1}));
+  if (!user) return res.json({data: null});
+  const b = user.billing ?? {};
+  res.json({
+    data: {
+      name: b.name || user.name || '',
+      email: user.email,
+      phone: user.phone ?? '',
+      gstin: b.gstin || '',
+      address: b.address || '',
+      state: b.state || '',
+    },
+  });
+});

@@ -28,6 +28,7 @@ import {
 } from '@pirento/shared/server';
 import {PAID_STATUSES, config} from '../config.js';
 import {liveService} from '../lib/catalog.js';
+import {cancelInvoice} from '../lib/invoices.js';
 import {commissionFor, payCommission} from '../lib/commission.js';
 import {Order} from '../models/Order.js';
 import {Partner} from '../models/Partner.js';
@@ -50,7 +51,14 @@ const DAY = 86_400_000;
 
 /** Emails the customer about their order, in that product's name. */
 const tell = (order, big, note) =>
-  notify(order.userId, {brand: getProduct(order.product)?.name, label: `Order #${order.orderNo}`, big, note});
+  notify(order.userId, {
+    event: 'order.update',
+    link: `/${order.product}/dashboard/orders/${order._id}`,
+    brand: getProduct(order.product)?.name,
+    label: `Order #${order.orderNo}`,
+    big,
+    note,
+  });
 
 /** The filter that keeps product-scoped staff to their products. */
 const scoped = (req, filter = {}) => {
@@ -302,6 +310,17 @@ staffRoutes.patch(
       new: true,
     });
     audit(req, 'order.assign', `#${order.orderNo}`, assignee?.email ?? 'unassigned');
+    // Work handed to someone else lands in their bell (and inbox); taking it yourself needs no notice.
+    if (assignee && assignee.id !== req.user.sub) {
+      notify(assignee.id, {
+        event: 'staff.assigned',
+        link: `/orders/${order._id}`,
+        brand: 'Pirento admin',
+        label: `Order #${order.orderNo}`,
+        big: 'Assigned to you',
+        note: `${order.serviceName}, from ${req.user.email}.`,
+      });
+    }
     res.json({data: updated});
   },
 );
@@ -418,6 +437,10 @@ staffRoutes.patch(
           },
           {new: true},
         )) ?? (await Order.findById(order._id));
+      // A cancelled paid order gets a credit note against its invoice.
+      await cancelInvoice(order, note || 'Order cancelled').catch((err) =>
+        console.error('credit note', order.orderNo, err.message),
+      );
     }
     audit(req, `order.${status}`, `#${order.orderNo}`, note);
     if (!retryRefund) {

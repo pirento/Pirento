@@ -13,12 +13,16 @@ import {
   GraduationCap,
   Handshake,
   Inbox,
+  HeartHandshake,
   LayoutDashboard,
   Mail,
   ListChecks,
   QrCode,
   Megaphone,
   ScrollText,
+  ReceiptText,
+  BellRing,
+  Truck,
   SlidersHorizontal,
   TicketPercent,
   UserCog,
@@ -130,6 +134,33 @@ export const ADMIN_SECTIONS = [
     icon: Mail,
     roles: ['support', 'staff', 'superadmin'], // ACCESS.support
     intro: 'Messages from the contact form on every site. Reply by email or phone, then mark them handled.',
+  },
+  {
+    id: 'invoices',
+    group: 'Work',
+    label: 'Invoices',
+    icon: ReceiptText,
+    roles: MONEY, // ACCESS.payments
+    intro:
+      'An invoice is issued by itself for every paid order, with GST worked out from the settings, and a credit note when a paid order is cancelled. Print, export a month for the GST return, and set the tax details.',
+  },
+  {
+    id: 'shipments',
+    group: 'Work',
+    label: 'Shipments',
+    icon: Truck,
+    roles: OPS, // ACCESS.shipping
+    intro:
+      'Every parcel sent with Blue Dart: book one for a Giftox order or on its own, and follow it until it arrives. The customer hears each change.',
+  },
+  {
+    id: 'vault',
+    group: 'Work',
+    label: 'Vault',
+    icon: HeartHandshake,
+    roles: ['support', 'staff', 'superadmin'], // ACCESS.vault; releasing: superadmin only (ACCESS.vaultRelease)
+    intro:
+      'Legacy plans that need the team: call the nominee, check the death certificate, release (superadmins), and help claim insurance. Never what is inside a vault.',
   },
   {
     id: 'openings',
@@ -265,6 +296,15 @@ export const ADMIN_SECTIONS = [
     roles: ALL_STAFF,
     intro:
       'Every service and its price. Finance and superadmins change a price or take a service off sale; superadmins add services, set each one’s packages and page, and the questions asked before and after payment.',
+  },
+  {
+    id: 'notifications',
+    group: 'Work',
+    label: 'Notifications',
+    icon: BellRing,
+    roles: ['support', 'staff', 'superadmin'], // ACCESS.whatsapp; channels, log and broadcasts: ACCESS.notices
+    intro:
+      'Everything Pirento sends, in one place: each notification’s channels (dashboard, email, SMS, WhatsApp) and how it reads, the delivery log, announcements, and the WhatsApp chats with the bot and Pirento AI.',
   },
   {
     id: 'settings',

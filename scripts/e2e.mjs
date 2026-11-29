@@ -37,6 +37,7 @@ const intake = {
 
 const user = await login(`u${Date.now()}@example.com`);
 const boss = await login('boss@example.com');
+let vaultWrongUnlock, vaultUnlock; // taken in the Bharat ID block, before its PIN lockout test
 
 check(
   'bad intake rejected',
@@ -380,7 +381,7 @@ check(
     !JSON.stringify(draft).includes(aadhaarNo),
   draft,
 );
-// Verification runs on Digio; the stack points DIGIO_URL at scripts/digio-standin.mjs, which /__test drives.
+// Verification runs on Digio; the stack points DIGIO_URL at scripts/providers-standin.mjs, which /__test drives.
 const DIGIO = process.env.DIGIO_STANDIN ?? 'http://127.0.0.1:4090';
 const digioTest = (path, body) =>
   fetch(DIGIO + path, {
@@ -1023,6 +1024,10 @@ check(
     (await call('/identity/business/me', {token: user})).data?.prices.verify === 0,
   );
 
+  // Pirento Vault unlocks with this same PIN: tried here, before the lockout below. The unlock lasts ten minutes.
+  vaultWrongUnlock = await call('/vault/unlock', {method: 'POST', token: user, body: {pin: '111111'}});
+  vaultUnlock = await call('/vault/unlock', {method: 'POST', token: user, body: {pin: '482916'}});
+
   // Last, as it locks this PIN for 15 minutes: five wrong tries in a row lock it, even for the right PIN.
   for (let i = 0; i < 5; i++) await pinLogin('999888');
   check('the PIN locks after five wrong tries', (await pinLogin('482916')).error?.code === 'PIN_LOCKED');
@@ -1096,9 +1101,23 @@ check(
 check('fake cert 404', (await call('/learning/verify/PC-00000000')).status === 404);
 
 // ── Vault ───────────────────────────────────────────────────────────────
+check(
+  'a locked vault will not take a file or show a password',
+  (await call('/vault/credentials', {method: 'POST', token: user, body: {label: 'x', password: 'y'}})).error?.code ===
+    'VAULT_LOCKED',
+);
+check(
+  'a wrong Bharat ID PIN does not unlock the vault',
+  vaultWrongUnlock.error?.code === 'PIN_WRONG',
+  vaultWrongUnlock,
+);
+const unlocked = vaultUnlock.data;
+check('the Bharat ID PIN unlocks the vault for a while', Boolean(unlocked?.unlock), vaultUnlock);
+const U = {'x-vault-unlock': unlocked.unlock};
 const up = await fetch(B + '/vault/files', {
   method: 'POST',
   headers: {
+    ...U,
     authorization: `Bearer ${user}`,
     'content-type': 'application/octet-stream',
     'x-file-name': encodeURIComponent('नोट.json'),
@@ -1108,7 +1127,7 @@ const up = await fetch(B + '/vault/files', {
 });
 const file = (await up.json()).data;
 check('upload', up.status === 201 && file.size === 18, file);
-const dl = await fetch(B + `/vault/files/${file._id}`, {headers: {authorization: `Bearer ${user}`}});
+const dl = await fetch(B + `/vault/files/${file._id}`, {headers: {...U, authorization: `Bearer ${user}`}});
 check(
   'download decrypts',
   (await dl.text()) === '{"secret":"hello"}' && /attachment/.test(dl.headers.get('content-disposition')),
@@ -1124,6 +1143,7 @@ const cred = (
   await call('/vault/credentials', {
     method: 'POST',
     token: user,
+    headers: U,
     body: {label: 'Bank', username: 'asha', password: 'p@ss'},
   })
 ).data;
@@ -1131,7 +1151,7 @@ const list2 = (await call('/vault/credentials', {token: user})).data;
 check('password not in list', list2.length === 1 && !JSON.stringify(list2).includes('p@ss'));
 check(
   'reveal password',
-  (await call(`/vault/credentials/${cred._id}/secret`, {token: user})).data?.password === 'p@ss',
+  (await call(`/vault/credentials/${cred._id}/secret`, {token: user, headers: U})).data?.password === 'p@ss',
 );
 const labelled = (
   await call(`/vault/files/${file._id}`, {method: 'PATCH', token: user, body: {label: 'PAN', expiresOn: '2030-01-31'}})
@@ -1152,19 +1172,24 @@ check(
     (await call(`/vault/files/${file._id}`, {method: 'PATCH', token: boss, body: {label: 'PAN'}})).status,
   ),
 );
-check('delete file', (await call(`/vault/files/${file._id}`, {method: 'DELETE', token: user})).data?.deleted);
+check(
+  'delete file',
+  (await call(`/vault/files/${file._id}`, {method: 'DELETE', token: user, headers: U})).data?.deleted,
+);
 check(
   'a file deleted twice gives its space back once',
-  (await call(`/vault/files/${file._id}`, {method: 'DELETE', token: user})).status === 404,
+  (await call(`/vault/files/${file._id}`, {method: 'DELETE', token: user, headers: U})).status === 404,
 );
 await call('/vault/credentials', {
   method: 'POST',
   token: user,
+  headers: U,
   body: {label: 'Mail', username: 'asha', password: 'p@ss'},
 });
 await call('/vault/credentials', {
   method: 'POST',
   token: user,
+  headers: U,
   body: {label: 'Shop', username: 'asha', password: 'Monsoon-Train-42'},
 });
 const health = await call('/vault/credentials/health', {token: user});
@@ -1183,6 +1208,319 @@ check(
     await call('/vault/credentials/health', {token: boss}),
   ),
 );
+
+// Vault records and the legacy plan: a record kept sealed, the nominee from Bharat ID, the check-in reminders, the
+// team's call, the certificate, the release, and the nominee opening only what was released.
+check(
+  'a vault record needs the unlock',
+  (await call('/vault/records', {method: 'POST', token: user, body: {kind: 'note', title: 'x', fields: {text: 'y'}}}))
+    .error?.code === 'VAULT_LOCKED',
+);
+check(
+  'a vault record is checked against its kind',
+  (
+    await call('/vault/records', {
+      method: 'POST',
+      token: user,
+      headers: U,
+      body: {kind: 'bank', title: 'SBI', fields: {balance: 'lots'}},
+    })
+  ).status === 400,
+);
+const bankRec = (
+  await call('/vault/records', {
+    method: 'POST',
+    token: user,
+    headers: U,
+    body: {
+      kind: 'bank',
+      title: 'SBI savings',
+      fields: {bank: 'SBI', accountNo: '00012345678', balance: '25000'},
+      release: true,
+    },
+  })
+).data;
+const policyRec = (
+  await call('/vault/records', {
+    method: 'POST',
+    token: user,
+    headers: U,
+    body: {
+      kind: 'insurance',
+      title: 'Term plan',
+      fields: {insurer: 'LIC', policyNo: 'P-778899', cover: '5000000'},
+      release: true,
+    },
+  })
+).data;
+const privateRec = (
+  await call('/vault/records', {
+    method: 'POST',
+    token: user,
+    headers: U,
+    body: {kind: 'note', title: 'Private diary', fields: {text: 'only mine'}},
+  })
+).data;
+const recList = (await call('/vault/records', {token: user})).data;
+check(
+  'records list titles, never their fields',
+  recList?.length === 3 && !JSON.stringify(recList).includes('00012345678'),
+  recList,
+);
+check(
+  'a record opens with the unlock',
+  (await call(`/vault/records/${bankRec._id}`, {token: user, headers: U})).data?.fields.accountNo === '00012345678',
+);
+check(
+  "someone else's record stays closed",
+  [403, 404].includes((await call(`/vault/records/${bankRec._id}`, {token: boss, headers: U})).status),
+);
+check(
+  'a password can be set to go to the nominee',
+  (
+    await call(`/vault/credentials/${cred._id}/release`, {
+      method: 'PATCH',
+      token: user,
+      headers: U,
+      body: {release: true},
+    })
+  ).data?.release === true,
+);
+// Linked accounts through Digio's Account Aggregator (the stand-in under /fiu_api).
+{
+  check('linked accounts are on with the stand-in', (await call('/vault/links', {token: user})).data?.on === true);
+  check(
+    'linking needs the unlock',
+    (await call('/vault/links', {method: 'POST', token: user})).error?.code === 'VAULT_LOCKED',
+  );
+  const started = (await call('/vault/links', {method: 'POST', token: user, headers: U})).data;
+  check(
+    'a consent request for the SDK',
+    /^CRD/.test(started?.consentRequestId ?? '') && started.gatewayToken && started.customerId,
+    started,
+  );
+  const waiting = (await call(`/vault/links/${started?._id}/refresh`, {method: 'POST', token: user})).data;
+  check('it waits for the approval', waiting?.status === 'pending' && waiting.stored === 0, waiting);
+  await fetch(`${DIGIO}/__test/aa/${started?.consentRequestId}`, {method: 'POST', body: '{}'});
+  const got = (await call(`/vault/links/${started?._id}/refresh`, {method: 'POST', token: user})).data;
+  check('approved: the holdings come in', got?.status === 'active' && got.stored === 3, got);
+  const fetched = (await call('/vault/records', {token: user})).data.filter((r) => r.source === 'digio');
+  check(
+    'one record per fund, demat and policy',
+    ['mutual-fund', 'stock', 'insurance'].every((k) => fetched.some((r) => r.kind === k)) &&
+      fetched.every((r) => r.release === false),
+    fetched,
+  );
+  const fund = fetched.find((r) => r.kind === 'mutual-fund');
+  check(
+    'a fund is valued at units × NAV, sealed',
+    (await call(`/vault/records/${fund?._id}`, {token: user, headers: U})).data?.fields.value === '600',
+  );
+  await call(`/vault/links/${started?._id}/refresh`, {method: 'POST', token: user});
+  check(
+    'checking again adds nothing twice',
+    (await call('/vault/records', {token: user})).data.filter((r) => r.source === 'digio').length === 3,
+  );
+  check(
+    'a webhook without the signature is refused',
+    (await call('/vault/digio/webhook', {method: 'POST', body: {event: 'FI_AVAILABLE', payload: {}}})).status === 400,
+  );
+  const removed = (await call(`/vault/links/${started?._id}`, {method: 'DELETE', token: user, headers: U})).data;
+  check(
+    'removing the link removes what it fetched',
+    removed?.records === 3 && (await call('/vault/records', {token: user})).data.length === 3,
+    removed,
+  );
+}
+// Net worth and the will.
+{
+  check('net worth needs the unlock', (await call('/vault/networth', {token: user})).error?.code === 'VAULT_LOCKED');
+  const worth = (await call('/vault/networth', {token: user, headers: U})).data;
+  check(
+    'net worth adds the bank balance, keeps cover apart',
+    worth?.assets === 25000 && worth.net === 25000 && worth.cover === 5000000,
+    worth,
+  );
+  const willRec = (
+    await call('/vault/records', {
+      method: 'POST',
+      token: user,
+      headers: U,
+      body: {
+        kind: 'will',
+        title: 'My registered will',
+        fields: {executor: 'Rahul', regNo: 'REG-2026-77', office: 'Sub-Registrar, Pune', regDate: '2026-05-01'},
+      },
+    })
+  ).data;
+  check('the will details are kept', willRec?.kind === 'will', willRec);
+  const upload = await fetch(`${B}/vault/files`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${user}`,
+      ...U,
+      'content-type': 'application/octet-stream',
+      'x-file-name': 'registered-will.pdf',
+      'x-file-type': 'application/pdf',
+    },
+    body: Buffer.from('%PDF-1.4 a will'),
+  });
+  const willFile = (await upload.json()).data;
+  const labelled = (await call(`/vault/files/${willFile?._id}`, {method: 'PATCH', token: user, body: {label: 'Will'}}))
+    .data;
+  check('the registered copy is filed as the will', labelled?.label === 'Will', labelled);
+  check(
+    'the will draft checks its input',
+    (await call('/ai/assist/willDraft', {method: 'POST', token: user, body: {}})).status === 400,
+  );
+  // Leave the vault as the release checks below expect it.
+  await call(`/vault/records/${willRec?._id}`, {method: 'DELETE', token: user, headers: U});
+  await call(`/vault/files/${willFile?._id}`, {method: 'DELETE', token: user, headers: U});
+}
+const legacy0 = (await call('/vault/legacy', {token: user})).data;
+check(
+  'the nominee comes from Bharat ID, mobile masked',
+  legacy0?.contacts.nominee.mobile === '••••• •0001' && legacy0.plan === null && legacy0.releasing.records === 2,
+  legacy0,
+);
+check(
+  'the legacy plan needs the unlock',
+  (await call('/vault/legacy', {method: 'POST', token: user, body: {consent: true}})).error?.code === 'VAULT_LOCKED',
+);
+const planOn = (await call('/vault/legacy', {method: 'POST', token: user, headers: U, body: {consent: true}})).data;
+check('the legacy plan is on', planOn?.stage === 'active', planOn);
+const VAULT = process.env.VAULT_URL ?? 'http://127.0.0.1:4007';
+const runCheckins = (monthsAhead) =>
+  fetch(VAULT + '/internal/checkins', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-internal-key': process.env.INTERNAL_KEY ?? 'dev-only-internal-key',
+    },
+    body: JSON.stringify({at: new Date(Date.now() + monthsAhead * 30 * 86_400_000 + 3_600_000).toISOString()}),
+  });
+const caseList = async () => (await call('/vault/staff/cases', {token: boss})).data?.items ?? [];
+check(
+  'an active plan is not in the team queue',
+  !(await caseList()).some((c) => c.userId === legacy0?.plan?.userId && c.stage !== 'active'),
+);
+await runCheckins(4);
+check('four quiet months: the first reminder', (await call('/vault/legacy', {token: user})).data?.plan.reminders === 1);
+await runCheckins(5);
+await runCheckins(6);
+const after6 = (await call('/vault/legacy', {token: user})).data?.plan;
+check('a reminder in the 4th, 5th and 6th month', after6?.stage === 'reminding' && after6.reminders === 3, after6);
+await runCheckins(7);
+const queued = (await caseList()).find((c) => c.stage === 'call-nominee');
+check('then the case waits for the team to call the nominee', Boolean(queued), await caseList());
+const caseId = queued?._id;
+check('a customer cannot open the team queue', (await call('/vault/staff/cases', {token: user})).status === 403);
+const caseView = (await call(`/vault/staff/cases/${caseId}`, {token: boss})).data;
+check(
+  'the team sees who to call, never what is inside',
+  caseView?.contacts.nominee.mobile === '9876500001' &&
+    caseView.policies.length === 0 &&
+    !JSON.stringify(caseView).includes('00012345678'),
+  caseView,
+);
+check(
+  'no certificate before the nominee is reached',
+  (
+    await call(`/vault/staff/cases/${caseId}/certificate`, {
+      method: 'POST',
+      token: boss,
+      body: {number: 'DC-1', issuedBy: 'MCD', date: '2026-01-10'},
+    })
+  ).status === 409,
+);
+check(
+  'a call that reaches the nominee',
+  (
+    await call(`/vault/staff/cases/${caseId}/call`, {
+      method: 'POST',
+      token: boss,
+      body: {outcome: 'reached', note: 'Spoke to Rahul'},
+    })
+  ).data?.stage === 'nominee-reached',
+);
+check(
+  'API Setu is offered with its issuers',
+  (await call('/vault/staff/certificate-issuers', {token: boss})).data?.issuers.some((i) => i.id === 'chennaicorp'),
+);
+check(
+  'a certificate the issuer does not have is refused',
+  (
+    await call(`/vault/staff/cases/${caseId}/certificate`, {
+      method: 'POST',
+      token: boss,
+      body: {issuer: 'chennaicorp', params: {REGNO: 'NOTFOUND', DATEOFDEATH: '10/01/2026'}},
+    })
+  ).error?.code === 'NO_CERTIFICATE',
+);
+const certified = (
+  await call(`/vault/staff/cases/${caseId}/certificate`, {
+    method: 'POST',
+    token: boss,
+    body: {issuer: 'chennaicorp', params: {REGNO: '2026/04/045/001204/0', DATEOFDEATH: '10/01/2026'}},
+  })
+).data;
+check(
+  'the death certificate, checked with the issuer through API Setu',
+  certified?.stage === 'verified' &&
+    certified.certificate.method === 'api-setu' &&
+    /^[0-9a-f]{64}$/.test(certified.certificate.pdfHash),
+  certified,
+);
+const released = (await call(`/vault/staff/cases/${caseId}/release`, {method: 'POST', token: boss})).data;
+check(
+  'a superadmin releases it to the nominee',
+  released?.stage === 'released' && /\/vault\/release\//.test(released.link),
+  released,
+);
+const relToken = released?.link.split('/vault/release/')[1];
+check(
+  'the release link needs the code from the nominee mobile',
+  (await call(`/vault/release/${relToken}/open`, {method: 'POST', body: {code: '000000'}})).status >= 400,
+);
+const relCode = (await call(`/vault/release/${relToken}/code`, {method: 'POST'})).data;
+check('a code goes to the nominee mobile', relCode?.sentTo?.endsWith('0001'), relCode);
+const opened = (await call(`/vault/release/${relToken}/open`, {method: 'POST', body: {code: relCode?.devCode}})).data;
+check(
+  'the nominee sees only what was released',
+  opened?.records.length === 2 &&
+    opened.records.some((r) => r.fields.accountNo === '00012345678') &&
+    !JSON.stringify(opened).includes('only mine') &&
+    opened.credentials.some((c) => c.password === 'p@ss') &&
+    opened.owner.bharatId,
+  opened,
+);
+const caseAfter = (await call(`/vault/staff/cases/${caseId}`, {token: boss})).data;
+check(
+  'after release the team sees the policy to help claim',
+  caseAfter?.policies.some((p) => p.insurer === 'LIC' && p.policyNo === 'P-778899') && caseAfter.claims.length === 1,
+  caseAfter,
+);
+check(
+  'the team tracks the insurance claim',
+  (
+    await call(`/vault/staff/cases/${caseId}/claims/${policyRec._id}`, {
+      method: 'PATCH',
+      token: boss,
+      body: {status: 'filed', note: 'Sent to LIC'},
+    })
+  ).data?.status === 'filed',
+);
+const vaultLog = (await call('/vault/log', {token: user})).data;
+check(
+  'every action is in the log, its chain whole',
+  vaultLog?.intact === true &&
+    ['record.add', 'linked.fetched', 'legacy.on', 'reminder', 'certificate.api-setu', 'released', 'release.open'].every(
+      (a) => vaultLog.items.some((i) => i.action === a),
+    ),
+  vaultLog,
+);
+check('a record kept private never reaches the nominee', !JSON.stringify(opened).includes(String(privateRec?._id)));
+
 const usage = (await call('/ai/usage', {token: user})).data;
 check('AI usage meter', usage?.limit === 30 && usage.used === 0, usage);
 
@@ -1463,6 +1801,7 @@ const gift = {
   recipientName: 'Ravi',
   address: '12 MG Road, Pune',
   pincode: '411001',
+  state: 'Maharashtra',
   occasion: 'Personal celebration',
   whoFor: 'A gift for someone',
   timeline: 'As soon as possible',
@@ -1582,6 +1921,272 @@ const completeReferred = async () => {
   );
   const mine = (await call('/orders/partner/me', {token: user})).data?.orders.find((x) => x._id === ro._id);
   check('partner sees the commission', mine?.commission?.paid === true && mine.commission.amount === due, mine);
+}
+// Blue Dart shipments (the stand-in under /bluedart): a paid Giftox box ships by itself, the team follows it.
+{
+  const settings = (await call('/orders/staff/shipping/settings', {token: boss})).data;
+  check(
+    'shipping settings list every Giftox product by themselves',
+    settings?.settings.auto === true && settings.services.some((x) => x.slug === 'giftox-welcome-kit'),
+    settings,
+  );
+  check(
+    'a product is edited, never added here',
+    (
+      await call('/orders/staff/shipping/services/not-a-box', {
+        method: 'PUT',
+        token: boss,
+        body: {autoShip: true, weightKg: 1, lengthCm: 10, breadthCm: 10, heightCm: 10},
+      })
+    ).status === 404,
+  );
+  await call('/orders/staff/shipping/services/giftox-welcome-kit', {
+    method: 'PUT',
+    token: boss,
+    body: {autoShip: true, weightKg: 1.5, lengthCm: 30, breadthCm: 25, heightCm: 12},
+  });
+  const payBox = async (intake) => {
+    const o = (await call('/orders', {method: 'POST', token: buyer, body: {serviceSlug: 'giftox-welcome-kit', intake}}))
+      .data;
+    await call('/wallet/topup', {method: 'POST', token: buyer, body: {amount: o.amount / 100}});
+    await call(`/orders/${o._id}/pay/wallet`, {method: 'POST', token: buyer});
+    return o;
+  };
+  // The parcel is made in the background after payment (the address check can take a moment).
+  const parcelOf = async (orderNo) => {
+    for (let i = 0; i < 40; i++) {
+      const found = (await call(`/orders/staff/shipments?q=${orderNo}`, {token: boss})).data?.items[0];
+      if (found && (found.awb || found.review?.length)) return found;
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    return null;
+  };
+  check('a customer cannot see parcels', (await call('/orders/staff/shipments', {token: buyer})).status === 403);
+  const box = await payBox(gift);
+  const parcel = await parcelOf(box.orderNo);
+  check(
+    'paying makes and books the parcel by itself',
+    parcel?.auto === true && /^\d{11}$/.test(parcel.awb ?? '') && parcel.status === 'booked' && parcel.weightKg === 1.5,
+    parcel,
+  );
+  const boxAfter = (await call(`/orders/${box._id}`, {token: buyer})).data;
+  check(
+    'the order shows the waybill',
+    boxAfter?.fulfilment?.courier === 'Blue Dart' && boxAfter.fulfilment.tracking === parcel?.awb,
+    boxAfter?.fulfilment,
+  );
+  const swept = (await call('/orders/staff/shipping/sweep', {method: 'POST', token: boss})).data;
+  check(
+    'the sweep never makes a second parcel',
+    (await call(`/orders/staff/shipments?q=${box.orderNo}`, {token: boss})).data?.items.length === 1,
+    swept,
+  );
+  const print = (await call(`/orders/staff/shipments/${parcel?._id}`, {token: boss})).data;
+  check(
+    'the label and invoice have the order and pickup address',
+    print?.order.orderNo === box.orderNo && print.order.amount === box.amount && print.shipper,
+    print,
+  );
+
+  const bulk = (await call(`/orders/staff/shipments/print?ids=${parcel?._id},nope,${parcel?._id}`, {token: boss})).data;
+  check('several parcels print in one go, bad ids skipped', bulk?.length === 2 && bulk[0].order, bulk);
+  await call('/orders/staff/shipments/printed', {method: 'POST', token: boss, body: {ids: [parcel?._id]}});
+  check(
+    'a printed label is marked',
+    (await call(`/orders/staff/shipments?q=${box.orderNo}`, {token: boss})).data?.items[0].printedAt,
+  );
+
+  // An address the check doubts waits for the team (lib/shipments.test.js covers the check; the AI is off here).
+  check(
+    'Needs a look lists parcels waiting for the team',
+    Array.isArray((await call('/orders/staff/shipments?review=1', {token: boss})).data?.items),
+  );
+
+  // Shipping by hand only: a paid order makes no parcel.
+  await call('/orders/staff/shipping/settings', {method: 'PUT', token: boss, body: {auto: false}});
+  const manual = await payBox(gift);
+  await new Promise((r) => setTimeout(r, 1500));
+  check(
+    'with automatic shipping off, no parcel',
+    (await call(`/orders/staff/shipments?q=${manual.orderNo}`, {token: boss})).data?.items.length === 0,
+  );
+  await call('/orders/staff/shipping/settings', {method: 'PUT', token: boss, body: {auto: true}});
+  const to = {name: 'Ravi', address: '12 MG Road, Pune', pincode: '411001', mobile: '9876500000'};
+  check(
+    'a parcel of its own needs to say what is inside',
+    (await call('/orders/staff/shipments', {method: 'POST', token: boss, body: {to, weightKg: 0.5}})).status === 409,
+  );
+  const own = (
+    await call('/orders/staff/shipments', {
+      method: 'POST',
+      token: boss,
+      body: {purpose: 'Signed documents', to, weightKg: 0.3},
+    })
+  ).data;
+  check('a parcel of its own books by hand', /^\d{11}$/.test(own?.awb ?? '') && !own.orderId, own);
+
+  const tracked = (await call(`/orders/staff/shipments/${parcel?._id}/track`, {method: 'POST', token: boss})).data;
+  check('tracking reads the scans', tracked?.status === 'in-transit' && tracked.scans.length === 1, tracked);
+  await fetch(`${DIGIO}/__test/bluedart/${parcel?.awb}`, {
+    method: 'POST',
+    body: JSON.stringify({type: 'DL', status: 'Shipment delivered'}),
+  });
+  const delivered = (await call(`/orders/staff/shipments/${parcel?._id}/track`, {method: 'POST', token: boss})).data;
+  check('delivered', delivered?.status === 'delivered' && delivered.said === 'Shipment delivered', delivered);
+  // Notices are sent in the background: wait for the last one.
+  for (let i = 0; i < 40; i++) {
+    const items = (await call('/auth/me/notices', {token: buyer})).data?.items ?? [];
+    if (items.some((n) => n.big === 'Delivered')) break;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  const bell = (await call('/auth/me/notices', {token: buyer})).data;
+  check(
+    'the customer hears each change in their bell',
+    ['Booked with Blue Dart', 'Delivered'].every((b) => bell?.items.some((n) => n.big === b)) && bell.unread >= 2,
+    bell,
+  );
+  const listed = (await call(`/orders/staff/shipments?q=${parcel?.awb}`, {token: boss})).data;
+  check('the admin list finds it by waybill', listed?.items.length === 1 && listed.on === true, listed);
+  check(
+    'a delivered parcel cannot be cancelled',
+    (await call(`/orders/staff/shipments/${parcel?._id}/cancel`, {method: 'POST', token: boss})).status === 409,
+  );
+}
+// Invoices: issued by themselves when an order is paid, GST from admin's settings, a credit note on cancelling.
+{
+  check('a customer cannot open invoices', (await call('/orders/staff/invoices', {token: buyer})).status === 403);
+  check(
+    'a GSTIN is checked',
+    (await call('/auth/me/billing', {method: 'PUT', token: buyer, body: {gstin: 'NOT-A-GSTIN'}})).status === 400,
+  );
+  const billing = (
+    await call('/auth/me/billing', {
+      method: 'PUT',
+      token: buyer,
+      body: {name: 'Acme Traders', gstin: '27ABCDE1234F1Z5', address: '1 Link Road, Mumbai', state: 'Maharashtra'},
+    })
+  ).data;
+  check('billing details are kept', billing?.gstin === '27ABCDE1234F1Z5', billing);
+
+  // Before the tax details are set, a paid order gets a plain invoice.
+  const firstPaid = (await call('/orders', {token: buyer})).data?.find(
+    (o) => o.payment?.method && o.product === 'giftox',
+  );
+  const plain = (await call(`/orders/${firstPaid?._id}/invoice`, {token: buyer})).data;
+  check(
+    'before the tax details, invoices are plain',
+    plain?.kind === 'plain' &&
+      /^PIR\/\d\d-\d\d\/\d{5}$/.test(plain.invoiceNo) &&
+      plain.amounts.total === firstPaid.amount,
+    plain,
+  );
+
+  await call('/orders/staff/invoices/settings', {
+    method: 'PUT',
+    token: boss,
+    body: {address: 'Registered office, Lucknow, Uttar Pradesh', prefix: 'PIR', note: 'Thank you.'},
+  });
+  check(
+    'a product is edited, never added',
+    (
+      await call('/orders/staff/invoices/settings/products/not-a-product', {
+        method: 'PUT',
+        token: boss,
+        body: {code: '998213', rate: 18},
+      })
+    ).status === 404,
+  );
+  check(
+    'a GST rate must be a real one',
+    (
+      await call('/orders/staff/invoices/settings/products/legal', {
+        method: 'PUT',
+        token: boss,
+        body: {code: '998213', rate: 17},
+      })
+    ).status === 400,
+  );
+  const products = (
+    await call('/orders/staff/invoices/settings/products/legal', {
+      method: 'PUT',
+      token: boss,
+      body: {code: '998213', rate: 18},
+    })
+  ).data;
+  check('tax details for Legal', products?.find((p) => p.product === 'legal')?.rate === 18, products);
+
+  const legal = (await call('/orders', {method: 'POST', token: buyer, body: {serviceSlug: 'gst-registration', intake}}))
+    .data;
+  await call('/wallet/topup', {method: 'POST', token: buyer, body: {amount: legal.amount / 100}});
+  await call(`/orders/${legal._id}/pay/wallet`, {method: 'POST', token: buyer});
+  const inv = (await call(`/orders/${legal._id}/invoice`, {token: buyer})).data;
+  check(
+    'a paid order has a tax invoice, IGST to a buyer in another state',
+    inv?.kind === 'tax' &&
+      inv.placeOfSupply.state === 'Maharashtra' &&
+      inv.buyer.gstin === '27ABCDE1234F1Z5' &&
+      inv.amounts.igst > 0 &&
+      inv.amounts.cgst === 0 &&
+      inv.amounts.taxable + inv.amounts.igst === legal.amount &&
+      inv.line.code === '998213' &&
+      /^Rupees /.test(inv.words),
+    inv,
+  );
+  check(
+    'someone else cannot read it',
+    (await call(`/orders/${legal._id}/invoice`, {token: await login(`z${Date.now()}@example.com`)})).status === 404,
+  );
+  const again = (await call(`/orders/${legal._id}/invoice`, {token: buyer})).data;
+  check('one invoice per order', again?.invoiceNo === inv?.invoiceNo);
+  check(
+    'the order carries its invoice number',
+    (await call(`/orders/${legal._id}`, {token: buyer})).data?.invoiceNo === inv?.invoiceNo,
+  );
+
+  const month = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 7);
+  const listed = (
+    await call(`/orders/staff/invoices?month=${month}&q=${encodeURIComponent(inv?.invoiceNo)}`, {token: boss})
+  ).data;
+  check(
+    'admin finds it, with GST totals',
+    listed?.items.length === 1 && listed.totals.igst === inv?.amounts.igst,
+    listed,
+  );
+  const csv = await fetch(`${B}/orders/staff/invoices/export?month=${month}`, {
+    headers: {authorization: `Bearer ${boss}`},
+  });
+  const text = await csv.text();
+  check(
+    'the month exports as CSV',
+    csv.headers.get('content-type')?.startsWith('text/csv') &&
+      text.includes(inv?.invoiceNo) &&
+      text.startsWith('Invoice no'),
+    text.slice(0, 200),
+  );
+  const printed = (await call(`/orders/staff/invoices/print?ids=${inv?._id},bad`, {token: boss})).data;
+  check('invoices print in one go', printed?.length === 1);
+
+  await call(`/orders/staff/${legal._id}`, {
+    method: 'PATCH',
+    token: boss,
+    body: {status: 'cancelled', note: 'Asked to cancel'},
+  });
+  const cn = (await call(`/orders/${legal._id}/invoice`, {token: buyer})).data;
+  check(
+    'cancelling a paid order adds a credit note',
+    cn?.status === 'cancelled' && /^CN\/\d\d-\d\d\/\d{5}$/.test(cn.creditNote?.no ?? ''),
+    cn,
+  );
+  check(
+    'a credit note takes it out of the GST totals',
+    (
+      await call(`/orders/staff/invoices?month=${month}&q=${encodeURIComponent(inv?.invoiceNo)}&status=issued`, {
+        token: boss,
+      })
+    ).data?.items.length === 0,
+  );
+  const swept = (await call('/orders/staff/invoices/sweep', {method: 'POST', token: boss})).data;
+  check('the sweep issues none twice', typeof swept?.made === 'number', swept);
 }
 {
   // Two buys at once, the way a double click sends them: one charge, one plan.
@@ -3498,6 +4103,351 @@ check(
   gBack?.user?.id === gIn.user.id || gBack?.user?._id === gIn.user._id,
   gBack,
 );
+// ── Notifications and WhatsApp (the guest account has a mobile) ─────────
+{
+  const tok = gIn.token;
+  const wa = `91${String(gMobile).replace(/\D/g, '').slice(-10)}`;
+  const until = async (fn, tries = 40) => {
+    for (let i = 0; i < tries; i++) {
+      const v = await fn();
+      if (v) return v;
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    return null;
+  };
+  const p0 = (await call('/auth/me/notice-prefs', {token: tok})).data;
+  check(
+    'notice choices: email and SMS on, WhatsApp off until they say yes',
+    p0?.email && p0.sms && !p0.whatsapp && p0.phone.endsWith(String(gMobile).slice(-4)),
+    p0,
+  );
+  await call('/auth/me/notice-prefs', {
+    method: 'PUT',
+    token: tok,
+    body: {email: true, sms: true, whatsapp: true, muted: ['green']},
+  });
+  check('only superadmins set notifications', (await call('/auth/staff/notices', {token: tok})).status === 403);
+  const ns = (await call('/auth/staff/notices', {token: boss})).data;
+  check(
+    'every event with its previews, and WhatsApp set up',
+    ns?.events.some((e) => e.id === 'ticket.opened' && e.preview.sms && e.preview.whatsapp.template.length === 4) &&
+      ns.ready.whatsapp === true,
+    ns?.ready,
+  );
+
+  const t1 = (
+    await call('/support', {method: 'POST', token: tok, body: {subject: 'Where is my parcel?', message: 'Help'}})
+  ).data;
+  const bellNote = await until(async () =>
+    (await call('/auth/me/notices', {token: tok})).data?.items.find((n) => n.event === 'ticket.opened'),
+  );
+  check(
+    'a new ticket is confirmed with its number and link',
+    bellNote?.label === `Ticket #${t1?.ticketNo}` && bellNote.link === `/support/${t1?._id}`,
+    bellNote,
+  );
+  const waSent = await until(async () => {
+    const sent = await (await fetch(`${DIGIO}/__test/whatsapp`)).json();
+    return sent.find((m) => m.to === wa && JSON.stringify(m).includes(String(t1?.ticketNo)));
+  });
+  check(
+    'and on WhatsApp through the approved update template',
+    waSent?.type === 'template' &&
+      waSent.template.name === 'pirento_update' &&
+      waSent.template.components[0].parameters.length === 4,
+    waSent,
+  );
+  await call('/auth/staff/notices/ticket.opened', {
+    method: 'PUT',
+    token: boss,
+    body: {channels: {dashboard: true, email: true, sms: false, whatsapp: false}},
+  });
+  const t2 = (await call('/support', {method: 'POST', token: tok, body: {subject: 'Second question', message: 'Hi'}}))
+    .data;
+  const skipped = await until(async () =>
+    (
+      await call('/auth/staff/notices/log?event=ticket.opened&channel=whatsapp&status=skipped', {token: boss})
+    ).data?.items.find((r) => r.reason === 'off for this event'),
+  );
+  check('a channel admin turned off is skipped, and logged', skipped?.reason === 'off for this event', {skipped, t2});
+  await call('/auth/staff/notices/ticket.opened', {
+    method: 'PUT',
+    token: boss,
+    body: {channels: {dashboard: true, email: true, sms: false, whatsapp: true}},
+  });
+  const tested = (await call('/auth/staff/notices/order.update/test', {method: 'POST', token: boss})).data;
+  check('admin sends a test to themselves', tested?.route.dashboard === true, tested);
+
+  // The WhatsApp bot, through Meta's signed webhook.
+  const sign = (body) => `sha256=${crypto.createHmac('sha256', 'test-wa-secret').update(body).digest('hex')}`;
+  const inbound = (from, text, id) => {
+    const body = JSON.stringify({
+      entry: [
+        {
+          changes: [
+            {
+              value: {
+                contacts: [{wa_id: from, profile: {name: 'Guest'}}],
+                messages: [{from, id, type: 'text', text: {body: text}}],
+              },
+            },
+          ],
+        },
+      ],
+    });
+    return fetch(`${B}/support/whatsapp/webhook`, {
+      method: 'POST',
+      headers: {'content-type': 'application/json', 'x-hub-signature-256': sign(body)},
+      body,
+    });
+  };
+  const chatOf = async (number) =>
+    (await call(`/support/staff/whatsapp?q=${number}`, {token: boss})).data?.items.find((c) => c.wa === number);
+  const messagesOf = async (id) => (await call(`/support/staff/whatsapp/${id}`, {token: boss})).data?.messages ?? [];
+  const lastBot = async (id, n) =>
+    until(async () => {
+      const m = await messagesOf(id);
+      return m.filter((x) => x.dir === 'out').length >= n && m.filter((x) => x.dir === 'out').at(-1);
+    });
+
+  check(
+    'Meta verification echoes the challenge',
+    (await (
+      await fetch(`${B}/support/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=test-verify&hub.challenge=c42`)
+    ).text()) === 'c42',
+  );
+  check(
+    'a webhook without the signature is refused',
+    (
+      await fetch(`${B}/support/whatsapp/webhook`, {
+        method: 'POST',
+        headers: {'content-type': 'application/json'},
+        body: '{}',
+      })
+    ).status === 400,
+  );
+  await inbound(wa, 'Hi', 'wamid.in1');
+  await inbound(wa, 'Hi', 'wamid.in1'); // Meta sends again: stored once
+  const chat = await until(async () => (await chatOf(wa))?.userId && chatOf(wa));
+  check('the number is matched to its account', chat?.userId && chat.email, chat);
+  const menu = await lastBot(chat?._id, 1);
+  check('hi gets the greeting and the menu', /\*1\* My orders/.test(menu?.text ?? '') && menu.status === 'sent', menu);
+  check('a message sent twice is kept once', (await messagesOf(chat?._id)).filter((m) => m.dir === 'in').length === 1);
+
+  await inbound(wa, 'STOP', 'wamid.in2');
+  await lastBot(chat?._id, 2);
+  check(
+    'STOP turns WhatsApp notices off',
+    (await call('/auth/me/notice-prefs', {token: tok})).data?.whatsapp === false,
+  );
+  await inbound(wa, 'start', 'wamid.in3');
+  await lastBot(chat?._id, 3);
+  check('START turns them back on', (await call('/auth/me/notice-prefs', {token: tok})).data?.whatsapp === true);
+
+  await inbound(wa, 'mera order kab aayega?', 'wamid.in4');
+  const aiReply = await lastBot(chat?._id, 4);
+  check('a question goes to Pirento AI (here off, so the fallback)', /MENU/.test(aiReply?.text ?? ''), aiReply);
+
+  await inbound(wa, '7', 'wamid.in5');
+  const handed = await lastBot(chat?._id, 5);
+  const afterHand = await chatOf(wa);
+  check(
+    '7 hands the chat to a person, with a ticket',
+    afterHand?.mode === 'staff' && afterHand.ticketNo && handed?.text.includes(`#${afterHand.ticketNo}`),
+    {afterHand, handed},
+  );
+  const tickets = (await call('/support', {token: tok})).data;
+  check(
+    'the ticket is the customer’s, marked WhatsApp',
+    tickets?.some((t) => t.ticketNo === afterHand?.ticketNo && t.via === 'whatsapp'),
+  );
+  await inbound(wa, 'Any update?', 'wamid.in6');
+  await until(async () => (await messagesOf(chat?._id)).some((m) => m.text === 'Any update?'));
+  check(
+    'with the team, the bot stays quiet and the message joins the ticket',
+    (await messagesOf(chat?._id)).filter((m) => m.dir === 'out').length === 5 &&
+      (await call(`/support/${afterHand?.ticketId}`, {token: tok})).data?.messages.some(
+        (m) => m.body === '[WhatsApp] Any update?',
+      ),
+  );
+  check('a customer cannot open the inbox', (await call('/support/staff/whatsapp', {token: tok})).status === 403);
+  const replied = (
+    await call(`/support/staff/whatsapp/${chat?._id}/reply`, {
+      method: 'POST',
+      token: boss,
+      body: {text: 'Filed today.'},
+    })
+  ).data;
+  check('the team replies on WhatsApp', replied?.from === 'staff' && replied.status === 'sent', replied);
+  check(
+    'and the reply joins the ticket',
+    (await call(`/support/${afterHand?.ticketId}`, {token: tok})).data?.messages.some(
+      (m) => m.body === '[WhatsApp] Filed today.',
+    ),
+  );
+  await call(`/support/staff/whatsapp/${chat?._id}/mode`, {method: 'POST', token: boss, body: {mode: 'bot'}});
+
+  const stranger = '919000000009';
+  await inbound(stranger, 'Hi', 'wamid.in7');
+  const sChat = await until(() => chatOf(stranger));
+  const sReply = await lastBot(sChat?._id, 1);
+  check(
+    'a number on no account is told how to link it',
+    !sChat?.userId && /not on a Pirento account/.test(sReply?.text ?? ''),
+    sReply,
+  );
+
+  const receipt = JSON.stringify({
+    entry: [{changes: [{value: {statuses: [{id: replied?.waMessageId, status: 'read'}]}}]}],
+  });
+  await fetch(`${B}/support/whatsapp/webhook`, {
+    method: 'POST',
+    headers: {'content-type': 'application/json', 'x-hub-signature-256': sign(receipt)},
+    body: receipt,
+  });
+  const read = await until(async () =>
+    (await messagesOf(chat?._id)).find((m) => m.waMessageId === replied?.waMessageId && m.status === 'read'),
+  );
+  check('delivery receipts mark a message read', Boolean(read));
+
+  await call('/support/staff/whatsapp-settings', {
+    method: 'PUT',
+    token: boss,
+    body: {bot: false, ai: true, greeting: '', dailyAi: 30},
+  });
+  await inbound(stranger, 'Hello?', 'wamid.in8');
+  await until(async () => (await messagesOf(sChat?._id)).some((m) => m.text === 'Hello?'));
+  await new Promise((r) => setTimeout(r, 500));
+  check(
+    'with the bot off, nothing answers',
+    (await messagesOf(sChat?._id)).filter((m) => m.dir === 'out').length === 1,
+  );
+  await call('/support/staff/whatsapp-settings', {
+    method: 'PUT',
+    token: boss,
+    body: {bot: true, ai: true, greeting: '', dailyAi: 30},
+  });
+}
+// ── Pirento AI learns; every message goes through one centre ────────────
+{
+  const tok = gIn.token;
+  const until = async (fn, tries = 40) => {
+    for (let i = 0; i < tries; i++) {
+      const v = await fn();
+      if (v) return v;
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    return null;
+  };
+  const correction = (body, token = boss) =>
+    call('/ai/staff/ai/learning/correction', {method: 'POST', token, body: {scope: 'ticketReply', ...body}});
+  check('a customer cannot teach the AI', (await correction({input: 'x', draft: 'a', final: 'b'}, tok)).status === 403);
+  check(
+    'a draft sent as it was teaches nothing',
+    (await correction({input: 'Where is my GST?', draft: 'Filed today.', final: ' filed today. '})).data?.kept ===
+      false,
+  );
+  check(
+    'the team’s changed draft is kept as a proposed example',
+    (await correction({input: 'Where is my GST?', draft: 'It is pending.', final: 'Filed today; ARN by email.'})).data
+      ?.kept === true,
+  );
+  const proposed = (await call('/ai/staff/ai/learning?status=proposed', {token: boss})).data;
+  const ex = proposed?.lessons.find((l) => l.source === 'correction' && l.output === 'Filed today; ARN by email.');
+  check(
+    'it waits for a person, with what the AI drafted',
+    ex?.type === 'example' &&
+      ex.scope === 'ticketReply' &&
+      /It is pending/.test(ex.why) &&
+      proposed.scopes.includes('chat'),
+    proposed?.lessons,
+  );
+  const approvedEx = (
+    await call(`/ai/staff/ai/learning/${ex?._id}`, {method: 'PATCH', token: boss, body: {status: 'approved'}})
+  ).data;
+  check(
+    'approved, drafts learn from it',
+    approvedEx?.status === 'approved' && approvedEx.decidedBy === 'boss@example.com',
+  );
+  const own = (
+    await call('/ai/staff/ai/learning', {
+      method: 'POST',
+      token: boss,
+      body: {scope: 'chat', type: 'note', title: 'GST filing time', text: 'GST registration takes 7 working days.'},
+    })
+  ).data;
+  check('the team writes a lesson of its own, in use at once', own?.status === 'approved' && own.source === 'staff');
+  const learning = (await call('/ai/staff/ai/learning?status=approved', {token: boss})).data;
+  check(
+    'approved lessons are counted',
+    learning?.counts.approved >= 2 && Array.isArray(learning.work),
+    learning?.counts,
+  );
+  check(
+    'the learning run needs the AI',
+    (await call('/ai/staff/ai/learning/run', {method: 'POST', token: boss})).status === 503,
+  );
+
+  check(
+    'system messages keep their channels',
+    (
+      await call('/auth/staff/notices/vault.release', {
+        method: 'PUT',
+        token: boss,
+        body: {channels: {dashboard: true, email: true, sms: false, whatsapp: true}},
+      })
+    ).status === 409,
+  );
+  const continueLog = (await call('/auth/staff/notices/log?event=bharat-id.continue', {token: boss})).data;
+  check(
+    'a continue link went through the centre and was logged, address masked',
+    continueLog?.items.some((r) => r.channel === 'email' && r.status === 'sent' && /•••@/.test(r.to)),
+    continueLog?.items.slice(0, 2),
+  );
+  const releaseLog = (await call('/auth/staff/notices/log?event=vault.release', {token: boss})).data;
+  check(
+    'the nominee’s text went through the centre too',
+    releaseLog?.items.some((r) => r.channel === 'sms' && r.status === 'sent' && /•••••/.test(r.to)),
+    releaseLog?.items.slice(0, 2),
+  );
+
+  check(
+    'only superadmins send announcements',
+    (
+      await call('/auth/staff/notices/broadcasts', {
+        method: 'POST',
+        token: tok,
+        body: {audience: 'staff', label: 'News', big: 'Hello', note: 'Hi'},
+      })
+    ).status === 403,
+  );
+  const b = (
+    await call('/auth/staff/notices/broadcasts', {
+      method: 'POST',
+      token: boss,
+      body: {
+        audience: 'staff',
+        label: 'Team news',
+        big: 'New shipping desk',
+        note: 'Parcels now ship by themselves.',
+        link: '/admin/shipments',
+      },
+    })
+  ).data;
+  check('an announcement starts', b?.status === 'running' && b.total >= 1, b);
+  const done = await until(async () =>
+    (await call('/auth/staff/notices/broadcasts', {token: boss})).data?.find(
+      (x) => x._id === b?._id && x.status === 'done',
+    ),
+  );
+  check('and reaches every staff member', done?.sent === b?.total, done);
+  check(
+    'it is in their bell',
+    (await call('/auth/me/notices', {token: boss})).data?.items.some(
+      (n) => n.event === 'announcement' && n.big === 'New shipping desk',
+    ),
+  );
+}
 const gReq2 = (await call('/auth/otp/checkout/request', {method: 'POST', body: guestBody})).data;
 const gAgain = (
   await call('/auth/otp/checkout/verify', {

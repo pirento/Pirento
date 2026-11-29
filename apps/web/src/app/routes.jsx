@@ -37,6 +37,12 @@ export const ROUTES = [
   {path: '/privacy', Page: page(() => import('../features/ecosystem/LegalPage'), 'Privacy')},
   {path: '/refunds', Page: page(() => import('../features/ecosystem/LegalPage'), 'Refunds')},
   {path: '/dashboard', layout: 'app', Page: page(() => import('../features/account/DashboardPage'), 'Dashboard')},
+  {
+    path: '/notifications',
+    layout: 'app',
+    Page: page(() => import('../features/notices/NotificationsPage'), 'Notifications'),
+  },
+  {path: '/whatsapp', layout: 'app', Page: page(() => import('../features/notices/WhatsAppPanel'), 'WhatsApp')},
   {path: '/account', layout: 'app', Page: page(() => import('../features/account/AccountPage'), 'Account')},
   {path: '/wallet', layout: 'app', Page: page(() => import('../features/account/WalletPage'), 'Wallet')},
 
@@ -58,6 +64,21 @@ export const ROUTES = [
   {path: '/support/:id', layout: 'app', Page: page(() => import('../features/support/TicketPage'), 'Ticket')},
 
   // Staff
+  {
+    path: '/admin/invoices/print',
+    layout: 'app',
+    Page: page(() => import('../features/admin/InvoicePrint'), 'InvoicePrint'),
+  },
+  {
+    path: '/admin/shipments/print',
+    layout: 'app',
+    Page: page(() => import('../features/admin/ShipmentPrint'), 'ShipmentPrint'),
+  },
+  {
+    path: '/admin/shipments/:id/print',
+    layout: 'app',
+    Page: page(() => import('../features/admin/ShipmentPrint'), 'ShipmentPrint'),
+  },
   {path: '/admin', layout: 'app', Page: page(() => import('../features/admin/AdminPage'), 'Admin')},
   {path: '/admin/:section', layout: 'app', Page: page(() => import('../features/admin/AdminPage'), 'Admin')},
   {path: '/admin/:section/:id', layout: 'app', Page: page(() => import('../features/admin/AdminPage'), 'Admin')},
@@ -85,6 +106,9 @@ export const ROUTES = [
   },
 
   // The ten product sites: home at /<slug>, app at /<slug>/dashboard, legal pages at /<slug>/terms and so on
+  // Pirento Vault's two doors without a sign-in: the check-in reminder's link, and a nominee's release.
+  {path: '/vault/alive', Page: page(() => import('../features/vault/AlivePage'), 'Alive')},
+  {path: '/vault/release/:token', Page: page(() => import('../features/vault/ReleasePage'), 'Release')},
   {path: '/:slug', Page: page(() => import('../features/products/ProductHomePage'), 'ProductHome')},
   {
     path: '/:slug/dashboard',

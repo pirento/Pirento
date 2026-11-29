@@ -25,6 +25,7 @@ export function Ticket() {
   const {user: me} = useSession();
   const ticket = useApi(user ? `/support/${id}` : null);
   const [reply, setReply] = useState('');
+  const [drafted, setDrafted] = useState(''); // the AI's draft, to learn from what the team changed
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [checks, setChecks] = useState([]);
@@ -49,6 +50,7 @@ export function Ticket() {
         },
       });
       setReply(d.reply);
+      setDrafted(d.reply);
       setChecks(d.checks);
     } catch (err) {
       setError(err.message);
@@ -110,6 +112,20 @@ export function Ticket() {
           <form
             onSubmit={(e) => {
               e.preventDefault();
+              if (drafted) {
+                // What the team sent instead of the draft becomes a proposed lesson for Pirento AI.
+                api('/ai/staff/ai/learning/correction', {
+                  method: 'POST',
+                  body: {
+                    scope: 'ticketReply',
+                    input: `${t.subject}\n${t.messages.at(-1)?.body ?? ''}`.slice(0, 3000),
+                    draft: drafted,
+                    final: reply,
+                    userId: t.userId,
+                  },
+                }).catch(() => {});
+                setDrafted('');
+              }
               act('/messages', {body: reply});
             }}
             noValidate

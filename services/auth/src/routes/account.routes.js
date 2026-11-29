@@ -7,7 +7,7 @@ import {TERMS_VERSION, getProduct, isUsername, maskPhone, passwordProblem, toPho
 import {ApiError, jwtSecret, validate} from '@pirento/shared/server';
 import {User} from '../models/User.js';
 import {clearFailures, recordFailure, waitFor} from '../lib/backoff.js';
-import {sendNoticeEmail} from '../lib/email.js';
+import {sendDirect} from '../lib/notices.js';
 import {checkCode, maskEmail, phoneKey, sendCode, sendPhoneCode} from '../lib/otp.js';
 import {hashPassword, verifyPassword} from '../lib/password.js';
 import {endAllSessions, issueSession} from '../lib/session.js';
@@ -186,14 +186,19 @@ accountRoutes.post(
       req.body.contact.includes('@') ? {email: req.body.contact} : mobile ? {phone: mobile} : {_id: null},
     );
     if (user) {
-      await sendNoticeEmail(user.email, {
-        brand: brandOf(req.body.product),
-        label: 'Your user ID',
-        big: user.username ?? user.email,
-        note: user.username
-          ? 'Sign in with this user ID and your password, or with a code. If you did not ask, ignore this email.'
-          : 'You have not chosen a user ID yet, so sign in with this email. If you did not ask, ignore this email.',
-      });
+      await sendDirect(
+        {email: user.email, userId: String(user._id)},
+        {
+          event: 'account.security',
+          brand: brandOf(req.body.product),
+          label: 'Your user ID',
+          big: user.username ?? user.email,
+          note: user.username
+            ? 'Sign in with this user ID and your password, or with a code. If you did not ask, ignore this email.'
+            : 'You have not chosen a user ID yet, so sign in with this email. If you did not ask, ignore this email.',
+        },
+        {channels: ['email']},
+      );
     }
     // The same answer either way, so this form cannot tell anyone whether an account exists.
     res.json({data: {sent: true}});

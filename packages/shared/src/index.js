@@ -4,7 +4,7 @@
 
 // Products and the services they sell
 export {PRODUCTS, getProduct} from './data/products.js';
-export {BRAND, PANEL_COLOURS, PRODUCT_COLOURS} from './data/brand.js';
+export {BRAND, COMPANY, PANEL_COLOURS, PRODUCT_COLOURS} from './data/brand.js';
 export {LEGAL_CATALOGUE, legalServiceSlug} from './data/legalCatalogue.js';
 export {
   SERVICES,
@@ -39,7 +39,20 @@ export {
   checkAnswers,
   validateIntake,
   validateFulfilment,
+  SHIPPABLE,
 } from './orders/rules.js';
+export {
+  GST_STATES,
+  STATE_NAMES,
+  GST_RATES,
+  GSTIN_PATTERN,
+  gstState,
+  isGstin,
+  stateOfGstin,
+  financialYear,
+  splitTax,
+  amountInWords,
+} from './orders/invoice.js';
 
 // Bharat ID: number format and the application form
 export {bharatIdFromSeq, isBharatId, formatBharatId, verhoeffCheckDigit} from './identity/bharatId.js';
@@ -59,7 +72,24 @@ export {KYC_DONE, KYC_FAILED, declarationSigned, kycDone, kycFailed} from './ide
 // Money helpers
 export {emi} from './money/emi.js';
 export {EXAM_RULES, VAULT_LIMITS} from './data/examRules.js';
+export {
+  VAULT_KINDS,
+  vaultKind,
+  validateRecord,
+  LEGACY,
+  quietStage,
+  DEATH_ISSUERS,
+  deathIssuer,
+  namesMatch,
+  NET_WORTH,
+  netWorth,
+  VAULT_FILE_LABELS,
+} from './data/vault.js';
 export {PROGRAM_MONTHS, PROGRAM_SCORE, PROGRAM_PASS, gradeFor, finalMark} from './data/internProgram.js';
 export {GREEN_DONATION, GREEN_DRIVES} from './data/greenDrives.js';
 export {greenCertNo, hasGreenCert, isDonation, parseGreenRef} from './orders/greenCertificate.js';
 export {TERMS_VERSION, MIN_PASSWORD, toPhone, maskPhone, isUsername, passwordProblem} from './account/rules.js';
+
+// Notifications: every event, its channels and how it reads on each
+export {NOTICE_CHANNELS, CHANNEL_NAMES, NOTICE_EVENTS, noticeEvent, renderNotice} from './data/notices.js';
+export {WA_MENU, WA_TEXT, WA_WORDS, waIntent} from './data/whatsapp.js';

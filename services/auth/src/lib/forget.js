@@ -3,6 +3,8 @@ import {callService, conflict} from '@pirento/shared/server';
 import {config} from '../config.js';
 import {clearFailures} from './backoff.js';
 import {endAllSessions} from './session.js';
+import {NoticeDelivery} from '../models/NoticeDelivery.js';
+import {Notice} from '../models/Notice.js';
 
 /**
  * Deletes an account across the ecosystem. Every service that keeps personal
@@ -20,6 +22,8 @@ export async function forgetUser(user) {
   await clearFailures([`user:${user.email}`, `user:${user.username}`, `staff:${user.staffId}`]);
   user.email = `deleted-${user._id}@deleted.invalid`;
   user.name = '';
+  user.billing = undefined;
+  user.noticePrefs = undefined;
   user.role = 'customer';
   user.products = [];
   // No way back in: no staff door, no Google link.
@@ -29,5 +33,7 @@ export async function forgetUser(user) {
   user.suspended = true;
   await user.save();
   await endAllSessions(user._id);
+  await Notice.deleteMany({userId: String(user._id)});
+  await NoticeDelivery.deleteMany({userId: String(user._id)});
   return user;
 }
