@@ -17,6 +17,7 @@ export const SERVICES = [
   {name: 'support', port: 4008},
   {name: 'ai', port: 4009},
   {name: 'green', port: 4010},
+  {name: 'capital', port: 4011},
 ].map((s) => ({...s, url: env(`${s.name.toUpperCase()}_URL`, `http://127.0.0.1:${s.port}`)}));
 
 export const config = {

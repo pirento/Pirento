@@ -63,7 +63,7 @@ const schema = new mongoose.Schema(
     reason: String, // why staff rejected it
     bharatId: {type: String, unique: true, sparse: true},
     issuedAt: Date,
-    suspension: {_id: false, reason: String, at: Date}, // why and when staff suspended the issued ID
+    suspension: {_id: false, reason: String, at: Date, by: String}, // by: 'capital' when an unpaid Pirento Capital bill did it // why and when staff suspended the issued ID
   },
   {
     timestamps: true,

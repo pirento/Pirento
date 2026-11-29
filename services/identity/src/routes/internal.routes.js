@@ -1,8 +1,9 @@
 // Called by other services: forget a deleted account, find who holds an issued Bharat ID, and whether someone has one.
 import {Router} from 'express';
+import {kycDone} from '@pirento/shared';
 import {nextStep} from '../lib/reminders.js';
 import {z} from 'zod';
-import {notFound, requireInternal, validate} from '@pirento/shared/server';
+import {conflict, notFound, requireInternal, validate} from '@pirento/shared/server';
 import {Identity} from '../models/Identity.js';
 import {checkOwnPin, checkPin} from '../lib/pin.js';
 import {KycVideo} from '../models/KycVideo.js';
@@ -126,6 +127,57 @@ internalRoutes.post(
         dob: s.personal?.dob ?? '',
       },
     });
+  },
+);
+
+/** Pirento Capital's credit profile: whether the ID is live, KYC done, and since when. No details. */
+internalRoutes.post(
+  '/internal/capital-profile',
+  validate(z.object({userId: z.string().min(1).max(40)})),
+  async (req, res) => {
+    const doc = await Identity.findOne(
+      {userId: req.body.userId},
+      {status: 1, bharatId: 1, issuedAt: 1, digio: 1, kyc: 1, sections: 1},
+    ).lean();
+    res.json({
+      data: {
+        status: doc?.status ?? 'none',
+        bharatId: doc?.bharatId ?? null,
+        issuedAt: doc?.issuedAt ?? null,
+        kycDone: Boolean(doc && kycDone(doc)),
+        name: doc?.sections?.personal?.fullName ?? '',
+        mobile: doc?.sections?.contact?.mobile ?? '',
+      },
+    });
+  },
+);
+
+/**
+ * Pirento Capital: suspends an issued ID over an unpaid bill, and restores it once paid. A restore only lifts a
+ * suspension Capital itself made, never one the team made.
+ */
+internalRoutes.post(
+  '/internal/capital-hold',
+  validate(
+    z.object({userId: z.string().min(1).max(40), action: z.enum(['suspend', 'restore']), reason: z.string().max(300)}),
+  ),
+  async (req, res) => {
+    const {userId, action, reason} = req.body;
+    const doc =
+      action === 'suspend'
+        ? await Identity.findOneAndUpdate(
+            {userId, status: 'approved'},
+            {$set: {status: 'suspended', suspension: {reason, at: new Date(), by: 'capital'}}},
+            {new: true},
+          )
+        : await Identity.findOneAndUpdate(
+            {userId, status: 'suspended', 'suspension.by': 'capital'},
+            {$set: {status: 'approved'}, $unset: {suspension: 1}},
+            {new: true},
+          );
+    if (!doc)
+      throw conflict('CHANGED', action === 'suspend' ? 'No live Bharat ID to suspend' : 'Not suspended by Capital');
+    res.json({data: {status: doc.status, bharatId: doc.bharatId}});
   },
 );
 

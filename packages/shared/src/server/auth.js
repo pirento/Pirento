@@ -33,6 +33,8 @@ export const ACCESS = {
   shipping: ['staff', 'superadmin'], // Blue Dart shipments: book, track
   notices: ['superadmin'], // which channels each notification uses, the delivery log
   whatsapp: ['support', 'staff', 'superadmin'], // the WhatsApp inbox: chats the bot hands over
+  capital: ['staff', 'finance', 'superadmin'], // Pirento Capital: shops, profiles, bills, defaults, insurance
+  capitalSettings: ['finance', 'superadmin'], // Pirento Capital fees and limits
 };
 
 export const jwtSecret = () => env('JWT_SECRET', 'dev-only-secret-change-me');

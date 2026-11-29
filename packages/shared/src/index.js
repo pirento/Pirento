@@ -89,6 +89,17 @@ export {
 } from './data/vault.js';
 export {PROGRAM_MONTHS, PROGRAM_SCORE, PROGRAM_PASS, gradeFor, finalMark} from './data/internProgram.js';
 export {GREEN_DONATION, GREEN_DRIVES} from './data/greenDrives.js';
+export {
+  CAPITAL_DEFAULTS,
+  RISK_STAGES,
+  creditScore,
+  feeOf,
+  maskBharatId,
+  maskMobile,
+  maskName,
+  safeFor,
+  stageName,
+} from './data/capital.js';
 export {greenCertNo, hasGreenCert, isDonation, parseGreenRef} from './orders/greenCertificate.js';
 export {TERMS_VERSION, MIN_PASSWORD, toPhone, maskPhone, isUsername, passwordProblem} from './account/rules.js';
 export {deviceName} from './account/devices.js';

@@ -134,6 +134,7 @@ export const WALLET_SALES = [
   {prefix: 'intern-program-', key: 'intern', product: 'intern', name: 'Pirento Intern programme places'},
   {prefix: 'partner-plan-', key: 'one', product: 'one', name: 'Pirento One partner plans'},
   {prefix: 'green-buy-', key: 'green-credits', product: 'green', name: 'Pirento Green carbon credits'},
+  {prefix: 'capital-fee-', key: 'capital', product: 'capital', name: 'Pirento Capital fees'},
   {prefix: 'bid:', key: 'bharat-id', product: 'bharat-id', name: 'Bharat ID for Business API calls', monthly: true},
 ];
 

@@ -12,7 +12,8 @@ export const TOOLS = [
     description:
       'Read the signed-in person\'s own Pirento account in one area: "wallet" (balance, last movements), "orders" ' +
       '(latest orders with status and links), "bharat_id" (application status and next step), "intern" (programme, ' +
-      'mark, open tasks, paid work, applications, certificates) or "support" (their tickets). Use it whenever they ask ' +
+      'mark, open tasks, paid work, applications, certificates), "support" (their tickets) or "capital" (Pirento ' +
+      'Capital credit score, risk stage, limit and next bill). Use it whenever they ask ' +
       'about their own account instead of guessing. Returns JSON.',
     strict: true,
     input_schema: {

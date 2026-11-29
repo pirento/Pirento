@@ -6,7 +6,7 @@ import {walletSaleOf} from '@pirento/shared';
 import {callService, conflict, requireInternal, validate} from '@pirento/shared/server';
 import {config} from '../config.js';
 import {query} from '../lib/db.js';
-import {balanceOf, move} from '../lib/move.js';
+import {balanceOf, move, transfer} from '../lib/move.js';
 import {paidFromWallet} from '../lib/notices.js';
 
 export const internalRoutes = Router();
@@ -52,6 +52,33 @@ for (const type of ['debit', 'credit']) {
     res.json({data: wallet});
   });
 }
+
+/** Pirento Capital: one wallet to another in one transaction (a bill paid to the shop, a P2P loan given or repaid). */
+internalRoutes.post(
+  '/internal/transfer',
+  validate(moveBody.omit({userId: true}).extend({from: z.string().min(1), to: z.string().min(1)})),
+  async (req, res) => {
+    const {from, to, amount, note, ref} = req.body;
+    if (from === to) throw conflict('SAME_WALLET', 'Money cannot move to the same wallet');
+    res.json({data: await transfer(from, to, amount, note, ref)});
+  },
+);
+
+/** Pirento Capital's credit score: how long the wallet has been used and how much came in. Summaries only. */
+internalRoutes.post(
+  '/internal/capital-history',
+  validate(z.object({userId: z.string().min(1).max(40)})),
+  async (req, res) => {
+    const r = await query(
+      `SELECT MIN(created_at) AS first, COUNT(*) FILTER (WHERE type = 'credit') AS credits,
+        COALESCE(SUM(amount) FILTER (WHERE type = 'credit' AND created_at > now() - interval '90 days'), 0) AS in90
+       FROM transactions WHERE user_id = $1`,
+      [req.body.userId],
+    );
+    const row = r.rows[0];
+    res.json({data: {since: row.first, credits: Number(row.credits), in90: Number(row.in90)}});
+  },
+);
 
 const period = {from: z.coerce.date(), to: z.coerce.date()};
 const prefix = z.string().regex(/^[a-z:-]{2,30}$/);

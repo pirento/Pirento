@@ -1,0 +1,141 @@
+// Every notice Pirento Capital sends, worded once: entries and loans to approve, bills ready, due, paid and unpaid,
+// shops paid, and the team's queue. None of these ever fails the caller.
+import {notify, notifyStaff} from '@pirento/shared/server';
+import {rupees} from './money.js';
+
+const brand = 'Pirento Capital';
+const day = (d) => new Date(d).toLocaleDateString('en-IN', {day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata'});
+const billLabel = (b) => (b.kind === 'p2p' ? `P2P bill #${b.no}` : `Bill #${b.no}`);
+
+export const entryToApprove = (entry, shopName) =>
+  notify(entry.customerId, {
+    event: 'capital.entry',
+    brand,
+    label: shopName,
+    big: `${rupees(entry.amount)} to approve`,
+    note: `${entry.note ? `${entry.note}. ` : ''}Approve it with your Bharat ID PIN, or decline it if it is not yours.`,
+    link: '/capital/dashboard/approvals',
+  });
+
+export const billReady = (bill) =>
+  notify(bill.customerId, {
+    event: 'capital.bill',
+    brand,
+    label: billLabel(bill),
+    big: `${rupees(bill.total)} due ${day(bill.dueAt)}`,
+    note: 'Check and sign it. On the due date it is cut from your wallet, or from your bank if the wallet is short.',
+    link: '/capital/dashboard/bills',
+    once: `capital-bill-ready-${bill._id}`,
+  });
+
+export const billDueSoon = (bill) =>
+  notify(bill.customerId, {
+    event: 'capital.bill',
+    brand,
+    label: billLabel(bill),
+    big: `${rupees(bill.total)} due tomorrow`,
+    note: 'Keep the amount in your wallet or bank so it is paid on time and your credit grows.',
+    link: '/capital/dashboard/bills',
+    once: `capital-bill-soon-${bill._id}`,
+  });
+
+export const billPaid = (bill) =>
+  notify(bill.customerId, {
+    event: 'capital.bill',
+    brand,
+    label: billLabel(bill),
+    big: `${rupees(bill.total)} paid`,
+    note: bill.defaultedAt ? 'Paid after the default. Your Bharat ID works again.' : 'Paid on time. Thank you.',
+    link: '/capital/dashboard/bills',
+    once: `capital-bill-paid-${bill._id}`,
+  });
+
+export const billFailed = (bill, why) =>
+  notify(bill.customerId, {
+    event: 'capital.bill',
+    brand,
+    label: billLabel(bill),
+    big: `${rupees(bill.total)} not paid`,
+    note: `${why} Add money to your wallet; we try again tomorrow. Left unpaid it becomes a default.`,
+    link: '/capital/dashboard/bills',
+    once: `capital-bill-failed-${bill._id}-${bill.tries}`,
+  });
+
+export const defaulted = (bill) =>
+  notify(bill.customerId, {
+    event: 'capital.default',
+    brand,
+    label: billLabel(bill),
+    big: `${rupees(bill.total)} unpaid`,
+    note: 'This bill is now a default. Your Bharat ID is suspended and your credit profile shows it until you pay. Pay it from Capital → Bills.',
+    link: '/capital/dashboard/bills',
+    once: `capital-default-${bill._id}`,
+  });
+
+export const payeePaid = (bill, net) =>
+  notify(bill.payeeId, {
+    event: bill.kind === 'p2p' ? 'capital.p2p' : 'capital.merchant',
+    brand,
+    label: billLabel(bill),
+    big: `${rupees(net)} to your wallet`,
+    note: `${rupees(bill.total)} collected${bill.fee ? `, Pirento's fee ${rupees(bill.fee)}` : ''}.`,
+    link: bill.kind === 'p2p' ? '/capital/dashboard/p2p' : '/capital/dashboard/shop',
+    once: `capital-payee-${bill._id}`,
+  });
+
+export const payeeDefault = (bill) =>
+  notify(bill.payeeId, {
+    event: bill.kind === 'p2p' ? 'capital.p2p' : 'capital.merchant',
+    brand,
+    label: billLabel(bill),
+    big: 'Unpaid by the customer',
+    note: `${rupees(bill.total)} was not paid. Their Bharat ID is suspended and their profile shows the default. You are paid as soon as they pay.`,
+    link: bill.kind === 'p2p' ? '/capital/dashboard/p2p' : '/capital/dashboard/shop',
+    once: `capital-payee-default-${bill._id}`,
+  });
+
+export const merchantDecided = (m) =>
+  notify(m.userId, {
+    event: 'capital.merchant',
+    brand,
+    label: m.shopName,
+    big: {approved: 'Shop approved', rejected: 'Not approved', paused: 'Shop paused'}[m.status],
+    note:
+      m.status === 'approved'
+        ? 'You can now find customers, verify them with an OTP and add udhar from Capital → Shop.'
+        : `Our team says: ${m.reason || 'no reason given'}.`,
+    link: '/capital/dashboard/shop',
+  });
+
+export const loanOffered = (loan) =>
+  notify(loan.borrowerId, {
+    event: 'capital.p2p',
+    brand,
+    label: `P2P #${loan.no}`,
+    big: `${rupees(loan.amount)} offered`,
+    note: `To repay by ${day(loan.dueAt)}, no interest. Accept it with your Bharat ID PIN.`,
+    link: '/capital/dashboard/p2p',
+  });
+
+export const loanDecided = (loan) =>
+  notify(loan.lenderId, {
+    event: 'capital.p2p',
+    brand,
+    label: `P2P #${loan.no}`,
+    big: loan.status === 'active' ? 'Accepted' : 'Declined',
+    note:
+      loan.status === 'active'
+        ? `${rupees(loan.amount)} went from your wallet. It is repaid to you on ${day(loan.dueAt)}.`
+        : 'Nothing moved.',
+    link: '/capital/dashboard/p2p',
+  });
+
+export const toTeam = (big, note, key) =>
+  notifyStaff('capital', {
+    event: 'staff.capital',
+    label: 'Pirento Capital',
+    big,
+    note,
+    link: '/admin/capital',
+    ...(key && {key}),
+  });
