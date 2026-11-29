@@ -1,30 +1,30 @@
-// Pirento Capital's home: the section for businesses, leading to Pirento Capital for Business's own pages.
-import {Button} from '../../../components/ui/Button';
-import {Section, SectionHeader} from '../../../components/ui/Heading';
+// Pirento Capital's home: the card for businesses, drawn like Pirento Foundation's panel, leading to Pirento Capital
+// for Business's own page (the dashboard login and the request form are there).
+import {BadgeCheck, Gauge, ReceiptIndianRupee} from 'lucide-react';
+import {PANEL_COLOURS} from '@pirento/shared';
+import {Section} from '../../../components/ui/Heading';
 import {capitalBusiness} from '../../../data/site';
+import {BrandPanel} from '../../about/BrandPanel';
 
 const copy = capitalBusiness.public;
+const ICONS = {risk: Gauge, paid: ReceiptIndianRupee, id: BadgeCheck};
+const KINDS = ['risk', 'paid', 'id'];
 
 export function CapitalBusinessSection({n}) {
   return (
     <Section id="business">
-      <SectionHeader n={n} label={copy.home.label} title={copy.home.title} intro={copy.home.intro} />
-      <div className="mt-16 grid gap-4 md:grid-cols-3">
-        {copy.gets.items.map((g) => (
-          <div key={g.title} className="rounded-[22px] border border-rule bg-stone p-8" data-reveal>
-            <h3 className="text-2xl">{g.title}</h3>
-            <p className="body mt-3">{g.body}</p>
-          </div>
-        ))}
-      </div>
-      <div className="mt-10 flex flex-wrap gap-3" data-reveal>
-        <Button to="/capital/business" variant="accent">
-          {copy.home.cta}
-        </Button>
-        <Button to="/capital/business/request" variant="outline">
-          {copy.ask}
-        </Button>
-      </div>
+      <BrandPanel
+        colours={PANEL_COLOURS.capitalBusiness}
+        n={n}
+        name={capitalBusiness.dashboard.title}
+        side={copy.panel.side}
+        title={copy.panel.title}
+        body={copy.home.intro}
+        link={{to: '/capital/business', label: copy.panel.link}}
+        items={copy.gets.items.map((g, i) => ({icon: KINDS[i], title: g.title, body: g.body}))}
+        icons={ICONS}
+        note={copy.panel.note}
+      />
     </Section>
   );
 }

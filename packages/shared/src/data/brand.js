@@ -73,6 +73,15 @@ export const PANEL_COLOURS = {
     onAccent: '#FFFFFF',
     highlight: '#E0AD9F',
   },
+  // Pirento Capital for Business on Capital's home: Capital's own dark and gold (PRODUCT_COLOURS.capital).
+  capitalBusiness: {
+    paper: '#232230',
+    ink: '#F6F1E8',
+    muted: '#C9C6D3',
+    accent: '#DBAC72',
+    onAccent: '#232230',
+    highlight: '#DBAC72',
+  },
 };
 
 // WCAG 2 relative luminance and contrast ratio.

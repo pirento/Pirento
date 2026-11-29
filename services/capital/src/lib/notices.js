@@ -1,7 +1,10 @@
 // Every notice Pirento Capital sends, worded once: entries and loans to approve, bills ready, due, paid and unpaid,
 // shops paid, and the team's queue. None of these ever fails the caller.
 import {notify, notifyStaff} from '@pirento/shared/server';
+import {env} from '@pirento/shared/server';
 import {rupees} from './money.js';
+
+const dashboardUrl = () => `${env('SITE_URL', 'http://localhost:5173')}/capital/business/dashboard`;
 
 const brand = 'Pirento Capital';
 const day = (d) => new Date(d).toLocaleDateString('en-IN', {day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata'});
@@ -184,4 +187,31 @@ export const insuranceFailed = (p) =>
     note: `The insurer did not issue it: ${p.reason}. Your premium of ${rupees(p.premium)} is back in your wallet.`,
     link: '/capital/dashboard/insurance',
     once: `capital-ins-failed-${p._id}`,
+  });
+
+/**
+ * The email a business keeps: its dashboard link, how to sign in and the details it joined with. Sent when its
+ * request is approved (next: the live review) and when it goes live.
+ */
+export const businessAccess = (m, stage) =>
+  notify(m.userId, {
+    event: 'capital.business-access',
+    brand: 'Pirento Capital for Business',
+    label: m.legalName || m.shopName,
+    big: stage === 'live' ? 'Your business is live' : 'Request approved',
+    note: [
+      stage === 'live'
+        ? 'You can now find customers, verify them with an OTP, give udhar and start Bharat IDs at your shop.'
+        : 'Next: sign in, add your own issued Bharat ID and check your details for the live review.',
+      `Business dashboard: ${dashboardUrl()}`,
+      `Sign in with ${m.email}: a code comes to this email (or use your Pirento password).`,
+      `Business: ${m.legalName} (${m.shopName}), ${m.businessType}`,
+      `GSTIN ${m.gstin} · PAN ${m.pan}${m.udyam ? ` · ${m.udyam}` : ''}`,
+      `Address: ${m.address.slice(0, 120)}, ${m.city}, ${m.state} ${m.pincode}`,
+      `Contact: ${m.contactName}, +91 ${m.phone}`,
+    ]
+      .join('\n')
+      .slice(0, 600), // the notice centre's limit
+    link: '/capital/business/dashboard',
+    once: `capital-access-${m._id}-${stage}`,
   });

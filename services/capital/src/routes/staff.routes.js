@@ -17,7 +17,7 @@ import {
 import {config} from '../config.js';
 import {collectOne} from '../lib/collect.js';
 import {tokenized} from '../lib/lookup.js';
-import {merchantDecided} from '../lib/notices.js';
+import {businessAccess, merchantDecided} from '../lib/notices.js';
 import {Bill} from '../models/Bill.js';
 import {Agreement} from '../models/Agreement.js';
 import {Insurance} from '../models/Insurance.js';
@@ -87,7 +87,7 @@ async function invite(m) {
     phone: `+91${m.phone}`,
     brand: 'Pirento Capital for Business',
     label: m.legalName.slice(0, 80),
-    note: 'Your request is approved. Sign in, add your Bharat ID and check your details to go live.',
+    note: 'Your request is approved. Use this link to open your business dashboard, add your Bharat ID and go live. The dashboard link and your details come in a separate email.',
     next: '/capital/business/dashboard',
   });
   return {userId, sent};
@@ -121,7 +121,9 @@ staffRoutes.patch(
     if (!m) throw conflict('CHANGED', 'This business was just changed. Look again.');
     audit(req, `capital.merchant.${action}`, m._id, `${current.status} → ${to}${reason ? `: ${reason}` : ''}`);
     clearStaffNotices(`capital-merchant-${m._id}`);
-    if (to !== 'invited') merchantDecided(m);
+    if (to === 'invited') businessAccess(m, 'invited');
+    else if (to === 'approved' && current.status === 'live_review') businessAccess(m, 'live');
+    else merchantDecided(m);
     // Off production the sign-in link comes back, so tests and the team can follow it.
     res.json({data: {...m.toObject(), ...(sent?.devLink && {devLink: sent.devLink})}});
   },

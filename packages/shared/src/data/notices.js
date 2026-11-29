@@ -460,6 +460,20 @@ export const NOTICE_EVENTS = [
     },
   },
   {
+    id: 'capital.business-access',
+    product: 'capital',
+    title: 'Business access: the dashboard link and the details',
+    channels: usual,
+    important: true,
+    business: true,
+    sample: {
+      brand: 'Pirento Capital for Business',
+      label: 'Gupta Traders',
+      big: 'Request approved',
+      note: 'Business dashboard: https://pirento.com/capital/business/dashboard · Sign in with gupta@example.com.',
+    },
+  },
+  {
     id: 'capital.merchant',
     product: 'capital',
     title: 'Shop approved, paid or paused',

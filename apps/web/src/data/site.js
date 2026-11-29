@@ -406,7 +406,18 @@ export const capitalBusiness = {
     intro:
       'For shops and businesses: see a customer’s risk before you hand over the goods, they approve every entry, and Pirento collects each month’s bill for you.',
     ask: 'Request access',
-    signIn: 'Business sign-in',
+    signIn: 'Business dashboard login',
+    // The closing block of /capital/business: one door for each.
+    doors: {
+      login: {
+        title: 'Approved already?',
+        body: 'Log in to your business dashboard with the email your business joined with. The link also came by email when our team approved you.',
+      },
+      request: {
+        title: 'New here?',
+        body: 'Send your company, GSTIN, PAN, address and contact. No sign-in needed; our team checks it and writes to you.',
+      },
+    },
     how: {
       label: 'How it works',
       title: 'From request / to live.',
@@ -423,13 +434,16 @@ export const capitalBusiness = {
         {title: 'Live', body: 'Once the team approves, find customers, verify them with an OTP and give udhar.'},
       ],
     },
-    // The section on Capital's home page that leads here.
+    // The card on Capital's home page that leads here, drawn like Pirento Foundation's panel.
+    panel: {
+      side: ['For shops and businesses', 'Approved by Pirento'],
+      title: ['See the risk.', 'Give udhar.', 'Get paid.'],
+      link: 'Open Pirento Capital for Business',
+      note: 'A business joins with a request; Pirento’s team approves it. The business then works in its own dashboard, apart from the owner’s own Capital.',
+    },
     home: {
-      label: 'For business',
-      title: 'Run a shop? / Give udhar safely.',
       intro:
         'Pirento Capital for Business is the side for shops: see a customer’s risk before you hand over the goods, get paid every month, and start Bharat IDs for your customers.',
-      cta: 'Pirento Capital for Business',
     },
     gets: {
       label: 'What you get',

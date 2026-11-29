@@ -1,6 +1,7 @@
 // One large panel in a part of the group's own colours (PANEL_COLOURS): a numbered label with two short lines beside
 // it, a heading of three short lines in big capitals with the last one highlighted, what it is, its link or its status,
-// its offers as a grid with icon badges, and a closing note. Pirento Foundation, Pirento Blank and Pirento INV use it.
+// its offers as a grid with icon badges, and a closing note. Pirento Foundation, Pirento Blank, Pirento INV and Pirento
+// Capital for Business (on Capital's home) use it.
 import {Illustration} from '../../components/Illustration';
 import {Button} from '../../components/ui/Button';
 
@@ -28,7 +29,8 @@ const two = (n) => String(n).padStart(2, '0');
 
 /**
  * `colours`: one entry of PANEL_COLOURS. `n`: the section number on the home (left out on the About page). `side`:
- * two short lines at the top right. `title`: three lines. `link`: {href, label} to its site, else `status` shows as a
+ * two short lines at the top right. `title`: three lines. `link`: {href, label} to its site (new tab) or {to, label} to
+ * a page here, else `status` shows as a
  * pill. `items`: [{icon, title, body}] drawn with `icons`. `art`: a scene beside the heading. `as`: heading level.
  */
 export function BrandPanel({
@@ -89,7 +91,11 @@ export function BrandPanel({
         <div className="mt-10 grid gap-8 md:grid-cols-12 md:items-end" data-reveal>
           <p className="body max-w-xl text-muted md:col-span-7">{body}</p>
           <div className="md:col-span-5 md:justify-self-end">
-            {link ? (
+            {link?.to ? (
+              <Button to={link.to} variant="accent">
+                {link.label}
+              </Button>
+            ) : link ? (
               <Button href={link.href} target="_blank" rel="noopener noreferrer" variant="accent">
                 {link.label} <span className="sr-only">(opens in a new tab)</span>
               </Button>
