@@ -1,6 +1,6 @@
 // The nominee and emergency contact come from the owner's issued Bharat ID, never typed into the vault, so they are
 // the people the owner named and verified there.
-import {callService} from '@pirento/shared/server';
+import {callService, decrypt} from '@pirento/shared/server';
 import {config} from '../config.js';
 
 export const contactsOf = (userId) => callService(config.identityUrl, '/internal/vault-contacts', {userId});
@@ -15,3 +15,6 @@ export async function maskedContacts(userId) {
     emergency: {...c.emergency, mobile: maskMobile(c.emergency.mobile)},
   };
 }
+
+/** The sealed mobile of a nominee or trusted contact the owner added in the vault. */
+export const mobileOf = (person) => decrypt(config.key, person.mobile).toString();

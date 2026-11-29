@@ -2,20 +2,24 @@
 // and permission needs. Listing shows kinds and titles only; the fields are opened one record at a time.
 import {Router} from 'express';
 import {z} from 'zod';
-import {NET_WORTH, netWorth, validateRecord} from '@pirento/shared';
-import {badInput, decrypt, encrypt, validate} from '@pirento/shared/server';
+import {BHARAT_ID_NOMINEE, NET_WORTH, datesOf, netWorth, splitProblem, validateRecord} from '@pirento/shared';
+import {badInput, decrypt, encrypt, isId, validate} from '@pirento/shared/server';
 import {config} from '../config.js';
 import {Record, WITHOUT_FIELDS} from '../models/Record.js';
 import {Credential} from '../models/Credential.js';
 import {VaultFile} from '../models/VaultFile.js';
 import {findOwned} from './owned.js';
 import {logAction} from '../lib/log.js';
-import {requireUnlock, unlockWith} from '../lib/unlock.js';
+import {requireFresh, requireUnlock, unlockWith} from '../lib/unlock.js';
+import {Person} from '../models/Person.js';
 import {noteUnlock} from '../lib/notices.js';
 
 export const recordRoutes = Router();
 
 const seal = (fields) => encrypt(config.key, Buffer.from(JSON.stringify(fields)));
+/** A record's date fields, kept plain for the calendar and its reminders (titles are plain already). */
+const datesFor = (kind, fields) =>
+  datesOf(kind, fields).map((d) => ({label: d.label, on: new Date(`${d.on}T00:00:00+05:30`)}));
 export const openFields = (r) => JSON.parse(decrypt(config.key, r.fields).toString());
 
 /** Confirms the owner with their Bharat ID PIN; the unlock it returns lasts ten minutes. */
@@ -63,6 +67,7 @@ recordRoutes.post('/records', requireUnlock, validate(body), async (req, res) =>
     kind,
     title,
     fields: seal(fields),
+    dates: datesFor(kind, fields),
     release: req.body.release,
   });
   await logAction(req.user.sub, 'record.add', {target: `${kind}: ${title}`, pin: true});
@@ -80,7 +85,7 @@ recordRoutes.get('/records/:id', requireUnlock, async (req, res) => {
 recordRoutes.put('/records/:id', requireUnlock, validate(body), async (req, res) => {
   const r = await findOwned(Record, req);
   const {title, fields} = checked({...req.body, kind: r.kind}); // a record keeps its kind
-  Object.assign(r, {title, fields: seal(fields), release: req.body.release});
+  Object.assign(r, {title, fields: seal(fields), dates: datesFor(r.kind, fields), release: req.body.release});
   await r.save();
   await logAction(req.user.sub, 'record.change', {target: `${r.kind}: ${title}`, pin: true});
   res.json({data: {_id: r._id, kind: r.kind, title, release: r.release}});
@@ -93,21 +98,33 @@ recordRoutes.delete('/records/:id', requireUnlock, async (req, res) => {
   res.json({data: {deleted: true}});
 });
 
-// Whether an item goes to the nominee, for records, passwords and files alike.
+// Whether an item goes to the nominee, and how it is split between nominees, for records, passwords and files alike.
+// An empty split leaves it to the Bharat ID nominee.
 const MODELS = {records: Record, credentials: Credential, files: VaultFile};
+const split = z
+  .array(z.object({id: z.string().max(40), share: z.number().int()}))
+  .max(5)
+  .optional();
 for (const [type, Model] of Object.entries(MODELS)) {
   recordRoutes.patch(
     `/${type}/:id/release`,
-    requireUnlock,
-    validate(z.object({release: z.boolean()})),
+    requireFresh,
+    validate(z.object({release: z.boolean(), to: split})),
     async (req, res) => {
       const item = await findOwned(Model, req, {_id: 1, title: 1, label: 1, name: 1});
-      await Model.updateOne({_id: item._id}, {$set: {release: req.body.release}});
+      const to = req.body.to ?? [];
+      const problem = splitProblem(to);
+      if (problem) throw badInput(problem);
+      const ids = to.map((t) => t.id).filter((id) => id !== BHARAT_ID_NOMINEE);
+      if (!ids.every(isId)) throw badInput('Choose your own nominees');
+      const known = await Person.countDocuments({userId: req.user.sub, role: 'nominee', _id: {$in: ids}});
+      if (known !== ids.length) throw badInput('Choose your own nominees');
+      await Model.updateOne({_id: item._id}, {$set: {release: req.body.release, to}});
       await logAction(req.user.sub, req.body.release ? 'release.allow' : 'release.withhold', {
-        target: `${type}: ${item.title ?? item.label ?? item.name}`,
+        target: `${type}: ${item.title ?? item.label ?? item.name}${to.length ? ` (${to.length} nominees)` : ''}`,
         pin: true,
       });
-      res.json({data: {release: req.body.release}});
+      res.json({data: {release: req.body.release, to}});
     },
   );
 }

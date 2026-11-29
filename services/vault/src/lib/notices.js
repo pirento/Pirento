@@ -118,3 +118,69 @@ export const caseReadyToRelease = (plan, certificate) =>
   });
 
 export const caseReleased = (plan) => clearStaffNotices(`vault-release-${plan._id}`);
+
+// ── People in the plan, the calendar, family and plans ──
+
+/** Tells a nominee or trusted contact they were named (the owner chose to); they may have no account. */
+export const namedText = (mobile, ownerName, role) =>
+  callService(config.authUrl, '/internal/notify-to', {
+    phone: `+91${mobile}`,
+    event: 'vault.named',
+    brand: 'Pirento Vault',
+    label: 'You were named',
+    big: role === 'trusted' ? `Trusted contact for ${ownerName}` : `Nominee for ${ownerName}`,
+    note:
+      role === 'trusted'
+        ? `${ownerName} named you as a trusted contact. If they stop answering us, we may ask you whether they are well. Nothing to do now.`
+        : `${ownerName} named you as a nominee in Pirento Vault. Nothing to do now; we contact you only if it is ever needed.`,
+  });
+
+/** Reminders went unanswered: a trusted contact is asked to tap if the owner is well. */
+export const vouchText = (mobile, ownerName, link) =>
+  callService(config.authUrl, '/internal/notify-to', {
+    phone: `+91${mobile}`,
+    event: 'vault.vouch',
+    brand: 'Pirento Vault',
+    label: `Is ${ownerName} well?`,
+    big: 'Tap if you know they are',
+    note: `${ownerName} named you as a trusted contact and has not answered our reminders. If they are well, tap the link. If not, ignore this.`,
+    link,
+  }).catch((err) => console.error('vouch sms', err.message));
+
+export const vouched = (userId, name) =>
+  toOwner(userId, {
+    event: 'vault.checkin',
+    link: '/vault/dashboard/legacy',
+    label: 'Are you well?',
+    big: 'Your trusted contact answered',
+    note: `${name} told us you are well, so your plan is back to active. Open your vault once to confirm.`,
+  });
+
+export const dateSoon = (r, d, days) =>
+  toOwner(r.userId, {
+    event: 'vault.date',
+    link: '/vault/dashboard/calendar',
+    label: r.title,
+    big: `${d.label} in ${days} day${days === 1 ? '' : 's'}`,
+    note: `On ${d.on.toISOString().slice(0, 10)}.`,
+    once: `vault-date-${r._id}-${+d.on}-${days}`,
+  });
+
+export const sharedWithYou = (viewerId, ownerName, title) =>
+  notify(viewerId, {
+    event: 'vault.shared',
+    brand: 'Pirento Vault',
+    link: '/vault/dashboard/family',
+    label: 'Shared with you',
+    big: ownerName,
+    note: `${ownerName} shared "${title}" for you to read in your vault.`,
+  });
+
+export const planBought = (userId, plan) =>
+  toOwner(userId, {
+    event: 'vault.plan',
+    link: '/vault/dashboard/plans',
+    label: `${plan.name} plan`,
+    big: 'Active',
+    note: `Until ${plan.until.toISOString().slice(0, 10)}. Paid from your wallet.`,
+  });

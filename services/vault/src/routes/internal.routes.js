@@ -11,6 +11,9 @@ import {Legacy} from '../models/Legacy.js';
 import {VaultLog} from '../models/VaultLog.js';
 import {Link} from '../models/Link.js';
 import {VaultDevice} from '../models/VaultDevice.js';
+import {Person} from '../models/Person.js';
+import {VaultMessage} from '../models/VaultMessage.js';
+import {VaultShare} from '../models/VaultShare.js';
 
 export const internalRoutes = Router();
 internalRoutes.use('/internal', requireInternal);
@@ -27,6 +30,10 @@ internalRoutes.post('/internal/forget', validate(z.object({userId: z.string().mi
     Legacy.deleteMany({userId}),
     VaultLog.deleteMany({userId}),
     Link.deleteMany({userId}),
+    Person.deleteMany({userId}),
+    VaultMessage.deleteMany({userId}),
+    // Shares both ways: what they shared, and what was shared with them.
+    VaultShare.deleteMany({$or: [{ownerId: userId}, {viewerId: userId}]}),
   ]);
   await dropFiles(stored);
   res.json({data: {forgotten: true}});

@@ -136,6 +136,7 @@ export const WALLET_SALES = [
   {prefix: 'green-buy-', key: 'green-credits', product: 'green', name: 'Pirento Green carbon credits'},
   {prefix: 'capital-fee-', key: 'capital', product: 'capital', name: 'Pirento Capital fees'},
   {prefix: 'legal-diy-', key: 'legal-diy', product: 'legal', name: 'Pirento Legal DIY documents'},
+  {prefix: 'vault-plan-', key: 'vault', product: 'vault', name: 'Pirento Vault plans'},
   {prefix: 'bid:', key: 'bharat-id', product: 'bharat-id', name: 'Bharat ID for Business API calls', monthly: true},
 ];
 

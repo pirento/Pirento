@@ -98,6 +98,17 @@ internalRoutes.post(
   },
 );
 
+/** Pirento Vault's family sharing: the account behind an issued Bharat ID, and the name on it. */
+internalRoutes.post('/internal/holder', validate(z.object({bharatId: z.string().trim().max(20)})), async (req, res) => {
+  const bharatId = req.body.bharatId.replace(/\s+/g, '');
+  const doc = await Identity.findOne(
+    {bharatId, status: 'approved'},
+    {userId: 1, 'sections.personal.fullName': 1},
+  ).lean();
+  if (!doc) throw notFound('No issued Bharat ID with this number');
+  res.json({data: {userId: doc.userId, name: doc.sections?.personal?.fullName ?? ''}});
+});
+
 /** Pirento Vault: the nominee and emergency contact from the account's issued Bharat ID, to release to and to call. */
 internalRoutes.post(
   '/internal/vault-contacts',

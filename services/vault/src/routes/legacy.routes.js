@@ -12,7 +12,7 @@ import {VaultFile} from '../models/VaultFile.js';
 import {VaultLog} from '../models/VaultLog.js';
 import {maskedContacts} from '../lib/contacts.js';
 import {checkChain, logAction} from '../lib/log.js';
-import {requireUnlock} from '../lib/unlock.js';
+import {requireFresh} from '../lib/unlock.js';
 import {nomineePlan} from '../lib/notices.js';
 
 export const legacyRoutes = Router();
@@ -31,7 +31,7 @@ legacyRoutes.get('/legacy', async (req, res) => {
 });
 
 /** Turns the plan on: the owner agrees, with their PIN, that chosen items go to their nominee after a verified death. */
-legacyRoutes.post('/legacy', requireUnlock, validate(z.object({consent: z.literal(true)})), async (req, res) => {
+legacyRoutes.post('/legacy', requireFresh, validate(z.object({consent: z.literal(true)})), async (req, res) => {
   const now = new Date();
   const plan = await Legacy.findOneAndUpdate(
     {userId: req.user.sub},
@@ -44,7 +44,7 @@ legacyRoutes.post('/legacy', requireUnlock, validate(z.object({consent: z.litera
 });
 
 /** Turns the plan off, while no death certificate has been verified. */
-legacyRoutes.delete('/legacy', requireUnlock, async (req, res) => {
+legacyRoutes.delete('/legacy', requireFresh, async (req, res) => {
   const done = await Legacy.deleteOne({
     userId: req.user.sub,
     stage: {$in: ['active', 'reminding', 'call-nominee', 'nominee-reached']},

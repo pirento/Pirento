@@ -1389,6 +1389,29 @@ check(
 );
 const planOn = (await call('/vault/legacy', {method: 'POST', token: user, headers: U, body: {consent: true}})).data;
 check('the legacy plan is on', planOn?.stage === 'active', planOn);
+const person = (
+  await call('/vault/people', {
+    method: 'POST',
+    token: user,
+    headers: U,
+    body: {role: 'nominee', name: 'Ravi Kumar', relation: 'Son', mobile: '9000000002'},
+  })
+).data;
+check('a second nominee is added, mobile masked', person?.mobile === '••••• •0002', person);
+const vaultNote = (
+  await call('/vault/messages', {
+    method: 'POST',
+    token: user,
+    headers: U,
+    body: {to: 'all', title: 'For you', body: 'Look after each other.'},
+  })
+).data;
+check(
+  'a message for every nominee is kept sealed',
+  vaultNote?.title === 'For you' && !('body' in vaultNote),
+  vaultNote,
+);
+check('the vault calendar answers', Array.isArray((await call('/vault/calendar', {token: user})).data));
 const VAULT = process.env.VAULT_URL ?? 'http://127.0.0.1:4007';
 const runCheckins = (monthsAhead) =>
   fetch(VAULT + '/internal/checkins', {
@@ -1473,11 +1496,13 @@ check(
 );
 const released = (await call(`/vault/staff/cases/${caseId}/release`, {method: 'POST', token: boss})).data;
 check(
-  'a superadmin releases it to the nominee',
-  released?.stage === 'released' && /\/vault\/release\//.test(released.link),
+  'a superadmin releases it to each nominee, one link each',
+  released?.stage === 'released' &&
+    released.links?.length === 2 &&
+    released.links.every((l) => /\/vault\/release\//.test(l.link)),
   released,
 );
-const relToken = released?.link.split('/vault/release/')[1];
+const relToken = released?.links?.find((l) => l.name !== 'Ravi Kumar')?.link.split('/vault/release/')[1];
 check(
   'the release link needs the code from the nominee mobile',
   (await call(`/vault/release/${relToken}/open`, {method: 'POST', body: {code: '000000'}})).status >= 400,
@@ -1491,6 +1516,7 @@ check(
     opened.records.some((r) => r.fields.accountNo === '00012345678') &&
     !JSON.stringify(opened).includes('only mine') &&
     opened.credentials.some((c) => c.password === 'p@ss') &&
+    opened.messages.some((m) => m.body === 'Look after each other.') &&
     opened.owner.bharatId,
   opened,
 );

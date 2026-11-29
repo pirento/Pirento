@@ -38,6 +38,20 @@ export const Legacy = mongoose.model(
         openedAt: Date,
         nomineeMobile: String, // the nominee's mobile at release, from their Bharat ID
       },
+      // One link per nominee at release (the Bharat ID nominee and each nominee holding items); `skipped`: nominees the
+      // team could not reach or who have died, whose items go to their backup.
+      releases: [
+        {
+          _id: false,
+          personId: String,
+          name: String,
+          relation: String,
+          mobile: String,
+          tokenHash: String,
+          openedAt: Date,
+        },
+      ],
+      skipped: [String],
       claims: [
         {
           _id: false,
@@ -53,5 +67,6 @@ export const Legacy = mongoose.model(
     {timestamps: true},
   )
     .index({stage: 1, lastSeenAt: 1})
-    .index({'release.tokenHash': 1}, {sparse: true}),
+    .index({'release.tokenHash': 1}, {sparse: true})
+    .index({'releases.tokenHash': 1}, {sparse: true}),
 );

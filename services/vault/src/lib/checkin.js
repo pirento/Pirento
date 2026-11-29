@@ -6,7 +6,10 @@ import crypto from 'node:crypto';
 import {LEGACY, quietStage} from '@pirento/shared';
 import {Legacy} from '../models/Legacy.js';
 import {logAction} from './log.js';
-import {caseNeedsCall, checkinReminder} from './notices.js';
+import {caseNeedsCall, checkinReminder, vouchText} from './notices.js';
+import {config} from '../config.js';
+import {Person} from '../models/Person.js';
+import {contactsOf, mobileOf} from './contacts.js';
 
 const MONTH = 30 * 86_400_000;
 const HOUR = 3_600_000;
@@ -43,6 +46,20 @@ export async function runCheckins(now = new Date()) {
     }
     await logAction(plan.userId, 'reminder', {target: `${reminder} of ${LEGACY.reminderMonths.length}`, by: 'system'});
     checkinReminder(plan, reminder, months, token);
+    await askTrusted(plan).catch((err) => console.error('vault vouch', err.message));
+  }
+}
+
+/** With a reminder, each trusted contact gets a link to say the owner is well (a fresh link each time). */
+async function askTrusted(plan) {
+  const people = await Person.find({userId: plan.userId, role: 'trusted'});
+  if (!people.length) return;
+  const {name} = await contactsOf(plan.userId);
+  for (const p of people) {
+    const token = crypto.randomBytes(24).toString('base64url');
+    await Person.updateOne({_id: p._id}, {$set: {vouchHash: hashToken(token)}});
+    await vouchText(mobileOf(p), name || 'Someone', `${config.siteUrl}/vault/vouch?t=${token}`);
+    await logAction(plan.userId, 'trusted.asked', {target: p.name, by: 'system'});
   }
 }
 

@@ -11,6 +11,8 @@ export const Record = mongoose.model(
       title: {type: String, required: true, maxlength: 120},
       fields: {iv: Buffer, tag: Buffer, data: Buffer}, // the JSON of the fields, sealed
       release: {type: Boolean, default: false}, // the owner allows it to go to their nominee
+      to: {type: [{_id: false, id: String, share: Number}], default: undefined}, // a split between nominees; none: the Bharat ID nominee
+      dates: [{_id: false, label: String, on: Date}], // its date fields, plain for the calendar (datesOf)
       // Records fetched through Digio's Account Aggregator: the next fetch updates the same record by externalId.
       source: {type: String, enum: ['digio']},
       linkId: String,

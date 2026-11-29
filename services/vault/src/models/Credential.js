@@ -11,6 +11,7 @@ export const Credential = mongoose.model(
       username: {type: String, maxlength: 200},
       secret: {iv: Buffer, tag: Buffer, data: Buffer},
       release: {type: Boolean, default: false}, // the owner allows it to go to their nominee
+      to: {type: [{_id: false, id: String, share: Number}], default: undefined}, // a split between nominees; none: the Bharat ID nominee
     },
     {timestamps: true},
   ),

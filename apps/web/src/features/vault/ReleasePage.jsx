@@ -4,7 +4,8 @@
 import {useState} from 'react';
 import {useParams} from 'react-router-dom';
 import {Download, Printer} from 'lucide-react';
-import {vaultKind} from '@pirento/shared';
+import {CONSULTATION_SLUGS, claimGuide, vaultKind} from '@pirento/shared';
+import {Link} from 'react-router-dom';
 import {PageHero} from '../../components/PageHero';
 import {Button} from '../../components/ui/Button';
 import {Field} from '../../components/ui/Field';
@@ -102,9 +103,23 @@ export function Release() {
         </Button>
       </div>
 
+      {data.messages?.length > 0 && (
+        <section className="mt-16">
+          <Label n={1}>{copy.messages}</Label>
+          <ul className="mt-6 space-y-4">
+            {data.messages.map((m) => (
+              <li key={m._id} className="break-inside-avoid rounded-[22px] border border-rule p-6">
+                <h2 className="text-xl">{m.title}</h2>
+                <p className="mt-3 whitespace-pre-wrap">{m.body}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {data.records.length > 0 && (
         <section className="mt-16">
-          <Label n={1}>{copy.records}</Label>
+          <Label n={2}>{copy.records}</Label>
           <ul className="mt-6 grid gap-4 md:grid-cols-2">
             {data.records.map((r) => {
               const def = vaultKind(r.kind);
@@ -112,6 +127,7 @@ export function Release() {
                 <li key={r._id} className="break-inside-avoid rounded-[22px] border border-rule p-6">
                   <p className="text-xs text-muted">{def?.label ?? r.kind}</p>
                   <h2 className="mt-1 text-xl">{r.title}</h2>
+                  {r.share < 100 && <p className="mt-1 text-sm">{copy.share(r.share)}</p>}
                   <dl className="mt-4 space-y-3 text-sm">
                     {(def?.fields ?? [])
                       .filter((f) => r.fields[f.id])
@@ -122,6 +138,7 @@ export function Release() {
                         </div>
                       ))}
                   </dl>
+                  <Guide kind={r.kind} />
                 </li>
               );
             })}
@@ -131,7 +148,7 @@ export function Release() {
 
       {data.credentials.length > 0 && (
         <section className="mt-16">
-          <Label n={2}>{copy.passwords}</Label>
+          <Label n={3}>{copy.passwords}</Label>
           <ul className="mt-6 border-t border-rule">
             {data.credentials.map((c) => (
               <li key={c._id} className="grid gap-1 border-b border-rule py-4 sm:grid-cols-3">
@@ -146,7 +163,7 @@ export function Release() {
 
       {data.files.length > 0 && (
         <section className="mt-16">
-          <Label n={3}>{copy.files}</Label>
+          <Label n={4}>{copy.files}</Label>
           <ul className="mt-6 border-t border-rule">
             {data.files.map((f) => (
               <li key={f._id} className="flex items-center justify-between gap-4 border-b border-rule py-4">
@@ -172,6 +189,36 @@ export function Release() {
           ⚠ {error}
         </p>
       )}
+      <p className="mt-16 text-sm print:hidden">
+        {vaultCopy.help.claim}{' '}
+        <Link to={`/legal/services/${CONSULTATION_SLUGS[0]}`} className="underline underline-offset-4">
+          {vaultCopy.help.claimLink}
+        </Link>
+      </p>
     </div>
+  );
+}
+
+/** How to claim this kind of item: general steps and papers, folded so the page stays short. */
+function Guide({kind}) {
+  const g = claimGuide(kind);
+  return (
+    <details className="mt-5 border-t border-rule pt-4 text-sm">
+      <summary className="cursor-pointer font-medium">
+        {copy.guide}: {g.title}
+      </summary>
+      <ol className="mt-3 list-decimal space-y-1 pl-5">
+        {g.steps.map((step) => (
+          <li key={step}>{step}</li>
+        ))}
+      </ol>
+      <p className="mt-3 text-xs text-muted">{copy.papers}</p>
+      <ul className="mt-1 list-disc space-y-1 pl-5">
+        {g.papers.map((paper) => (
+          <li key={paper}>{paper}</li>
+        ))}
+      </ul>
+      <p className="mt-3 text-xs text-muted">{copy.guideNote}</p>
+    </details>
   );
 }

@@ -1,5 +1,6 @@
 // Nominee and legacy: how the plan works, turning it on (with consent and the Bharat ID unlock) or off, where it
-// stands, the nominee and emergency contact from Bharat ID, what will be released, and the owner's action log.
+// stands, the nominee and emergency contact from Bharat ID, what will be released, more nominees and trusted
+// contacts, messages for nominees, and the owner's action log.
 import {useState} from 'react';
 import {Check, ShieldCheck, ShieldAlert} from 'lucide-react';
 import {Button} from '../../components/ui/Button';
@@ -9,6 +10,7 @@ import {api} from '../../lib/api/client';
 import {useApi} from '../../lib/api/useApi';
 import {formatDate} from '../../lib/format';
 import {shown, useUnlock} from './unlock';
+import {Messages, People} from './PeoplePanel';
 
 const copy = vaultCopy.legacy;
 
@@ -121,8 +123,11 @@ export function Legacy() {
         </section>
       </div>
 
+      <People />
+      <Messages />
+
       <section className="rounded-[22px] border border-rule p-6 md:p-8" data-reveal>
-        <Label n={3}>{copy.log}</Label>
+        <Label n={5}>{copy.log}</Label>
         {log.data && (
           <p className="mt-4 flex items-center gap-2 text-sm">
             {log.data.intact ? (

@@ -107,6 +107,19 @@ export {
   netWorth,
   VAULT_FILE_LABELS,
 } from './data/vault.js';
+export {
+  BHARAT_ID_NOMINEE,
+  CLAIM_GUIDES,
+  DATE_REMIND_DAYS,
+  PERSON_ROLES,
+  PERSON_RELATIONS,
+  VAULT_FREE,
+  claimGuide,
+  datesOf,
+  missesNominee,
+  personProblem,
+  splitProblem,
+} from './data/vaultCare.js';
 export {PROGRAM_MONTHS, PROGRAM_SCORE, PROGRAM_PASS, gradeFor, finalMark} from './data/internProgram.js';
 export {GREEN_DONATION, GREEN_DRIVES} from './data/greenDrives.js';
 export {
