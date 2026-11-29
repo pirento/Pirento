@@ -19,9 +19,10 @@ import {config} from '../config.js';
 import {Identity} from '../models/Identity.js';
 import {KycVideo} from '../models/KycVideo.js';
 import {kycMedia, signedDocument} from '../lib/digio.js';
-import {UNSIGN, kycDone, refreshKyc, refreshSign, signed} from '../lib/verification.js';
+import {KYC_DONE, idLevelOf, identityChecked} from '@pirento/shared';
+import {UNSIGN, refreshKyc, refreshSign, signed} from '../lib/verification.js';
 import {flagsFor, lookalikes} from '../lib/flags.js';
-import {applicationDecided, idHeld, reviewed} from '../lib/notices.js';
+import {applicationDecided, idHeld, reviewed, upgradeDecided} from '../lib/notices.js';
 
 export const staffRoutes = Router();
 staffRoutes.use('/staff', requireAuth, requireRole(...ACCESS.identity));
@@ -103,17 +104,23 @@ staffRoutes.patch(
     if (!isId(req.params.id)) throw notFound('Application not found');
     const {decision, reason} = req.body;
     if (decision === 'reject' && !reason) throw badInput('Tell the applicant why');
+    const app = decision === 'approve' && (await findApp(req.params.id));
     if (decision === 'approve') {
-      const app = await findApp(req.params.id);
       // Older applications carry a video recorded on Pirento; newer ones must have passed Digio's KYC and signed.
-      if (!app.kyc?.recordedAt && !(kycDone(app) && signed(app))) {
-        throw conflict('NOT_VERIFIED', 'The video KYC is not finished or the declaration is not signed on Digio');
+      // A shop-started one may pass on its Aadhaar OTP check and is issued Basic until the video KYC.
+      if (!app.kyc?.recordedAt && !(identityChecked(app) && signed(app))) {
+        throw conflict('NOT_VERIFIED', 'The identity check is not finished or the declaration is not signed on Digio');
       }
     }
 
     const set =
       decision === 'approve'
-        ? {status: 'approved', bharatId: bharatIdFromSeq(await nextSeq('bharat')), issuedAt: new Date()}
+        ? {
+            status: 'approved',
+            bharatId: bharatIdFromSeq(await nextSeq('bharat')),
+            issuedAt: new Date(),
+            level: app.kyc?.recordedAt ? 'full' : idLevelOf(app),
+          }
         : {status: 'rejected', reason};
     // Conditional on 'submitted': a second click cannot issue a second ID.
     // A sent-back application is signed again after it is fixed, so the old signature goes.
@@ -133,6 +140,44 @@ staffRoutes.patch(
     audit(req, `bharat-id.${decision}`, doc.bharatId ?? String(doc._id), reason);
     reviewed(`identity-${doc._id}`);
     applicationDecided(doc, decision, reason);
+    res.json({data: doc});
+  },
+);
+
+/** Basic Bharat IDs whose holder finished the video KYC, waiting for the team's check to become Full. */
+staffRoutes.get('/staff/upgrades', async (_req, res) => {
+  const docs = await Identity.find({status: 'approved', level: 'basic', 'digio.kycStatus': {$in: KYC_DONE}})
+    .sort({updatedAt: 1})
+    .limit(200);
+  res.json({data: docs});
+});
+
+// Approving makes the ID Full (same number); sending it back clears the video KYC so the holder does it again.
+const KYC_FIELDS = {
+  'digio.kycId': 1,
+  'digio.kycToken': 1,
+  'digio.kycAt': 1,
+  'digio.kycStatus': 1,
+  'digio.kycActions': 1,
+};
+staffRoutes.patch(
+  '/staff/:id/upgrade',
+  validate(z.object({decision: z.enum(['approve', 'reject']), reason: z.string().trim().max(300).default('')})),
+  async (req, res) => {
+    if (!isId(req.params.id)) throw notFound('Bharat ID not found');
+    const {decision, reason} = req.body;
+    if (decision === 'reject' && !reason) throw badInput('Tell the holder why');
+    const doc = await Identity.findOneAndUpdate(
+      {_id: req.params.id, status: 'approved', level: 'basic', 'digio.kycStatus': {$in: KYC_DONE}},
+      decision === 'approve'
+        ? {$set: {level: 'full'}, $unset: {upgradeReason: 1}}
+        : {$set: {upgradeReason: reason}, $unset: KYC_FIELDS},
+      {new: true},
+    );
+    if (!doc) throw conflict('CHANGED', 'This upgrade was already decided');
+    audit(req, `bharat-id.upgrade_${decision}`, doc.bharatId, reason);
+    reviewed(`identity-upgrade-${doc._id}`);
+    upgradeDecided(doc, decision, reason);
     res.json({data: doc});
   },
 );

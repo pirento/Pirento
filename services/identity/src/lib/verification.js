@@ -1,6 +1,6 @@
 // Bharat ID verification on Digio: start or resume the video KYC and the declaration eSign, and record their outcome.
 import {ApiError, conflict} from '@pirento/shared/server';
-import {ID_SECTIONS, declarationSigned, kycDone, kycFailed} from '@pirento/shared';
+import {ID_SECTIONS, declarationSigned, identityChecked, kycDone, kycFailed} from '@pirento/shared';
 import {Identity} from '../models/Identity.js';
 import {declarationPdf} from './declaration.js';
 import {createKyc, createSignRequest, documentStatus, kycResult} from './digio.js';
@@ -12,8 +12,11 @@ const recent = (at) => at && Date.now() - new Date(at).getTime() < DAY;
 export {kycDone};
 export const signed = declarationSigned;
 
-/** The fields that make up the declaration; editing any of them voids a signature. */
+/**
+ * What a change to the details voids: the declaration's signature, and the Aadhaar check a shop ran on them.
+ */
 export const UNSIGN = {
+  aadhaarCheck: 1,
   'digio.docId': 1,
   'digio.docToken': 1,
   'digio.docAt': 1,
@@ -67,7 +70,12 @@ export async function refreshKyc(doc, {stepsOnly = false} = {}) {
 /** Opens the declaration for Aadhaar eSign (and e-stamp), after the KYC. Resumes a request from the last day. */
 export async function startSign(doc, write) {
   needSections(doc);
-  if (!kycDone(doc)) throw new ApiError(400, 'KYC_FIRST', 'Finish your video KYC first');
+  if (!identityChecked(doc))
+    throw new ApiError(
+      400,
+      'KYC_FIRST',
+      doc.assisted ? 'The Aadhaar check at the shop is not done yet' : 'Finish your video KYC first',
+    );
   const d = doc.digio ?? {};
   if (signed(doc)) throw conflict('SIGNED', 'Your declaration is already signed');
   if (d.docId && d.docToken && d.docStatus === 'requested' && recent(d.docAt)) {

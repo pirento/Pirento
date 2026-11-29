@@ -15,7 +15,8 @@ export function ProfileView({view, amountRupees = 0}) {
         <div className="min-w-0">
           <p className="text-xl font-medium">{view.name || '—'}</p>
           <p className="mt-1 text-sm text-muted">
-            {view.mobile} · Bharat ID {view.bharatId} · {view.kycDone ? copy.kyc : copy.noKyc}
+            {view.mobile} · Bharat ID {view.bharatId}
+            {view.level === 'basic' ? ` · ${copy.basic}` : ''} · {view.kycDone ? copy.kyc : copy.noKyc}
           </p>
           <p className="mt-1 text-sm text-muted">
             {copy.agreement(view.agreementUntil && day(view.agreementUntil))} · {copy.insured(view.insured)}

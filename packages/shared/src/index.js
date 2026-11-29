@@ -69,7 +69,15 @@ export {
   TEST_BHARAT_IDS,
 } from './identity/business.js';
 export {AUTH_METHODS, authMethod, pinProblem} from './identity/authMethods.js';
-export {KYC_DONE, KYC_FAILED, declarationSigned, kycDone, kycFailed} from './identity/verification.js';
+export {
+  KYC_DONE,
+  KYC_FAILED,
+  declarationSigned,
+  idLevelOf,
+  identityChecked,
+  kycDone,
+  kycFailed,
+} from './identity/verification.js';
 
 // Money helpers
 export {emi} from './money/emi.js';

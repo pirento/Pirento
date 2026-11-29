@@ -191,3 +191,25 @@ export const businessToReview = (b, big) =>
 export const reviewed = (key) => clearStaffNotices(key);
 
 export const digioDown = (why) => alertTeam('Digio', why);
+
+/** A Basic holder finished the video KYC: the team checks it to make the ID Full. */
+export const upgradeToReview = (doc) =>
+  notifyStaff('identity', {
+    event: 'staff.identity-review',
+    label: 'Bharat ID',
+    big: 'Video KYC to check',
+    note: `${doc.fullName ?? 'A holder'} (${doc.bharatId}) did the video KYC for a Full Bharat ID.`,
+    link: '/admin/bharat-id?tab=upgrades',
+    key: `identity-upgrade-${doc._id}`,
+  });
+
+export const upgradeDecided = (doc, decision, reason) =>
+  toHolder(doc.userId, {
+    event: 'bharat-id.status',
+    label: decision === 'approve' ? 'Your Bharat ID is Full' : 'Video KYC sent back',
+    big: doc.bharatId,
+    note:
+      decision === 'approve'
+        ? 'Our team checked your video KYC. Your Bharat ID is now Full, with every limit open.'
+        : `Our team could not accept the video KYC: ${reason}. Do it again from your Bharat ID dashboard.`,
+  });

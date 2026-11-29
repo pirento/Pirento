@@ -77,3 +77,12 @@ test('a business gives full details; the GSTIN must hold its PAN and state', () 
   assert.ok(merchantProblems({...ok, website: 'http://x.com'}).website);
   assert.ok(merchantProblems({...ok, businessType: 'Gang'}).businessType);
 });
+
+test('a Basic Bharat ID is capped until the video KYC', () => {
+  const rich = {wallet: {since: '2025-01-01', in90: 5_000_000}, history: {onTime: 8}};
+  const full = creditScore({id: live, ...rich}, CAPITAL_DEFAULTS, now);
+  const basic = creditScore({id: {...live, level: 'basic'}, ...rich}, CAPITAL_DEFAULTS, now);
+  assert.ok(full.limit > CAPITAL_DEFAULTS.basicLimit);
+  assert.equal(basic.limit, CAPITAL_DEFAULTS.basicLimit);
+  assert.match(basic.factors.at(-1).text, /video KYC/);
+});

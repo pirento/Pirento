@@ -17,17 +17,32 @@ const sentLine = (sent) =>
   sent && `Link sent${sent.email ? ` to ${sent.email}` : ''}${sent.sms ? ` and by SMS to ${sent.sms}` : ''}.`;
 
 function NewApplication({base, shop, onDone}) {
-  const [form, setForm] = useState({email: '', name: '', mobile: '', agreed: false});
+  const [form, setForm] = useState({email: '', name: '', mobile: '', agreed: false, code: ''});
   const [note, setNote] = useState('');
+  // At a shop, a code goes to the customer's mobile first; they read it out, which is their consent.
+  const [codeSent, setCodeSent] = useState(false);
+  const sendCode = async () => {
+    setNote('');
+    try {
+      const r = await api(`${base}/code`, {method: 'POST', body: {mobile: form.mobile}});
+      setCodeSent(true);
+      setNote(`Code sent to ${r.sentTo}. Ask them to read it out.`);
+    } catch (err) {
+      setNote(`⚠ ${err.message}`);
+    }
+  };
   const set = (k) => (e) =>
     setForm((f) => ({...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value}));
   const start = async (e) => {
     e.preventDefault();
     setNote('');
+    if (shop && !codeSent) return sendCode();
     try {
-      const r = await api(base, {method: 'POST', body: form});
+      const {code, ...rest} = form;
+      const r = await api(base, {method: 'POST', body: shop ? form : rest});
       setNote(`Started for ${r.email}. ${sentLine(r.sent) ?? ''}`);
-      setForm({email: '', name: '', mobile: '', agreed: false});
+      setForm({email: '', name: '', mobile: '', agreed: false, code: ''});
+      setCodeSent(false);
       onDone();
     } catch (err) {
       setNote(`⚠ ${err.message}`);
@@ -38,7 +53,7 @@ function NewApplication({base, shop, onDone}) {
       <p className="font-medium">Start a Bharat ID for someone</p>
       <p className="text-sm text-muted">
         {shop
-          ? 'With the person at your shop: fill the steps with them, then run the live selfie and Aadhaar check on this device while they are here. They get a link by email and SMS to sign the declaration and set their own PIN, then submit; Pirento’s team reviews and issues it.'
+          ? 'With the person at your shop: a code goes to their mobile and they read it out. Fill the steps with them and run the Aadhaar OTP check here. They get a link to sign the declaration and set their own PIN, then submit; Pirento’s team issues a Basic Bharat ID. They do the video KYC later on their own phone for a Full one.'
           : 'They need no sign-in. They get a link by email and SMS to finish: the video KYC, the Aadhaar eSign and their PIN are done by them alone. Until it is submitted, reminders follow after 1, 3 and 7 days without progress.'}
       </p>
       <div className="grid gap-4 sm:grid-cols-3">
@@ -53,6 +68,18 @@ function NewApplication({base, shop, onDone}) {
           onChange={set('mobile')}
         />
       </div>
+      {shop && codeSent && (
+        <div className="max-w-xs">
+          <Field
+            label="The code they read out"
+            inputMode="numeric"
+            maxLength={6}
+            required
+            value={form.code}
+            onChange={set('code')}
+          />
+        </div>
+      )}
       <label className="flex items-start gap-3 text-sm">
         <input type="checkbox" className="mt-1 size-4 shrink-0" checked={form.agreed} onChange={set('agreed')} />
         {shop
@@ -61,7 +88,7 @@ function NewApplication({base, shop, onDone}) {
       </label>
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" variant="accent">
-          Start and send the link
+          {shop && !codeSent ? 'Send them a code' : 'Start and send the link'}
         </Button>
         {note && (
           <p role="status" className="text-sm">
@@ -76,16 +103,16 @@ function NewApplication({base, shop, onDone}) {
 function Row({doc, base, shop, digio, onChange}) {
   const [note, setNote] = useState('');
   const open = ['draft', 'rejected'].includes(doc.status);
-  // The video KYC on this device, with the person here: Digio opens, they take a live selfie and share Aadhaar.
-  const kyc = async () => {
+  // The Aadhaar OTP check with the person here: Digio opens, the code goes to their Aadhaar mobile.
+  const aadhaar = async () => {
     setNote('');
     try {
       await openDigio({
         environment: digio.environment,
-        start: () => api(`${base}/${doc._id}/kyc/start`, {method: 'POST'}).then((r) => ({...r, id: r.kycId})),
+        start: () => api(`${base}/${doc._id}/aadhaar/start`, {method: 'POST'}),
       });
-      const after = await api(`${base}/${doc._id}/kyc/refresh`, {method: 'POST'});
-      setNote(`Video KYC: ${after.kycStatus ?? 'not finished'}.`);
+      const after = await api(`${base}/${doc._id}/aadhaar/check`, {method: 'POST'});
+      setNote(`Aadhaar check: ${after.aadhaarStatus ?? 'not finished'}.`);
       onChange();
     } catch (err) {
       setNote(`⚠ ${err.message}`);
@@ -110,7 +137,9 @@ function Row({doc, base, shop, digio, onChange}) {
             {doc.bharatId && ` · Bharat ID ${doc.bharatId}`}
           </span>
         </span>
-        <Tag tone={open ? 'accent' : 'rule'}>{open ? `Next: ${doc.nextStep}` : doc.status}</Tag>
+        <Tag tone={open ? 'accent' : 'rule'}>
+          {open ? `Next: ${doc.nextStep}` : `${doc.status}${doc.level === 'basic' ? ' · Basic' : ''}`}
+        </Tag>
       </summary>
       <div className="space-y-6 pb-8">
         {open && (
@@ -119,11 +148,13 @@ function Row({doc, base, shop, digio, onChange}) {
               Send the link again
             </Button>
             {shop ? (
-              <Button onClick={kyc} variant="accent" icon={null}>
-                {['approved', 'approval_pending'].includes(doc.kycStatus)
-                  ? 'Selfie and Aadhaar done'
-                  : 'Live selfie and Aadhaar'}
-              </Button>
+              doc.aadhaarStatus === 'passed' ? (
+                <span className="text-sm">Aadhaar check passed. They sign and set their PIN from their link.</span>
+              ) : (
+                <Button onClick={aadhaar} variant="accent" icon={null}>
+                  Aadhaar OTP check
+                </Button>
+              )
             ) : (
               <span className="text-sm text-muted">Reminders sent: {doc.reminders?.count ?? 0}</span>
             )}

@@ -92,6 +92,7 @@ export async function tokenized(userId, amount) {
     mobile: maskMobile(p.id.mobile),
     bharatId: maskBharatId(p.id.bharatId),
     idStatus: p.id.status,
+    level: p.id.level, // basic: started at a shop, video KYC not done yet
     kycDone: p.id.kycDone,
     score: p.score,
     stage: p.stage,

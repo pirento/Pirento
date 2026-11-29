@@ -8,3 +8,13 @@ export const KYC_FAILED = ['rejected', 'expired', 'terminated'];
 export const kycDone = (doc) => KYC_DONE.includes(doc?.digio?.kycStatus);
 export const kycFailed = (doc) => KYC_FAILED.includes(doc?.digio?.kycStatus);
 export const declarationSigned = (doc) => doc?.digio?.docStatus === 'signed';
+
+/**
+ * The identity check an application needs before its declaration is signed: the video KYC, or, for one a Pirento
+ * Capital business started at its shop (`assisted`), an Aadhaar OTP check done there. The second issues a Basic
+ * Bharat ID; the holder does the video KYC later on their own phone, and the team's check makes it Full.
+ */
+export const identityChecked = (doc) =>
+  kycDone(doc) || (doc?.assisted === true && doc?.aadhaarCheck?.status === 'passed');
+/** 'full' once the video KYC is done, 'basic' before. */
+export const idLevelOf = (doc) => (kycDone(doc) ? 'full' : 'basic');

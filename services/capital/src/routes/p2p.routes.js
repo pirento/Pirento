@@ -4,7 +4,8 @@
 import {Router} from 'express';
 import {z} from 'zod';
 import {feeOf} from '@pirento/shared';
-import {ApiError, badInput, conflict, nextSeq, notFound, validate} from '@pirento/shared/server';
+import {ApiError, badInput, callService, conflict, nextSeq, notFound, validate} from '@pirento/shared/server';
+import {config} from '../config.js';
 import {checkEsign, startEsign} from '../lib/bills.js';
 import {finishCheck, startCheck, tokenized, verifiedCheck} from '../lib/lookup.js';
 import {transfer} from '../lib/money.js';
@@ -51,6 +52,9 @@ p2pRoutes.post(
   async (req, res) => {
     lendingOpen();
     const check = await verifiedCheck(req.user.sub, req.body.checkId, 'p2p');
+    const lender = await callService(config.identityUrl, '/internal/capital-profile', {userId: req.user.sub});
+    if (lender.level !== 'full')
+      throw conflict('NEEDS_FULL_ID', 'Do your video KYC for a Full Bharat ID before giving P2P udhar');
     const days = (req.body.dueOn - Date.now()) / DAY;
     if (days < 1 || days > 366) throw badInput('Pick a repayment date between tomorrow and a year from now');
     const amount = req.body.amountRupees * 100;

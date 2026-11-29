@@ -437,7 +437,7 @@ export const capitalBusiness = {
         },
         {
           title: 'Bharat ID at your shop',
-          body: 'Start a Bharat ID for a customer: their details, a live selfie and Aadhaar, here. Pirento’s team issues it.',
+          body: 'Start a Bharat ID for a customer: their OTP, their details and an Aadhaar check, here. Pirento’s team issues it.',
         },
       ],
     },
@@ -470,7 +470,7 @@ export const capitalBusiness = {
       'On the 1st, each customer’s approved entries become one bill. Paid to your wallet less Pirento’s fee.',
     company: 'The details your business joined with.',
     enrol:
-      'Make a Bharat ID for a customer at your shop: fill their details with them, run the live selfie and Aadhaar check here, and Pirento’s team issues it once they sign and set their PIN.',
+      'Start a Bharat ID for a customer at your shop: they read out a code from their mobile, you fill their details with them and run an Aadhaar OTP check. They sign and set their PIN on their own phone; Pirento’s team issues a Basic Bharat ID, Full once they do the video KYC.',
   },
   onboarding: {
     title: 'Bring your business / to Pirento Capital.',
@@ -695,6 +695,8 @@ export const bharatIdStart = {
 
 // The Bharat ID steps done on Digio: the video KYC, then the Aadhaar eSign of the declaration.
 export const bharatIdVerify = {
+  atShop:
+    'Your Aadhaar was checked with an OTP at the shop that started your Bharat ID. Your ID is issued Basic; do the video KYC later on your phone for a Full one.',
   off: 'Verification with Digio is not switched on yet. Your saved steps are kept; come back soon.',
   waiting: 'Digio has not finished yet. It can take a few minutes; check again shortly.',
   check: 'Check again',
@@ -985,6 +987,7 @@ export const appDashboards = {
       kyc: 'KYC done',
       noKyc: 'KYC not done',
       notLive: 'Their Bharat ID is not live. Do not give udhar on it.',
+      basic: 'Basic Bharat ID (video KYC pending)',
       agreement: (until) => (until ? `Agreement in force until ${until}` : 'No credit agreement signed yet'),
       insured: (yes) => (yes ? 'insured' : 'no insurance'),
       safe: 'Safe to give',

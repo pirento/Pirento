@@ -143,7 +143,7 @@ internalRoutes.post(
   async (req, res) => {
     const doc = await Identity.findOne(
       {userId: req.body.userId},
-      {status: 1, bharatId: 1, issuedAt: 1, digio: 1, kyc: 1, sections: 1},
+      {status: 1, bharatId: 1, issuedAt: 1, digio: 1, kyc: 1, sections: 1, level: 1},
     ).lean();
     res.json({
       data: {
@@ -151,6 +151,7 @@ internalRoutes.post(
         bharatId: doc?.bharatId ?? null,
         issuedAt: doc?.issuedAt ?? null,
         kycDone: Boolean(doc && kycDone(doc)),
+        level: doc?.status === 'approved' ? (doc.level ?? 'full') : null, // basic until the video KYC is checked
         name: doc?.sections?.personal?.fullName ?? '',
         mobile: doc?.sections?.contact?.mobile ?? '',
       },

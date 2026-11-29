@@ -14,6 +14,7 @@ import {IdCard} from './IdCard';
 import {SectionSummary} from './SectionSummary';
 import {Sharing} from './Sharing';
 import {PinSettings} from './PinSettings';
+import {Upgrade} from './Upgrade';
 import {Wizard} from './Wizard';
 import {useSession} from '../../lib/api/session';
 import {useApi} from '../../lib/api/useApi';
@@ -121,6 +122,17 @@ export function BharatId({product, section}) {
       {doc?.status === 'approved' && (
         <DashSection n={1} id="card" label={copy.card.label} title={copy.card.title}>
           <IdCard doc={doc} />
+          {doc.level === 'basic' && (
+            <div className="mt-8">
+              <Upgrade
+                doc={doc}
+                onChange={() => {
+                  setFresh(null);
+                  res.reload();
+                }}
+              />
+            </div>
+          )}
         </DashSection>
       )}
       <DashSection

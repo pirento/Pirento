@@ -7,11 +7,13 @@ import {Identity} from '../models/Identity.js';
 import {Centre} from '../models/Centre.js';
 import {signedDocument} from '../lib/digio.js';
 import {remindFromNow} from '../lib/reminders.js';
+import {identityChecked} from '@pirento/shared';
+import {upgradeToReview} from '../lib/notices.js';
 import {UNSIGN, kycDone, refreshKyc, refreshSign, signed, startKyc, startSign} from '../lib/verification.js';
 import {applicationSubmitted, applicationToReview} from '../lib/notices.js';
 
 export const applicationRoutes = Router();
-applicationRoutes.use(['/me', '/start', '/draft', '/kyc', '/sign', '/declaration', '/submit'], requireAuth);
+applicationRoutes.use(['/me', '/start', '/draft', '/kyc', '/sign', '/declaration', '/submit', '/upgrade'], requireAuth);
 
 const EDITABLE = {$in: ['draft', 'rejected']};
 const locked = () => conflict('LOCKED', 'Your application is already with our team');
@@ -132,7 +134,12 @@ applicationRoutes.post('/submit', async (req, res) => {
   if (!doc) throw conflict('LOCKED', 'There is nothing to submit');
   const missing = ID_SECTIONS.find((s) => !doc.sections?.[s.id]);
   if (missing) throw new ApiError(400, 'INCOMPLETE', `Finish the "${missing.title}" step first`);
-  if (!kycDone(doc)) throw new ApiError(400, 'INCOMPLETE', 'Finish your video KYC first');
+  if (!identityChecked(doc))
+    throw new ApiError(
+      400,
+      'INCOMPLETE',
+      doc.assisted ? 'The Aadhaar check at the shop is not done yet' : 'Finish your video KYC first',
+    );
   if (!signed(doc)) throw new ApiError(400, 'INCOMPLETE', 'Sign your declaration first');
   if (!doc.pin?.hash) throw new ApiError(400, 'INCOMPLETE', 'Set your 6-digit PIN first');
 
@@ -154,4 +161,29 @@ applicationRoutes.post('/submit', async (req, res) => {
   applicationSubmitted(submitted);
   applicationToReview(submitted);
   res.json({data: submitted});
+});
+
+// ── Basic → Full: a Bharat ID started at a shop is issued Basic; the holder does the video KYC on their own phone ─
+const basicOf = async (req) => {
+  const doc = await Identity.findOne({userId: req.user.sub, status: 'approved', level: 'basic'});
+  if (!doc) throw conflict('NOT_BASIC', 'Your Bharat ID is already Full');
+  return doc;
+};
+
+applicationRoutes.post('/upgrade/kyc/start', async (req, res) => {
+  const write = (d, set) =>
+    Identity.findOneAndUpdate(
+      {_id: d._id, status: 'approved', level: 'basic'},
+      {$set: set, $unset: {upgradeReason: 1}},
+      {new: true},
+    );
+  const {doc, kycId, token} = await startKyc(await basicOf(req), write);
+  res.json({data: {kycId, token, identifier: doc.email}});
+});
+
+/** After the SDK closes: once Digio says it is done, the team is asked to check it. */
+applicationRoutes.post('/upgrade/kyc/refresh', async (req, res) => {
+  const doc = await refreshKyc(await basicOf(req));
+  if (kycDone(doc)) upgradeToReview(doc);
+  res.json({data: {kycStatus: doc.digio?.kycStatus ?? null, waiting: kycDone(doc)}});
 });

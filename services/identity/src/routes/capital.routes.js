@@ -1,7 +1,8 @@
 // Called by Pirento Capital only: an Aadhaar OTP check of a holder for a big approval, and Bharat IDs a Capital
-// business starts for its customers at the shop (as staff do in admin → New Bharat ID). The business fills the
-// steps and runs the video KYC (live selfie and Aadhaar through DigiLocker on Digio) with the person present; the
-// person signs the declaration and sets the PIN from their own link; our team reviews and issues as for any other.
+// business starts for its customers at the shop (as staff do in admin → New Bharat ID), after the customer read
+// out a code sent to their mobile. The business fills the steps and runs an Aadhaar OTP check with the person
+// there; the person signs the declaration and sets the PIN from their own link; our team reviews it and issues a
+// Basic Bharat ID. The video KYC is the holder's own, done later on their phone, and makes it Full.
 import {Router} from 'express';
 import {z} from 'zod';
 import {ID_SECTIONS, validateSection} from '@pirento/shared';
@@ -10,7 +11,7 @@ import {config} from '../config.js';
 import {Identity} from '../models/Identity.js';
 import {providerFor, providerNamed} from '../lib/providers.js';
 import {nextStep, remindFromNow, sendContinue} from '../lib/reminders.js';
-import {UNSIGN, refreshKyc, startKyc} from '../lib/verification.js';
+import {UNSIGN} from '../lib/verification.js';
 
 export const capitalRoutes = Router();
 capitalRoutes.use('/internal/capital', requireInternal);
@@ -51,7 +52,8 @@ const row = (doc) => ({
   status: doc.status,
   name: doc.sections?.personal?.fullName ?? '',
   sections: doc.sections,
-  kycStatus: doc.digio?.kycStatus ?? null,
+  aadhaarStatus: doc.aadhaarCheck?.status ?? null,
+  level: doc.level,
   bharatId: doc.status === 'approved' ? doc.bharatId : undefined,
   createdAt: doc.createdAt,
   nextStep: nextStep(doc),
@@ -97,7 +99,8 @@ capitalRoutes.post(
     const doc = await Identity.findOneAndUpdate(
       {userId},
       {
-        $set: {'sections.contact': contact.data, ...remindFromNow()},
+        // Always set (not only on insert): a model default would otherwise win on a new document.
+        $set: {'sections.contact': contact.data, assisted: true, ...remindFromNow()},
         $setOnInsert: {
           userId,
           email: req.body.email,
@@ -126,6 +129,7 @@ capitalRoutes.post(
     const doc = await mine(req.body.merchantId, req.body.id);
     const saved = await Identity.findOneAndUpdate(
       {_id: doc._id, status: EDITABLE},
+      // A changed step voids the signature and the Aadhaar check, both made on the old details.
       {$set: {[`sections.${req.body.section}`]: data, ...remindFromNow()}, $unset: UNSIGN},
       {new: true},
     );
@@ -134,19 +138,43 @@ capitalRoutes.post(
   },
 );
 
-/** The video KYC with the person at the shop: live selfie and Aadhaar through DigiLocker, on Digio. */
-capitalRoutes.post('/internal/capital/enrol/kyc', validate(one), async (req, res) => {
+/** The Aadhaar OTP check with the person at the shop (a code to their Aadhaar mobile), after every step is filled. */
+capitalRoutes.post('/internal/capital/enrol/aadhaar', validate(one), async (req, res) => {
   const doc = await mine(req.body.merchantId, req.body.id);
   if (!['draft', 'rejected'].includes(doc.status)) throw conflict('LOCKED', 'This application was already submitted');
-  const write = (d, set) => Identity.findOneAndUpdate({_id: d._id, status: EDITABLE}, {$set: set}, {new: true});
-  const {doc: saved, kycId, token} = await startKyc(doc, write);
-  res.json({
-    data: {kycId, token, identifier: saved.email, environment: config.digio.environment, sdk: config.digio.sdk},
-  });
+  const missing = ID_SECTIONS.find((s) => !doc.sections?.[s.id]);
+  if (missing) throw new ApiError(400, 'INCOMPLETE', `Finish the "${missing.title}" step first`);
+  if (doc.aadhaarCheck?.status === 'passed') throw conflict('AADHAAR_DONE', 'The Aadhaar check is already done');
+  const provider = providerFor('aadhaar_otp');
+  if (!provider) throw new ApiError(503, 'AADHAAR_OFF', 'Aadhaar OTP checks are not switched on yet');
+  const r = await provider.start(
+    'aadhaar_otp',
+    {...doc.toObject(), fullName: doc.sections.personal.fullName},
+    {
+      _id: `E${doc._id}${Date.now().toString(36)}`,
+    },
+  );
+  await Identity.updateOne(
+    {_id: doc._id, status: EDITABLE},
+    {$set: {aadhaarCheck: {provider: provider.name, requestId: r.requestId, status: 'pending', at: new Date()}}},
+  );
+  res.json({data: {id: r.requestId, token: r.token, identifier: r.identifier, environment: r.environment, sdk: r.sdk}});
 });
 
-capitalRoutes.post('/internal/capital/enrol/kyc/refresh', validate(one), async (req, res) => {
-  res.json({data: row(await refreshKyc(await mine(req.body.merchantId, req.body.id)))});
+/** Asks how the Aadhaar check went and records it. */
+capitalRoutes.post('/internal/capital/enrol/aadhaar/check', validate(one), async (req, res) => {
+  const doc = await mine(req.body.merchantId, req.body.id);
+  const c = doc.aadhaarCheck;
+  if (!c?.requestId) throw conflict('NOT_STARTED', 'Start the Aadhaar check first');
+  if (c.status === 'pending') {
+    const outcome = await providerNamed(c.provider).outcome(c.requestId);
+    if (outcome !== 'pending')
+      await Identity.updateOne(
+        {_id: doc._id, 'aadhaarCheck.requestId': c.requestId},
+        {$set: {'aadhaarCheck.status': outcome, 'aadhaarCheck.at': new Date()}},
+      );
+  }
+  res.json({data: row(await Identity.findById(doc._id))});
 });
 
 /** Sends the person their link again: they sign the declaration and set their PIN themselves, then submit. */

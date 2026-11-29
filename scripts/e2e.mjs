@@ -5037,15 +5037,30 @@ check('AI needs sign-in', (await call('/ai/status')).status === 401);
     (await call('/capital/shop/enrol', {token: cust.token})).error?.code === 'NOT_A_SHOP',
   );
   const walkIn = `walkin-${Date.now()}@example.com`;
+  const walkMobile = `98765${n.slice(-5)}`;
+  check(
+    'capital: a shop needs the customer’s code to start',
+    (
+      await call('/capital/shop/enrol', {
+        method: 'POST',
+        token: shop.token,
+        body: {email: walkIn, name: 'Sunita Devi', mobile: walkMobile, code: '000000', agreed: true},
+      })
+    ).status >= 400,
+  );
+  const walkCode = (
+    await call('/capital/shop/enrol/code', {method: 'POST', token: shop.token, body: {mobile: walkMobile}})
+  ).data;
+  check('capital: a code goes to the customer’s mobile', /\d{6}/.test(walkCode?.devCode ?? ''), walkCode);
   const started = (
     await call('/capital/shop/enrol', {
       method: 'POST',
       token: shop.token,
-      body: {email: walkIn, name: 'Sunita Devi', mobile: '9876577777', agreed: true},
+      body: {email: walkIn, name: 'Sunita Devi', mobile: walkMobile, code: walkCode?.devCode, agreed: true},
     })
   ).data;
   check(
-    'capital: a shop starts a Bharat ID for a customer',
+    'capital: with the code read out, the shop starts a Bharat ID',
     started?.email === walkIn && started.status === 'draft',
     started,
   );
@@ -5059,9 +5074,9 @@ check('AI needs sign-in', (await call('/ai/status')).status === 401);
       'Sunita Devi',
   );
   check(
-    'capital: the live selfie and Aadhaar wait for every step',
-    (await call(`/capital/shop/enrol/${started?._id}/kyc/start`, {method: 'POST', token: shop.token})).error?.code ===
-      'INCOMPLETE',
+    'capital: the Aadhaar check waits for every step',
+    (await call(`/capital/shop/enrol/${started?._id}/aadhaar/start`, {method: 'POST', token: shop.token})).error
+      ?.code === 'INCOMPLETE',
   );
   const walkAadhaar = `4${n}9876`.slice(0, 11);
   for (const [k2, v] of Object.entries({
@@ -5078,14 +5093,81 @@ check('AI needs sign-in', (await call('/ai/status')).status === 401);
     },
   }))
     await call(`/capital/shop/enrol/${started?._id}/draft/${k2}`, {method: 'PUT', token: shop.token, body: v});
-  const shopKyc = (await call(`/capital/shop/enrol/${started?._id}/kyc/start`, {method: 'POST', token: shop.token}))
-    .data;
-  check('capital: the live selfie and Aadhaar open on Digio at the shop', /^KID/.test(shopKyc?.kycId ?? ''), shopKyc);
-  await standin(`/__test/kyc/${shopKyc?.kycId}`, {status: 'approved'});
   check(
-    'capital: the KYC done at the shop is recorded',
-    (await call(`/capital/shop/enrol/${started?._id}/kyc/refresh`, {method: 'POST', token: shop.token})).data
-      ?.kycStatus === 'approved',
+    'capital: no video KYC at the shop',
+    (await call(`/capital/shop/enrol/${started?._id}/kyc/start`, {method: 'POST', token: shop.token})).status === 404,
+  );
+  const shopAadhaar = (
+    await call(`/capital/shop/enrol/${started?._id}/aadhaar/start`, {method: 'POST', token: shop.token})
+  ).data;
+  check('capital: the Aadhaar OTP check opens on Digio at the shop', /^KID/.test(shopAadhaar?.id ?? ''), shopAadhaar);
+  await standin(`/__test/kyc/${shopAadhaar?.id}`, {status: 'approved'});
+  check(
+    'capital: the Aadhaar check is recorded',
+    (await call(`/capital/shop/enrol/${started?._id}/aadhaar/check`, {method: 'POST', token: shop.token})).data
+      ?.aadhaarStatus === 'passed',
+  );
+  // The customer, on their own phone: signs the declaration, sets the PIN, submits.
+  const walk = await login(walkIn);
+  const wSign = (await call('/identity/sign/start', {method: 'POST', token: walk})).data;
+  await standin(`/__test/doc/${wSign?.docId}`, {status: 'completed'});
+  await call('/identity/sign/refresh', {method: 'POST', token: walk});
+  await call('/identity/pin', {method: 'PUT', token: walk, body: {pin: PIN}});
+  const wApp = (await call('/identity/submit', {method: 'POST', token: walk})).data;
+  check('capital: they submit without a video KYC', wApp?.status === 'submitted', wApp);
+  const wIssued = (
+    await call(`/identity/staff/${wApp?._id}`, {method: 'PATCH', token: boss, body: {decision: 'approve'}})
+  ).data;
+  check(
+    'capital: the team issues a Basic Bharat ID',
+    wIssued?.status === 'approved' && wIssued.level === 'basic',
+    wIssued,
+  );
+  const wMe = (await call('/capital/me', {token: walk})).data;
+  check(
+    'capital: a Basic Bharat ID is held to the Basic limit',
+    wMe?.profile.limit <= 500000 && wMe.profile.factors.some((f) => /video KYC/.test(f.text)),
+    wMe?.profile,
+  );
+  const wLook = (
+    await call('/capital/p2p/lookup', {method: 'POST', token: walk, body: {by: 'bharatId', value: shop.bharatId}})
+  ).data;
+  const wVer = (
+    await call('/capital/p2p/verify', {
+      method: 'POST',
+      token: walk,
+      body: {checkId: wLook?.checkId, code: wLook?.devCode},
+    })
+  ).data;
+  check(
+    'capital: a Basic Bharat ID cannot give P2P udhar',
+    (
+      await call('/capital/p2p', {
+        method: 'POST',
+        token: walk,
+        body: {
+          checkId: wVer?.checkId,
+          amountRupees: 100,
+          dueOn: new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10),
+        },
+      })
+    ).error?.code === 'NEEDS_FULL_ID',
+  );
+  // Later, the video KYC on their own phone, then the team's check: Full, same number.
+  const up = (await call('/identity/upgrade/kyc/start', {method: 'POST', token: walk})).data;
+  await standin(`/__test/kyc/${up?.kycId}`, {status: 'approved'});
+  check(
+    'capital: their video KYC goes to the team',
+    (await call('/identity/upgrade/kyc/refresh', {method: 'POST', token: walk})).data?.waiting === true &&
+      (await call('/identity/staff/upgrades', {token: boss})).data?.some((d) => d._id === wApp?._id),
+  );
+  const full = (
+    await call(`/identity/staff/${wApp?._id}/upgrade`, {method: 'PATCH', token: boss, body: {decision: 'approve'}})
+  ).data;
+  check(
+    'capital: the team makes it Full, same number',
+    full?.level === 'full' && full.bharatId === wIssued?.bharatId,
+    full,
   );
   check(
     'capital: the team sees who started it',

@@ -22,6 +22,7 @@ export const CAPITAL_DEFAULTS = {
   agreementFee: 0, // charged from the wallet when the yearly agreement is sent for eSign (the e-stamp and Digio's cost)
   defaultAfterDays: 7, // unpaid this many days after the due date: a default
   maxLimit: 50000000, // ₹5,00,000
+  basicLimit: 500000, // ₹5,000: the most for a Basic Bharat ID (started at a shop, video KYC not done yet)
   // The starting limit for each stage, before history adds to it.
   stageLimits: [2500000, 1500000, 700000, 200000, 0],
 };
@@ -83,10 +84,14 @@ export function creditScore(
     return {score: 300, stage: 5, limit: 0, factors};
   }
   const stage = RISK_STAGES.find((s) => score >= s.min).stage;
+  const basic = id.level === 'basic';
+  if (basic) factors.push({good: false, text: 'Basic Bharat ID: do the video KYC for your full limit'});
   // No fixed amount: the stage's start grows 10% for each bill paid on time (up to double) plus a fifth of what came
   // into the wallet in 90 days, never above the team's maximum.
   const base = settings.stageLimits[stage - 1] ?? 0;
-  const limit = base ? Math.min(settings.maxLimit, Math.round(base * Math.min(2, 1 + onTime * 0.1) + in90 / 5)) : 0;
+  const grown = base ? Math.min(settings.maxLimit, Math.round(base * Math.min(2, 1 + onTime * 0.1) + in90 / 5)) : 0;
+  // A Basic Bharat ID (no video KYC yet) never goes above the team's Basic limit.
+  const limit = basic ? Math.min(grown, settings.basicLimit) : grown;
   return {score, stage, limit, factors};
 }
 

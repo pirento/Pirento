@@ -63,6 +63,12 @@ const schema = new mongoose.Schema(
     reason: String, // why staff rejected it
     bharatId: {type: String, unique: true, sparse: true},
     issuedAt: Date,
+    // Started by a Pirento Capital business at its shop: an Aadhaar OTP check there stands in for the video KYC until
+    // the holder does it later; such an ID is issued Basic and becomes Full after the team checks the video KYC.
+    assisted: {type: Boolean, default: false},
+    aadhaarCheck: {_id: false, provider: String, requestId: String, status: String, at: Date}, // status: pending, passed, failed
+    level: {type: String, enum: ['basic', 'full'], default: 'full'},
+    upgradeReason: String, // why the team sent a video KYC back on an upgrade
     suspension: {_id: false, reason: String, at: Date, by: String}, // by: 'capital' when an unpaid Pirento Capital bill did it // why and when staff suspended the issued ID
   },
   {

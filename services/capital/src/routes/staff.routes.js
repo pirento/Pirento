@@ -187,6 +187,7 @@ staffRoutes.put(
       esignAbove: paise,
       agreementFee: paise,
       aadhaarAbove: paise,
+      basicLimit: paise,
       defaultAfterDays: z.number().int().min(1).max(90),
       maxLimit: paise,
       stageLimits: z.array(paise).length(5),

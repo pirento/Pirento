@@ -1,6 +1,6 @@
 // Wizard steps done on Digio: the video KYC, then the Aadhaar eSign (and e-stamp) of the declaration.
 import {useEffect, useState} from 'react';
-import {declarationSigned, kycDone, kycFailed} from '@pirento/shared';
+import {declarationSigned, identityChecked, kycDone, kycFailed} from '@pirento/shared';
 import {Button} from '../../components/ui/Button';
 import {bharatIdVerify as copy} from '../../data/site';
 import {api} from '../../lib/api/client';
@@ -14,7 +14,9 @@ export function DigioStep({kind, doc, onChange, onSaved, onBack}) {
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
   const words = copy[kind];
-  const done = kind === 'kyc' ? kycDone(doc) : declarationSigned(doc);
+  const done = kind === 'kyc' ? identityChecked(doc) : declarationSigned(doc);
+  // Started at a shop: its Aadhaar OTP check stands in for now; the video KYC comes later, for a Full Bharat ID.
+  const atShop = kind === 'kyc' && done && !kycDone(doc);
   const failed = kind === 'kyc' && kycFailed(doc);
   const started = kind === 'kyc' ? doc?.digio?.kycId : doc?.digio?.docId;
 
@@ -26,7 +28,7 @@ export function DigioStep({kind, doc, onChange, onSaved, onBack}) {
   const refresh = async (closedEarly) => {
     const fresh = await api(`/identity/${kind}/refresh`, {method: 'POST'});
     onChange(fresh);
-    const ok = kind === 'kyc' ? kycDone(fresh) : declarationSigned(fresh);
+    const ok = kind === 'kyc' ? identityChecked(fresh) : declarationSigned(fresh);
     setNote(ok ? '' : closedEarly ? words.closed : copy.waiting);
     return ok;
   };
@@ -73,7 +75,7 @@ export function DigioStep({kind, doc, onChange, onSaved, onBack}) {
         </p>
       ) : done ? (
         <div role="status" className="space-y-3 rounded-[18px] border border-accent p-5">
-          <p className="font-medium">{words.done}</p>
+          <p className="font-medium">{atShop ? copy.atShop : words.done}</p>
           {kind === 'sign' && <DeclarationLink />}
         </div>
       ) : (

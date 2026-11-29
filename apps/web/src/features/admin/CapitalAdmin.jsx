@@ -315,6 +315,7 @@ const RUPEE_FIELDS = [
   ['esignAbove', 'Bills and P2P above this are signed with Aadhaar eSign (₹)'],
   ['agreementFee', 'Fee for the yearly agreement, e-stamp and eSign (₹)'],
   ['maxLimit', 'Highest limit for anyone (₹)'],
+  ['basicLimit', 'Highest limit for a Basic Bharat ID, before the video KYC (₹)'],
 ];
 
 function Settings() {
