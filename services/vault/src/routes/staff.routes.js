@@ -189,11 +189,12 @@ staffRoutes.post(
 staffRoutes.post(
   '/staff/cases/:id/release',
   requireRole(...ACCESS.vaultRelease),
-  validate(z.object({skip: z.array(z.string().max(40)).max(20).default([])})),
+  // No body means nobody is skipped.
+  validate(z.object({skip: z.array(z.string().max(40)).max(20).optional()}).optional()),
   async (req, res) => {
     const plan = await caseOf(req);
     if (plan.stage !== 'verified') throw conflict('WRONG_STAGE', 'Verify the death certificate first');
-    const skipped = req.body.skip;
+    const skipped = req.body?.skip ?? [];
     const [contacts, people] = await Promise.all([
       contactsOf(plan.userId),
       Person.find({userId: plan.userId, role: 'nominee'}),
