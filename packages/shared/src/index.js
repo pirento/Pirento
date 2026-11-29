@@ -52,6 +52,8 @@ export {
   financialYear,
   splitTax,
   amountInWords,
+  WALLET_SALES,
+  walletSaleOf,
 } from './orders/invoice.js';
 
 // Bharat ID: number format and the application form

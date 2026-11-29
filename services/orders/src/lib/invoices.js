@@ -1,43 +1,56 @@
-// Invoices: one is issued by itself when an order is paid (and by an hourly sweep for any missed), numbered per
-// financial year, with GST worked out from admin's settings; cancelling a paid order adds a credit note. The price
-// paid always includes GST, so the tax is taken out of it, never added on top.
+// Invoices for every product: one is issued by itself when an order is paid, and when a plan, a place or carbon
+// credits are bought from the wallet (the wallet tells us; an hourly sweep catches any missed), plus one a month per
+// business for its Bharat ID for Business API calls. Numbered per financial year, with GST worked out from admin's
+// settings; cancelling a paid order adds a credit note. The price paid always includes GST, so the tax is taken out
+// of it, never added on top.
 import {
   COMPANY,
   PRODUCTS,
   SERVICES,
   SHIPPABLE,
+  WALLET_SALES,
   amountInWords,
   financialYear,
   gstState,
   isGstin,
   splitTax,
   stateOfGstin,
+  walletSaleOf,
 } from '@pirento/shared';
-import {callService, nextSeq} from '@pirento/shared/server';
+import {HOUR, callService, indiaDay, lastIndiaMonth, nextSeq, runEvery} from '@pirento/shared/server';
 import {config} from '../config.js';
 import {Invoice} from '../models/Invoice.js';
 import {InvoiceSettings} from '../models/InvoiceSettings.js';
 import {Order} from '../models/Order.js';
 
-const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
 
 /** The settings row, made on first read. */
 export const invoiceSettings = () =>
   InvoiceSettings.findOneAndUpdate({_id: 'main'}, {$setOnInsert: {prefix: 'PIR'}}, {upsert: true, new: true}).lean();
 
-/** Products that sell through orders, each with admin's SAC/HSN code and GST rate (empty until set). */
+/**
+ * Everything Pirento sells, each with admin's SAC/HSN code and GST rate (empty until set): the products sold through
+ * orders, then the wallet sales (WALLET_SALES). `product` is the settings key.
+ */
 export function invoiceProducts(settings) {
   const rows = settings?.products ?? {};
-  return PRODUCTS.filter((p) => SERVICES.some((s) => s.product === p.slug)).map((p) => {
-    const row = rows instanceof Map ? rows.get(p.slug) : rows[p.slug];
-    return {
-      product: p.slug,
-      name: p.name,
-      codeType: SHIPPABLE.includes(p.slug) ? 'HSN' : 'SAC',
-      code: row?.code ?? '',
-      rate: row?.rate ?? null,
-    };
-  });
+  const rowOf = (key) => (rows instanceof Map ? rows.get(key) : rows[key]);
+  const sold = PRODUCTS.filter((p) => SERVICES.some((s) => s.product === p.slug)).map((p) => ({
+    product: p.slug,
+    name: p.name,
+    codeType: SHIPPABLE.includes(p.slug) ? 'HSN' : 'SAC',
+  }));
+  const wallet = WALLET_SALES.filter((w) => !sold.some((p) => p.product === w.key)).map((w) => ({
+    product: w.key,
+    name: w.name,
+    codeType: 'SAC',
+  }));
+  return [...sold, ...wallet].map((p) => ({
+    ...p,
+    code: rowOf(p.product)?.code ?? '',
+    rate: rowOf(p.product)?.rate ?? null,
+  }));
 }
 
 /**
@@ -56,10 +69,13 @@ export function placeOfSupply({order, billing, sellerState}) {
   return sellerState;
 }
 
-/** The invoice for an order, without its number: everything fixed at the moment it is issued. */
+/**
+ * The invoice for an order (or a wallet sale shaped like one, see saleAsOrder), without its number: everything fixed
+ * at the moment it is issued.
+ */
 export function buildInvoice({order, settings, billing, issuedAt = new Date()}) {
   const sellerState = stateOfGstin(COMPANY.gstin);
-  const row = invoiceProducts(settings).find((p) => p.product === order.product);
+  const row = invoiceProducts(settings).find((p) => p.product === (order.settingsKey ?? order.product));
   const kind =
     settings?.address && sellerState && row?.code && row.rate !== null && row.rate !== undefined ? 'tax' : 'plain';
   const pos = placeOfSupply({order, billing, sellerState});
@@ -71,8 +87,7 @@ export function buildInvoice({order, settings, billing, issuedAt = new Date()}) 
   return {
     kind,
     fy: financialYear(issuedAt),
-    orderId: String(order._id),
-    orderNo: order.orderNo,
+    ...(order._id ? {orderId: String(order._id), orderNo: order.orderNo} : {ref: order.ref}),
     userId: order.userId,
     product: order.product,
     issuedAt,
@@ -119,30 +134,77 @@ export function buildInvoice({order, settings, billing, issuedAt = new Date()}) 
     payment: {
       method: order.payment?.method,
       ref: order.payment?.razorpayPaymentId ?? '',
-      paidAt: order.timeline?.find((t) => t.status === 'paid')?.at ?? issuedAt,
+      paidAt: order.paidAt ?? order.timeline?.find((t) => t.status === 'paid')?.at ?? issuedAt,
     },
   };
 }
 
-/** Issues the order's invoice once (a unique index on the order); returns it, or the one already there. */
-export async function issueInvoice(order) {
-  if (!order?.payment?.method) return null;
-  const existing = await Invoice.findOne({orderId: String(order._id)}).lean();
+/** Numbers and saves one invoice; a clash on its order or sale means another copy issued it, so that one is returned. */
+async function issue(source, unique) {
+  const existing = await Invoice.findOne(unique).lean();
   if (existing) return existing;
   const settings = await invoiceSettings();
-  const billing = await callService(config.authUrl, '/internal/billing', {userId: order.userId}).catch(() => null);
-  const draft = buildInvoice({order, settings, billing});
+  const billing = await callService(config.authUrl, '/internal/billing', {userId: source.userId}).catch(() => null);
+  if (!source._id) source = {...source, email: billing?.email ?? ''};
+  const draft = buildInvoice({order: source, settings, billing});
   const seq = await nextSeq(`invoice-${draft.fy}`);
   const invoiceNo = `${settings.prefix || 'PIR'}/${draft.fy}/${String(seq).padStart(5, '0')}`;
-  let invoice;
   try {
-    invoice = (await Invoice.create({...draft, invoiceNo})).toObject();
+    return (await Invoice.create({...draft, invoiceNo})).toObject();
   } catch (err) {
-    if (err.code === 11000) return Invoice.findOne({orderId: String(order._id)}).lean(); // issued by another copy
+    if (err.code === 11000) return Invoice.findOne(unique).lean();
     throw err;
   }
-  await Order.updateOne({_id: order._id}, {$set: {invoiceNo, invoiceId: String(invoice._id)}});
+}
+
+/** Issues the order's invoice once; returns it, or the one already there. */
+export async function issueInvoice(order) {
+  if (!order?.payment?.method) return null;
+  const invoice = await issue(order, {orderId: String(order._id)});
+  if (!order.invoiceNo) {
+    await Order.updateOne({_id: order._id}, {$set: {invoiceNo: invoice.invoiceNo, invoiceId: String(invoice._id)}});
+  }
   return invoice;
+}
+
+/**
+ * A wallet sale in the shape buildInvoice reads: the ledger row ({ref, userId, amount, note, at}) and what it sold.
+ * A month of API calls carries its own ref (bid-<user>-<month>) and how many calls.
+ */
+export const saleAsOrder = ({ref, userId, amount, note, at, calls}, sale) => ({
+  ref,
+  userId,
+  product: sale.product,
+  settingsKey: sale.key,
+  serviceName: sale.monthly ? `${sale.name}, ${calls} call${calls === 1 ? '' : 's'} (${note})` : note || sale.name,
+  amount,
+  quantity: 1,
+  intake: {},
+  payment: {method: 'wallet'},
+  paidAt: at ? new Date(at) : undefined,
+});
+
+/** The invoice for one wallet sale (once per ledger ref). Refs that are not sales are refused. */
+export async function issueSaleInvoice(row) {
+  const sale = walletSaleOf(row.ref);
+  if (!sale || sale.monthly) return null;
+  return issue(saleAsOrder(row, sale), {ref: row.ref});
+}
+
+/** One invoice a month per business for its API calls, from the wallet's sums; issued on the 1st to the 3rd. */
+export async function issueMonthlyInvoices(now = new Date()) {
+  if (Number(indiaDay(now).slice(8)) > 3) return 0;
+  const {month, from, to} = lastIndiaMonth(now);
+  const sale = WALLET_SALES.find((w) => w.monthly);
+  const sums = await callService(config.walletUrl, '/internal/sales/monthly', {prefix: sale.prefix, from, to});
+  let made = 0;
+  for (const s of sums) {
+    const row = {ref: `${sale.prefix.replace(/:$/, '')}-${s.userId}-${month}`, userId: s.userId, amount: s.amount};
+    const source = saleAsOrder({...row, note: month, calls: s.count, at: to}, sale);
+    if (await issue(source, {ref: row.ref}).catch((err) => console.error('monthly invoice', row.ref, err.message)))
+      made++;
+  }
+  return made;
 }
 
 /** A credit note for a cancelled paid order: the invoice is marked cancelled with its own CN number. */
@@ -158,12 +220,16 @@ export async function cancelInvoice(order, reason = 'Order cancelled') {
   ).lean();
 }
 
-/** Paid orders of the last 30 days without an invoice (a restart, a missed hook): issue theirs now. */
+/**
+ * Anything paid in the last 30 days without its invoice (a restart, a missed call): paid orders, and wallet sales the
+ * wallet lists. Every issue is once per order or ref, so running it again is harmless.
+ */
 export async function sweepInvoices(now = new Date()) {
+  const since = new Date(now - 30 * DAY);
   const orders = await Order.find({
     'payment.method': {$exists: true},
     invoiceNo: {$exists: false},
-    createdAt: {$gte: new Date(now.getTime() - 30 * 24 * HOUR)},
+    createdAt: {$gte: since},
   })
     .limit(500)
     .lean();
@@ -171,11 +237,24 @@ export async function sweepInvoices(now = new Date()) {
   for (const order of orders) {
     if (await issueInvoice(order).catch((err) => console.error('invoice', order.orderNo, err.message))) made++;
   }
-  return made;
+  const prefixes = WALLET_SALES.filter((w) => !w.monthly).map((w) => w.prefix);
+  const sales = await callService(config.walletUrl, '/internal/sales', {prefixes, from: since, to: now}).catch(
+    (err) => {
+      console.error('wallet sales', err.message);
+      return [];
+    },
+  );
+  const issued = new Set(
+    (await Invoice.find({ref: {$in: sales.map((s) => s.ref)}}, {ref: 1}).lean()).map((i) => i.ref),
+  );
+  for (const s of sales.filter((x) => !issued.has(x.ref))) {
+    if (await issueSaleInvoice(s).catch((err) => console.error('invoice', s.ref, err.message))) made++;
+  }
+  return made + (await issueMonthlyInvoices(now).catch((err) => (console.error('monthly invoices', err.message), 0)));
 }
 
 export function startInvoiceSweep() {
-  const run = () => sweepInvoices().catch((err) => console.error('invoices', err.message));
-  setTimeout(run, 90_000).unref();
-  setInterval(run, HOUR).unref();
+  // An invoice is for an order or a sale: bring older databases' indexes in line (the old one was orders only).
+  Invoice.syncIndexes().catch((err) => console.error('invoice indexes', err.message));
+  runEvery('invoices', HOUR, sweepInvoices, 90_000);
 }

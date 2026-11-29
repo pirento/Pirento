@@ -144,8 +144,8 @@ function List() {
             <span className="min-w-0 flex-1 basis-[calc(100%-3rem)] sm:basis-auto">
               <span className="block font-mono font-medium">{i.invoiceNo}</span>
               <span className="block text-sm text-muted">
-                {i.buyer?.name || i.buyer?.email} · order #{i.orderNo} · {getProduct(i.product)?.name} ·{' '}
-                {formatDate(i.issuedAt)}
+                {i.buyer?.name || i.buyer?.email} · {i.orderNo ? `order #${i.orderNo}` : i.ref} ·{' '}
+                {getProduct(i.product)?.name} · {formatDate(i.issuedAt)}
                 {i.buyer?.gstin && ` · GSTIN ${i.buyer.gstin}`}
               </span>
             </span>

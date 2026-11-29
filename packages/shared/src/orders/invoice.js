@@ -123,3 +123,18 @@ export function amountInWords(paise) {
   const p = paise % 100;
   return `Rupees ${rupeesInWords(rupees)}${p ? ` and ${two(p)} Paise` : ''} Only`;
 }
+
+/**
+ * Purchases paid from the wallet that are sales, found by the ledger ref they carry. Each has its own row in admin's
+ * invoice settings (`key`: SAC/HSN code and GST rate). Most are invoiced one by one as they happen; Bharat ID for
+ * Business API calls (`monthly`) are many small charges, so each business gets one invoice a month for all of them.
+ */
+export const WALLET_SALES = [
+  {prefix: 'ai-plan-', key: 'ai', product: 'ai', name: 'Pirento AI plans'},
+  {prefix: 'intern-program-', key: 'intern', product: 'intern', name: 'Pirento Intern programme places'},
+  {prefix: 'partner-plan-', key: 'one', product: 'one', name: 'Pirento One partner plans'},
+  {prefix: 'green-buy-', key: 'green-credits', product: 'green', name: 'Pirento Green carbon credits'},
+  {prefix: 'bid:', key: 'bharat-id', product: 'bharat-id', name: 'Bharat ID for Business API calls', monthly: true},
+];
+
+export const walletSaleOf = (ref) => WALLET_SALES.find((s) => String(ref ?? '').startsWith(s.prefix)) ?? null;

@@ -9,7 +9,7 @@ export {notify, notifyStaff, clearStaffNotices, alertTeam} from './notices.js';
 export {validate} from './validate.js';
 export {sendWhatsApp, waId, whatsappNumber, whatsappOn, whatsappSignatureOk} from './whatsapp.js';
 export {start, nextSeq, isId, searchFilter} from './db.js';
-export {indiaDay} from './time.js';
+export {indiaDay, lastIndiaMonth} from './time.js';
 export {HOUR, MINUTE, runEvery} from './jobs.js';
 export {keyFrom, encrypt, decrypt, deviceHash} from './crypto.js';
 export {sealFile, openFile, dropFiles, fileStoreOn} from './files.js';

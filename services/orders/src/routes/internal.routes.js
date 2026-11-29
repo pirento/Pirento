@@ -5,6 +5,7 @@ import {z} from 'zod';
 import {GREEN_DONATION} from '@pirento/shared';
 import {dropFiles, isId, notFound, requireInternal, validate} from '@pirento/shared/server';
 import {orderFacts} from '../lib/facts.js';
+import {issueSaleInvoice} from '../lib/invoices.js';
 import {Order} from '../models/Order.js';
 import {Shipment} from '../models/Shipment.js';
 import {Invoice} from '../models/Invoice.js';
@@ -13,6 +14,25 @@ import {Partner} from '../models/Partner.js';
 
 export const internalRoutes = Router();
 internalRoutes.use('/internal', requireInternal);
+
+/** The wallet reports a sale paid from it (a plan, a place, carbon credits): its invoice, issued once per ref. */
+internalRoutes.post(
+  '/internal/invoices/sale',
+  validate(
+    z.object({
+      ref: z.string().min(1).max(120),
+      userId: z.string().min(1).max(40),
+      amount: z.number().int().positive(),
+      note: z.string().max(200).default(''),
+      at: z.coerce.date().optional(),
+    }),
+  ),
+  async (req, res) => {
+    const invoice = await issueSaleInvoice(req.body);
+    if (!invoice) throw notFound('Not a sale that is invoiced');
+    res.json({data: {invoiceNo: invoice.invoiceNo}});
+  },
+);
 
 internalRoutes.post('/internal/forget', validate(z.object({userId: z.string().min(1).max(40)})), async (req, res) => {
   const {userId} = req.body;

@@ -1,4 +1,5 @@
-// One invoice as a document, on A4 or a 4 × 6 inch thermal sheet: seller and buyer, invoice and order numbers, place
+// One invoice as a document, on A4 or a 4 × 6 inch thermal sheet: seller and buyer, invoice and order number (or the
+// wallet ref of a plan, place or credits), place
 // of supply, the line with its SAC/HSN code, taxable value and CGST + SGST or IGST, the total in figures and words,
 // payment and shipment, and a credit note when the order was cancelled. Used by the customer's receipt page, admin →
 // Invoices and the shipping print. Divs, not header/footer: the site print stylesheet hides those.
@@ -76,7 +77,7 @@ export function InvoiceDoc({invoice: i, size = 'a4'}) {
 
       <dl className={`grid grid-cols-2 gap-x-3 gap-y-1 border-b border-ink ${a4 ? 'py-3 sm:grid-cols-4' : 'py-2'}`}>
         {[
-          [copy.order, `#${i.orderNo}`],
+          i.orderNo ? [copy.order, `#${i.orderNo}`] : [copy.ref, i.ref],
           [copy.place, i.placeOfSupply?.state ? `${i.placeOfSupply.state} (${i.placeOfSupply.code})` : '—'],
           [copy.paid, `${formatDate(i.payment?.paidAt)} · ${METHOD[i.payment?.method] ?? '—'}`],
           [copy.shipment, i.shipping?.awb ? `${i.shipping.courier} ${i.shipping.awb}` : '—'],

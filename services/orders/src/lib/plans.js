@@ -45,7 +45,7 @@ export async function buyPlan(partner, planId, now = new Date()) {
     userId: partner.userId,
     amount: plan.price,
     ref,
-    note: `Pirento One · ${plan.name} plan, ${plan.months} months`.slice(0, 140),
+    note: `Pirento One · ${plan.name} plan, ${plan.months} month${plan.months === 1 ? '' : 's'}`.slice(0, 140),
   });
   const set = {
     plan: {id: String(plan._id), name: plan.name, commissionPct: plan.commissionPct, until: endOf(partner, plan, now)},

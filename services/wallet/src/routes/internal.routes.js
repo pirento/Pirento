@@ -1,7 +1,10 @@
 // Called by other services (orders, learning, identity, and auth when an account is deleted) only, never by a browser.
+// A debit that is a sale (WALLET_SALES) is reported to orders for its invoice.
 import {Router} from 'express';
 import {z} from 'zod';
-import {conflict, requireInternal, validate} from '@pirento/shared/server';
+import {walletSaleOf} from '@pirento/shared';
+import {callService, conflict, requireInternal, validate} from '@pirento/shared/server';
+import {config} from '../config.js';
 import {query} from '../lib/db.js';
 import {balanceOf, move} from '../lib/move.js';
 import {paidFromWallet} from '../lib/notices.js';
@@ -36,10 +39,57 @@ for (const type of ['debit', 'credit']) {
   internalRoutes.post(`/internal/${type}`, validate(moveBody), async (req, res) => {
     const {userId, amount, ref, note} = req.body;
     const wallet = await move(userId, type, amount, note, ref);
-    if (type === 'debit') paidFromWallet(userId, amount, note, ref);
+    if (type === 'debit') {
+      paidFromWallet(userId, amount, note, ref);
+      // Its invoice now; orders' hourly sweep issues any this misses. Monthly sales (API calls) are summed later.
+      const sale = walletSaleOf(ref);
+      if (sale && !sale.monthly) {
+        callService(config.ordersUrl, '/internal/invoices/sale', {ref, userId, amount, note}).catch((err) =>
+          console.error('sale invoice', ref, err.message),
+        );
+      }
+    }
     res.json({data: wallet});
   });
 }
+
+const period = {from: z.coerce.date(), to: z.coerce.date()};
+const prefix = z.string().regex(/^[a-z:-]{2,30}$/);
+const like = (p) => `${p.replace(/[\\%_]/g, '\\$&')}%`;
+
+/** Sales debited in a period whose ref starts with one of `prefixes`, for orders' invoice sweep. */
+internalRoutes.post(
+  '/internal/sales',
+  validate(z.object({prefixes: z.array(prefix).min(1).max(10), ...period})),
+  async (req, res) => {
+    const {rows} = await query(
+      `SELECT ref, user_id, amount, note, created_at FROM transactions
+       WHERE type = 'debit' AND created_at >= $1 AND created_at < $2 AND ref LIKE ANY($3)
+       ORDER BY created_at LIMIT 5000`,
+      [req.body.from, req.body.to, req.body.prefixes.map(like)],
+    );
+    res.json({
+      data: rows.map((r) => ({
+        ref: r.ref,
+        userId: r.user_id,
+        amount: Number(r.amount),
+        note: r.note,
+        at: r.created_at,
+      })),
+    });
+  },
+);
+
+/** Many small sales (API calls) summed per person over a period: what a monthly invoice covers. */
+internalRoutes.post('/internal/sales/monthly', validate(z.object({prefix, ...period})), async (req, res) => {
+  const {rows} = await query(
+    `SELECT user_id, SUM(amount) AS amount, COUNT(*) AS count FROM transactions
+     WHERE type = 'debit' AND created_at >= $1 AND created_at < $2 AND ref LIKE $3
+     GROUP BY user_id`,
+    [req.body.from, req.body.to, like(req.body.prefix)],
+  );
+  res.json({data: rows.map((r) => ({userId: r.user_id, amount: Number(r.amount), count: Number(r.count)}))});
+});
 
 /** A balance, so auth can refuse to delete an account that still holds money. */
 internalRoutes.post('/internal/balance', validate(z.object({userId: z.string().min(1)})), async (req, res) => {

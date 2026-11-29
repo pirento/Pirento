@@ -4537,6 +4537,67 @@ check('paid once', (await call('/wallet', {token: user})).data.balance === aiWal
 await call(`/ai/plans/${aiPlan._id}/buy`, {method: 'POST', token: user});
 check('a double click pays once', (await call('/wallet', {token: user})).data.balance === aiWalletBefore - 9900);
 check('the plan raises the allowance', (await call('/ai/usage', {token: user})).data?.limit === 200);
+// ── Invoices for what is paid from the wallet ──
+{
+  const salesOf = async (tok) => ((await call('/orders/invoices/mine', {token: tok})).data ?? []).filter((i) => i.ref);
+  let mine = [];
+  for (let i = 0; i < 40 && !mine.some((x) => x.product === 'ai'); i++) {
+    mine = await salesOf(user);
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  const aiInvoices = mine.filter((i) => i.product === 'ai');
+  check(
+    'an AI plan bought from the wallet gets one invoice, however many clicks',
+    aiInvoices.length === 1 && aiInvoices[0].ref.startsWith('ai-plan-') && aiInvoices[0].amounts.total === 9900,
+    aiInvoices,
+  );
+  check(
+    'the Intern place has its invoice too',
+    mine.some((i) => i.product === 'intern' && i.ref.startsWith('intern-program-')),
+  );
+  const one = (await call(`/orders/invoices/${aiInvoices[0]?._id}`, {token: user})).data;
+  check(
+    'it opens in full, plain until its GST row is set, with no order number',
+    one?.kind === 'plain' &&
+      !one.orderId &&
+      one.line.description.includes('Pirento AI') &&
+      /^PIR\//.test(one.invoiceNo),
+    one,
+  );
+  const stranger = await login(`s${Date.now()}@example.com`);
+  check(
+    'nobody else opens it',
+    (await call(`/orders/invoices/${aiInvoices[0]?._id}`, {token: stranger})).status === 404,
+  );
+  check('finance does', (await call(`/orders/invoices/${aiInvoices[0]?._id}`, {token: boss})).status === 200);
+  const rows = (await call('/orders/staff/invoices/settings', {token: boss})).data?.products ?? [];
+  check(
+    'invoice settings list every sale, wallet ones included',
+    ['legal', 'giftox', 'ai', 'intern', 'one', 'green-credits', 'bharat-id'].every((k) =>
+      rows.some((r) => r.product === k),
+    ),
+    rows.map((r) => r.product),
+  );
+  await call('/orders/staff/invoices/settings/products/ai', {
+    method: 'PUT',
+    token: boss,
+    body: {code: '998431', rate: 18},
+  });
+  check(
+    'and each takes its own SAC code and rate',
+    (await call('/orders/staff/invoices/settings', {token: boss})).data?.products.find((r) => r.product === 'ai')
+      ?.code === '998431',
+  );
+  check(
+    'admin finds it by its ref',
+    (await call(`/orders/staff/invoices?q=${encodeURIComponent(aiInvoices[0]?.ref ?? 'x')}`, {token: boss})).data?.items
+      .length === 1,
+  );
+  check(
+    'wallet sales lists stay internal',
+    (await call('/wallet/internal/sales', {method: 'POST', token: user, body: {}})).status === 404,
+  );
+}
 check(
   'auto-renew can be switched on for the running plan',
   (await call('/ai/plans/auto-renew', {method: 'PUT', token: user, body: {on: true}})).data?.autoRenew === true &&
