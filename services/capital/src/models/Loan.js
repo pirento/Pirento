@@ -18,7 +18,7 @@ export const Loan = mongoose.model(
         index: true,
       },
       billId: String, // the repayment, made when the loan is accepted
-      sign: {_id: false, docId: String, docToken: String}, // the borrower's Aadhaar eSign, above the threshold
+      sign: {_id: false, docId: String, docToken: String, identifier: String}, // the borrower's Aadhaar eSign, above the threshold
     },
     {timestamps: true},
   ),

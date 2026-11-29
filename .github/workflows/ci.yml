@@ -50,6 +50,7 @@ jobs:
           DIGIO_CLIENT_SECRET: test
           DIGIO_WEBHOOK_SECRET: test-digio-webhook
           DIGIO_ESTAMP_TAG: TEST_STAMP
+          DIGIO_NACH_CONFIG: TEST_NACH # Capital's bank auto-pay
           # Vault linked accounts, death certificates and Blue Dart parcels against the same stand-in
           DIGIO_AA_URL: http://127.0.0.1:4090/fiu_api
           DIGIO_AA_TEMPLATE: TEST_TEMPLATE
@@ -71,7 +72,7 @@ jobs:
           node scripts/providers-standin.mjs > providers.log 2>&1 &
           npm run dev > dev.log 2>&1 &
           for i in $(seq 1 60); do
-            curl -sf http://127.0.0.1:4000/health && curl -sf http://127.0.0.1:4002/health && curl -sf http://127.0.0.1:4009/health && break
+            curl -sf http://127.0.0.1:4000/health && curl -sf http://127.0.0.1:4002/health && curl -sf http://127.0.0.1:4009/health && curl -sf http://127.0.0.1:4011/health && break
             sleep 2
           done
           npm run e2e

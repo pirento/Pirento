@@ -3,6 +3,8 @@
 import {Router} from 'express';
 import {z} from 'zod';
 import {conflict, dropFiles, requireInternal, validate} from '@pirento/shared/server';
+import {makeMonthBills} from '../lib/bills.js';
+import {runCollection} from '../lib/collect.js';
 import {Bill} from '../models/Bill.js';
 import {Check} from '../models/Check.js';
 import {Entry} from '../models/Entry.js';
@@ -62,4 +64,11 @@ internalRoutes.post('/internal/assistant', user, async (req, res) => {
       nextBill: next && {no: next.no, rupees: next.total / 100, dueAt: next.dueAt, status: next.status},
     },
   });
+});
+
+/** Runs the month-end bills and the collection as at a given time, the way the hourly jobs do (tests use it). */
+internalRoutes.post('/internal/run-jobs', validate(z.object({at: z.coerce.date()})), async (req, res) => {
+  const made = await makeMonthBills(req.body.at);
+  await runCollection(req.body.at);
+  res.json({data: {made}});
 });

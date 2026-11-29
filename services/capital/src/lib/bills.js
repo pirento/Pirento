@@ -90,19 +90,22 @@ export async function signWithPin(bill, userId, pin) {
 /** Starts (or reuses) the Aadhaar eSign on Digio; the browser opens Digio's SDK with the id and token. */
 export async function startEsign(bill) {
   if (bill.sign?.docId && bill.sign?.docToken)
-    return {docId: bill.sign.docId, token: bill.sign.docToken, sdk: config.digio.sdk};
+    return {id: bill.sign.docId, token: bill.sign.docToken, identifier: bill.sign.identifier};
   const {lines, payer} = await documentOf(bill);
   if (!payer.mobile) throw conflict('NO_MOBILE', 'Your Bharat ID has no mobile number to sign with');
+  const identifier = payer.mobile.replace(/^\+91/, '');
   const r = await signRequest({
     fileName: `Pirento-Capital-${bill.kind}-${bill.no}.pdf`,
     pdf: statementPdf(lines),
-    signer: payer.mobile.replace(/^\+91/, ''),
+    signer: identifier,
     name: payer.name,
     reason: `Pirento Capital ${bill.kind === 'p2p' ? 'P2P udhar' : 'bill'} #${bill.no}`,
     callback: `capital-${bill._id}`,
   });
-  await Bill.updateOne({_id: bill._id}, {$set: {'sign.docId': r.id, 'sign.docToken': r.token, 'sign.method': 'esign'}});
-  return {docId: r.id, token: r.token, sdk: config.digio.sdk};
+  const sign = {docId: r.id, docToken: r.token, identifier};
+  // A P2P loan's draft has no bill yet: the caller keeps `sign` on the loan instead.
+  await Bill.updateOne({_id: bill._id}, {$set: {sign: {...sign, method: 'esign'}}});
+  return {id: r.id, token: r.token, identifier, sign};
 }
 
 /** Asks Digio whether the eSign is done, and marks the bill signed once it is. */

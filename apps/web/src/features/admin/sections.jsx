@@ -10,7 +10,7 @@ import {Audit} from './Audit';
 import {Withdrawals} from './Withdrawals';
 import {Coupons} from './Coupons';
 import {Team} from './Team';
-import {Waitlist} from './Waitlist';
+import {CapitalAdmin} from './CapitalAdmin';
 import {Enquiries} from './Enquiries';
 import {VaultCases} from './VaultCases';
 import {Shipments} from './Shipments';
@@ -64,7 +64,7 @@ export const SECTIONS = {
   withdrawals: Withdrawals,
   coupons: Coupons,
   team: Team,
-  waitlist: Waitlist,
+  capital: CapitalAdmin,
   deletions: Deletions,
   settings: Settings,
   openings: Openings,

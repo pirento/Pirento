@@ -118,14 +118,24 @@ export const PRODUCT_DETAILS = {
   },
   capital: {
     more: [
-      {title: 'Reducing balance', body: 'The calculator uses the standard reducing-balance EMI formula.'},
-      {title: 'See the full cost', body: 'Monthly payment, total interest and total paid, side by side.'},
-      {title: 'Tell us your need', body: 'Your waitlist note helps us build the right loans first.'},
+      {
+        title: 'Five risk stages',
+        body: 'From very low to very high risk, and the stage for the very amount a shop is about to give.',
+      },
+      {
+        title: 'Monthly bill, signed',
+        body: 'Signed with your PIN, or Aadhaar eSign with an e-stamp on Digio for big amounts.',
+      },
+      {
+        title: 'Wallet, then bank',
+        body: 'Due bills are cut from your wallet, or through your bank’s eNACH mandate if it is short.',
+      },
+      {title: 'Insurance for big udhar', body: 'Above a set amount, a verified policy on your name is needed.'},
     ],
     audience: [
-      {title: 'Small businesses', body: 'Plan working capital before you speak to any lender.'},
-      {title: 'Individuals', body: 'Compare terms and see what a loan really costs.'},
-      {title: 'Early adopters', body: 'Be first to hear when Pirento Capital opens.'},
+      {title: 'Shops', body: 'Kirana, medical, hardware: give udhar knowing who it is and what is safe.'},
+      {title: 'Customers', body: 'Buy now at shops you trust and pay once a month.'},
+      {title: 'Friends and family', body: 'Lend to people you know with a record both of you signed.'},
     ],
     related: ['black', 'legal', 'bharat-id'],
   },

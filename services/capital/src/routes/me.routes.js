@@ -54,6 +54,7 @@ meRoutes.get('/me', async (req, res) => {
     data: {
       lendingOn: config.lendingOn,
       mandateOn: mandateOn(),
+      digio: {sdk: config.digio.sdk, environment: config.digio.environment},
       profile: {...rest, idStatus: id.status, kycDone: id.kycDone, bureau: 'expected'},
       entries: entries.map((e) => ({...e, shopName: shops[e.merchantId]?.shopName ?? 'A shop'})),
       bills: bills.map((b) => ({...b, mine: b.customerId === userId, shopName: shops[b.merchantId]?.shopName})),
@@ -128,7 +129,8 @@ meRoutes.post('/bills/:id/sign', validate(z.object({pin})), async (req, res) => 
 meRoutes.post('/bills/:id/esign', async (req, res) => {
   const bill = await ownBill(req);
   if (bill.status !== 'open') throw conflict('CHANGED', 'This bill is already signed or settled');
-  res.json({data: await startEsign(bill)});
+  const r = await startEsign(bill);
+  res.json({data: {id: r.id, token: r.token, identifier: r.identifier}});
 });
 
 meRoutes.post('/bills/:id/esign/check', async (req, res) => {
@@ -169,7 +171,7 @@ meRoutes.post(
       {$set: {digioId: r.id, token: r.token, maxAmount: req.body.maxRupees * 100, status: 'requested'}},
       {upsert: true},
     );
-    res.json({data: {id: r.id, token: r.token, identifier: id.mobile.replace(/^\+91/, ''), sdk: config.digio.sdk}});
+    res.json({data: {id: r.id, token: r.token, identifier: id.mobile.replace(/^\+91/, '')}});
   },
 );
 

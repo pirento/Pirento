@@ -132,8 +132,8 @@ export const PRODUCT_LEGAL = {
   one: {keeps: ['Your partner code and the orders placed with it.']},
   capital: {
     keeps: [
-      'Your waitlist request and the contact details you give with it.',
-      'The EMI calculator works in your browser; its numbers are not sent to us.',
+      'Your credit profile (score, stage, limit), the udhar you approved, your bills and P2P udhar, and which shops you joined.',
+      'Insurance policies you upload, encrypted at rest. Your bank mandate is held by Digio and your bank; we keep its reference only.',
     ],
   },
   'bharat-id': {

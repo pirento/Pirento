@@ -165,8 +165,8 @@ p2pRoutes.post('/p2p/:id/esign', async (req, res) => {
   lendingOpen();
   const loan = await offeredToMe(req);
   const r = await startEsign(draftOf(loan.toObject()));
-  await Loan.updateOne({_id: loan._id}, {$set: {sign: {docId: r.docId, docToken: r.token}}});
-  res.json({data: r});
+  if (r.sign) await Loan.updateOne({_id: loan._id}, {$set: {sign: r.sign}});
+  res.json({data: {id: r.id, token: r.token, identifier: r.identifier}});
 });
 
 p2pRoutes.post('/p2p/:id/esign/check', async (req, res) => {

@@ -44,6 +44,13 @@ import {
   ScrollText,
   TrendingUp,
   Bell,
+  CircleCheck,
+  Gauge,
+  HandCoins,
+  Landmark,
+  ReceiptIndianRupee,
+  ShieldPlus,
+  Store,
 } from 'lucide-react';
 import {PirentoLogo, SiteLogo, hasLogo} from './PirentoLogo';
 import {CommandPalette, openCommandPalette} from './CommandPalette';
@@ -93,6 +100,14 @@ const SECTION_ICONS = {
   docs: BookOpen,
   checks: ShieldCheck,
   apply: ClipboardList,
+  credit: Gauge,
+  approvals: CircleCheck,
+  bills: ReceiptIndianRupee,
+  p2p: HandCoins,
+  shops: Store,
+  insurance: ShieldPlus,
+  autopay: Landmark,
+  shop: Store,
 };
 
 const InApp = createContext(false);

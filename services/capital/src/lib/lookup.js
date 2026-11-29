@@ -47,7 +47,8 @@ export async function startCheck(byUserId, purpose, by, value) {
     await Check.updateOne({_id: check._id}, {$set: {channel: 'email'}});
     return send('email');
   });
-  return {checkId: String(check._id), sentTo: sent.sentTo};
+  // devCode only comes back off production (auth leaves it out there), for local tests.
+  return {checkId: String(check._id), sentTo: sent.sentTo, ...(sent.devCode && {devCode: sent.devCode})};
 }
 
 /** Checks the code the person read out. A verified check lets its maker act for 30 minutes. */

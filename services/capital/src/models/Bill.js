@@ -27,6 +27,7 @@ const schema = new mongoose.Schema(
       at: Date,
       docId: String, // Digio's document id for an Aadhaar eSign
       docToken: String,
+      identifier: String, // the mobile Digio signs with
     },
     via: {type: String, enum: ['wallet', 'mandate']},
     mandateDebitId: String,

@@ -14,9 +14,9 @@ import {
   Handshake,
   Inbox,
   HeartHandshake,
+  Landmark,
   LayoutDashboard,
   Mail,
-  ListChecks,
   QrCode,
   Megaphone,
   ScrollText,
@@ -180,12 +180,13 @@ export const ADMIN_SECTIONS = [
     intro: 'Companies asking to post internships. Approve them first; each opening they post is reviewed again.',
   },
   {
-    id: 'waitlist',
+    id: 'capital',
     group: 'Work',
-    label: 'Capital waitlist',
-    icon: ListChecks,
-    roles: ['support', 'staff', 'superadmin'],
-    intro: 'People who asked to hear when Pirento Capital starts lending.',
+    label: 'Pirento Capital',
+    icon: Landmark,
+    roles: ['staff', 'finance', 'superadmin'], // ACCESS.capital; settings: finance and superadmins (ACCESS.capitalSettings)
+    intro:
+      'Shops that give udhar on a Bharat ID: approve or pause them, follow bills and defaults, check insurance policies, and set fees and limits.',
   },
   {
     id: 'users',

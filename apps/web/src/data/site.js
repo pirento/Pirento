@@ -89,7 +89,7 @@ export const productNav = {
       ['How it works', '/capital#how'],
       ['Questions', '/capital#faq'],
     ],
-    cta: ['Join the waitlist', '/capital/dashboard', 'Join'],
+    cta: ['See my credit', '/capital/dashboard', 'Open'],
   },
   'bharat-id': {
     links: [
@@ -331,7 +331,7 @@ const ORDER_SECTIONS = (orders, services, extra = []) => [
   {id: 'services', label: services, icon: 'services'},
   ...SHARED_SECTIONS,
 ];
-/** Products with a single page of their own (Capital's waitlist while it is Expected). */
+/** Products with a single page of their own. */
 export const SINGLE_PAGE_SECTIONS = [{id: 'overview', label: 'Dashboard', icon: 'overview'}, ...SHARED_SECTIONS];
 const APP_SECTIONS = (...own) => [{id: 'overview', label: 'Overview', icon: 'overview'}, ...own, ...SHARED_SECTIONS];
 const DOCUMENTS = {id: 'documents', label: 'Documents', icon: 'documents'};
@@ -378,6 +378,15 @@ export const productDashboards = {
   one: APP_SECTIONS(
     {id: 'referrals', label: 'Referrals', icon: 'referrals'},
     {id: 'plans', label: 'Plans', icon: 'plans'},
+  ),
+  capital: APP_SECTIONS(
+    {id: 'approvals', label: 'Approvals', icon: 'approvals'},
+    {id: 'bills', label: 'Bills', icon: 'bills'},
+    {id: 'p2p', label: 'P2P udhar', icon: 'p2p'},
+    {id: 'shops', label: 'My shops', icon: 'shops'},
+    {id: 'insurance', label: 'Insurance', icon: 'insurance'},
+    {id: 'autopay', label: 'Bank auto-pay', icon: 'autopay'},
+    {id: 'shop', label: 'For shops', icon: 'shop'},
   ),
   'bharat-id': APP_SECTIONS(
     {id: 'apply', label: 'Application', icon: 'apply'},
@@ -749,6 +758,231 @@ export const appDashboards = {
     },
     files: {label: 'Files', title: 'Documents, / encrypted.'},
     passwords: {label: 'Passwords', title: 'Saved / passwords.'},
+  },
+  capital: {
+    sections: {
+      overview: {
+        title: 'Your credit, / on your Bharat ID.',
+        intro:
+          'Your Pirento credit score and risk stage, the limit that grows as you repay on time, and your next bill.',
+      },
+      approvals: {
+        title: 'Waiting for / your yes.',
+        intro: 'Nothing is added to your udhar until you approve it with your Bharat ID PIN.',
+      },
+      bills: {
+        title: 'Bills, / signed and paid.',
+        intro: 'Each month a shop’s entries become one bill. Sign it, then it is cut on the due date.',
+      },
+      p2p: {
+        title: 'Udhar between / people you know.',
+        intro:
+          'Give udhar to a friend or relative. No interest; both of you approve, and it is repaid on the date you set.',
+      },
+      shops: {title: 'Shops you / buy from.', intro: 'Shops you joined by reading out the OTP they sent you.'},
+      insurance: {
+        title: 'Cover for / big amounts.',
+        intro: 'Big udhar needs a verified insurance policy on your name.',
+      },
+      autopay: {
+        title: 'Never miss / a due date.',
+        intro: 'Your wallet pays first. Bank auto-pay covers a bill when the wallet is short.',
+      },
+      shop: {
+        title: 'Give udhar / with confidence.',
+        intro:
+          'Find a customer by mobile, Bharat ID or email, verify them with an OTP and see what is safe to give before you hand over the goods.',
+      },
+    },
+    off: 'Udhar, bills and P2P are not open on Pirento Capital yet. You can see your credit profile now.',
+    offAsk: 'Ask us when',
+    overview: {
+      noId: 'You need an issued Bharat ID before any shop or person can give you udhar.',
+      suspended: 'Your Bharat ID is suspended. Pay the unpaid bill in Bills to bring it back.',
+      toId: 'Open Bharat ID',
+      credit: {
+        label: 'Credit',
+        title: 'Score, stage / and limit.',
+        score: 'Pirento score',
+        stage: 'Risk stage',
+        limit: 'Limit',
+        left: 'Available now',
+      },
+      unpaid: (amount, no) =>
+        `Bill #${no} (${amount}) is unpaid. Everyone who checks your profile sees it until you pay.`,
+      repaid: (no) => `Bill #${no} was repaid after a default. Your profile still shows it was late.`,
+      why: {
+        label: 'Why',
+        title: 'What moves / your score.',
+        bureau: 'CIBIL and other credit bureau reports',
+        note: 'The score is Pirento’s own, worked out from your Bharat ID, wallet and Capital history. It is not a bureau score.',
+      },
+      next: {
+        label: 'Next',
+        title: 'What is / coming up.',
+        waiting: (n) => `${n} waiting for your approval`,
+        due: (date) => `Due ${date}`,
+        open: 'Open',
+        none: 'No bill to pay right now.',
+      },
+    },
+    find: {
+      by: 'Find them by',
+      send: 'Send them a code',
+      sent: (to) => `We sent a 6-digit code to ${to}. Ask them to read it out to you.`,
+      code: 'The code they read out',
+      verify: 'Verify',
+      again: 'Search again',
+      why: 'The code proves they are here and agree. You see only masked details, their risk stage and what is safe to give.',
+    },
+    view: {
+      score: 'Pirento score',
+      kyc: 'KYC done',
+      noKyc: 'KYC not done',
+      notLive: 'Their Bharat ID is not live. Do not give udhar on it.',
+      safe: 'Safe to give',
+      onTime: 'Paid on time',
+      late: 'Late or unpaid',
+      quoteOk: (amount, stage, name) => `${amount} puts them at stage ${stage}: ${name}.`,
+      quoteNo: (left) => `More than is safe. Up to ${left} today.`,
+    },
+    approvals: {
+      approve: 'Approve',
+      accept: 'Accept',
+      decline: 'Decline',
+      esign: 'Accept with Aadhaar eSign',
+      notSigned: 'The eSign is not finished yet. Try again once Digio shows it signed.',
+      noNote: 'No note',
+      shops: {label: 'From shops', title: 'Udhar to / approve.', empty: 'Nothing from a shop waits for you.'},
+      p2p: {
+        label: 'P2P offers',
+        title: 'Udhar offered / to you.',
+        empty: 'No P2P offer waits for you.',
+        repay: (date) => `repay by ${date}`,
+      },
+      done: {label: 'Decided', title: 'What you / said.'},
+    },
+    bills: {
+      pay_: {label: 'To pay', title: 'Your / bills.'},
+      get: {label: 'To receive', title: 'Paid / to you.'},
+      how: (days, esign) =>
+        `A shop’s bill is made on the 1st and cut ${days} days later, from your wallet or, if it is short, from your bank. Sign bills up to ${esign} with your Bharat ID PIN; bigger ones with Aadhaar eSign on Digio, e-stamped.`,
+      empty: 'No bills yet.',
+      shop: 'Shop',
+      youPay: 'You pay',
+      youGet: 'You receive',
+      due: (date) => `due ${date}`,
+      show: 'See the bill',
+      hide: 'Hide',
+      sign: 'Sign',
+      esign: 'Sign with Aadhaar eSign',
+      pay: 'Pay now from wallet',
+      paidNow: 'Paid. Thank you.',
+      collecting: 'Your wallet was short, so your bank is being asked to pay.',
+      notSigned: 'The eSign is not finished yet.',
+      topUp: 'Add money to your wallet',
+    },
+    p2p: {
+      give: {label: 'Give', title: 'Find who / you give to.'},
+      list: {label: 'Your P2P', title: 'Lent and / borrowed.', empty: 'No P2P udhar yet.'},
+      amount: 'Amount in rupees',
+      dueOn: 'Repay by',
+      note: 'What it is for (optional)',
+      offer: 'Offer udhar',
+      offered: 'Offer sent. Nothing moves until they accept.',
+      terms:
+        'No interest. When they accept, the money goes from your wallet to theirs, and comes back on the date, less Pirento’s fee.',
+      lent: 'you lent',
+      borrowed: 'you borrowed',
+      repay: (date) => `Repay by ${date}`,
+      cancel: 'Take back',
+    },
+    shops: {
+      label: 'Shops',
+      title: 'Where you / have udhar.',
+      empty: 'No shop has joined you yet.',
+      since: (date) => `since ${date}`,
+    },
+    insurance: {
+      why: {
+        label: 'Why',
+        title: 'When cover / is needed.',
+        body: (above) =>
+          `Once your udhar in use goes above ${above}, every new entry or P2P loan needs a verified insurance policy. Verified cover also adds to your score.`,
+        buy: 'Buying cover through Pirento',
+      },
+      mine: {
+        label: 'Your policies',
+        title: 'What we / have checked.',
+        empty: 'No policy added yet.',
+        cover: (cover, until) => `${cover} cover until ${until}`,
+      },
+      add: {
+        label: 'Add',
+        title: 'Add a / policy.',
+        insurer: 'Insurer',
+        policyNo: 'Policy number',
+        cover: 'Cover in rupees',
+        expires: 'Expires on',
+        file: 'Policy document (PDF or photo, up to 4 MB)',
+        send: 'Send for checking',
+        sending: 'Sending…',
+      },
+      fileSize: 'Add the policy as a PDF or photo up to 4 MB.',
+      sent: 'Sent. Our team checks it and tells you.',
+    },
+    autopay: {
+      how: {
+        label: 'How',
+        title: 'Wallet first, / bank second.',
+        body: 'On the due date we take the bill from your Pirento wallet. If it is short and you set up auto-pay, your bank pays it through an eNACH mandate on Digio, up to the limit you set.',
+        wallet: 'Add money to your wallet',
+      },
+      mandate: {
+        label: 'Auto-pay',
+        title: 'Your bank / mandate.',
+        off: 'Bank auto-pay through Digio',
+        active: (max) => `Active, up to ${max} a bill.`,
+        max: 'Most a single bill may take, in rupees',
+        start: 'Set up with my bank',
+        check: 'Check again',
+      },
+      state: {
+        active: 'Your bank registered the mandate.',
+        requested: 'Your bank has not confirmed yet.',
+        failed: 'Your bank did not register it. Try again.',
+      },
+    },
+    shop: {
+      apply: {
+        label: 'Join',
+        title: 'Bring your shop / to Capital.',
+        name: 'Shop name',
+        category: 'What you sell',
+        address: 'Shop address',
+        city: 'City',
+        gstin: 'GSTIN (optional)',
+        send: 'Ask to join',
+        note: 'You need an issued Bharat ID. Our team checks the shop and tells you.',
+      },
+      rejected: (why) => `Last time our team said: ${why || 'not approved'}. You can ask again.`,
+      waiting: (name) => `${name} is with our team. We tell you once it is approved.`,
+      paused: (why) => `Your shop is paused: ${why}. Existing bills are still collected.`,
+      find: {label: 'Find', title: 'Find a / customer.'},
+      customers: {label: 'Customers', title: 'Who you / give udhar to.', empty: 'Verify a customer above to start.'},
+      ledger: {label: 'Ledger', title: 'Every / entry.', empty: 'No entries yet.'},
+      settled: {label: 'Settlements', title: 'Monthly / bills.', empty: 'No bills yet. They are made on the 1st.'},
+      amount: 'Amount in rupees',
+      what: 'What they took (optional)',
+      add: 'Add udhar',
+      added: 'Added. The customer approves it with their PIN; until then it does not count.',
+      addNote:
+        'On the 1st, last month’s approved entries become one bill. You are paid when it is collected, less Pirento’s fee.',
+      noNote: 'No note',
+      cancel: 'Take back',
+      due: (date) => `due ${date}`,
+      fee: (fee) => `fee ${fee}`,
+    },
   },
   one: {
     hello: 'Share Pirento. / See what it brings.',
@@ -1529,7 +1763,7 @@ export const productArt = {
   ai: {how: {scene: 'summary', caption: 'Share a long document; get the short version in plain words.'}},
   vault: {how: {scene: 'cloudfiles', caption: 'Folders kept encrypted, opened only by you.'}},
   one: {who: {scene: 'commission', caption: 'Each completed order you referred adds your share to your wallet.'}},
-  capital: {how: {scene: 'waitlist', caption: 'Join the waitlist; we tell you when Capital opens.'}},
+  capital: {how: {scene: 'waitlist', caption: 'Every udhar you approve joins one bill on the 1st.'}},
   'bharat-id': {how: {scene: 'consent', caption: 'A business sees your details only after you agree.'}},
   giftox: {how: {scene: 'unboxing', caption: 'A packed box with a card, delivered to the address you give.'}},
 };
