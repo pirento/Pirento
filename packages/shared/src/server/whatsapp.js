@@ -6,7 +6,7 @@ import {env} from './env.js';
 import {ApiError} from './errors.js';
 import {safeEqual} from './internal.js';
 
-export const whatsappNumber = () => env('WHATSAPP_NUMBER', '919988556368');
+export const whatsappNumber = () => env('WHATSAPP_NUMBER', '919988556861');
 export const whatsappOn = () => Boolean(env('WHATSAPP_TOKEN', '') && env('WHATSAPP_PHONE_ID', ''));
 
 /** "+919876543210" or "9876543210" → "919876543210", the form WhatsApp uses; null if not an Indian mobile. */

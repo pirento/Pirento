@@ -14,7 +14,7 @@ import {usePageMeta} from '../../lib/page';
 import {usePageMotion} from '../../lib/motion';
 
 // Pirento's WhatsApp Business number (the same as WHATSAPP_NUMBER on the server).
-const NUMBER = '919988556368';
+const NUMBER = '919988556861';
 const shown = `+91 ${NUMBER.slice(2, 7)} ${NUMBER.slice(7)}`;
 
 export function WhatsApp() {
