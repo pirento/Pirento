@@ -6,7 +6,7 @@ import {Button} from '../../components/ui/Button';
 import {DashSection} from '../../components/ui/DashSection';
 import {appDashboards} from '../../data/site';
 import {api} from '../../lib/api/client';
-import {Note, PinForm, StatusTag, day, money, useDigio} from './parts';
+import {BharatIdApprove, Note, StatusTag, day, money, useDigio} from './parts';
 
 const copy = appDashboards.capital.bills;
 
@@ -66,9 +66,13 @@ function BillRow({bill, d, reload}) {
               {copy.esign}
             </Button>
           ) : (
-            <PinForm
+            <BharatIdApprove
               label={copy.sign}
-              onSubmit={(pin) => api(`/capital/bills/${bill._id}/sign`, {method: 'POST', body: {pin}}).then(reload)}
+              amount={bill.total}
+              d={d}
+              kind="bill"
+              id={bill._id}
+              onSubmit={(proof) => api(`/capital/bills/${bill._id}/sign`, {method: 'POST', body: proof}).then(reload)}
             />
           ))}
         {owe && open && (

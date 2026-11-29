@@ -27,8 +27,8 @@ export function Insurance({d, reload}) {
       setError(err.message);
     }
   };
-  const buy = async (pin) => {
-    const p = await api('/capital/insurance', {method: 'POST', body: {quoteId: quote.quoteId, pin}});
+  const buy = async (proof) => {
+    const p = await api('/capital/insurance', {method: 'POST', body: {quoteId: quote.quoteId, ...proof}});
     setNote(p.status === 'active' ? copy.bought : copy.pending);
     setQuote(null);
     reload();

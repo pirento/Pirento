@@ -85,9 +85,15 @@ internalRoutes.post(
 /** Pirento Vault: confirms an action with the account's own Bharat ID PIN (same lockout as signing in). */
 internalRoutes.post(
   '/internal/pin-verify',
-  validate(z.object({userId: z.string().min(1).max(40), pin: z.string().max(6)})),
+  validate(
+    z.object({
+      userId: z.string().min(1).max(40),
+      pin: z.string().max(6),
+      dob: z.string().max(10).optional(), // Pirento Capital asks for the date of birth with the PIN
+    }),
+  ),
   async (req, res) => {
-    const doc = await checkOwnPin(req.body.userId, req.body.pin);
+    const doc = await checkOwnPin(req.body.userId, req.body.pin, req.body.dob);
     res.json({data: {ok: true, bharatId: doc.bharatId}});
   },
 );

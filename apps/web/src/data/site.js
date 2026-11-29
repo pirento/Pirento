@@ -88,9 +88,9 @@ export const productNav = {
       ['What it does', '/capital#features'],
       ['How it works', '/capital#how'],
       ['Questions', '/capital#faq'],
-      ['For business', '/capital/business'],
     ],
     cta: ['See my credit', '/capital/dashboard', 'Open'],
+    business: '/capital/business', // Pirento Capital for Business: its own pages, linked from the footer
   },
   'bharat-id': {
     links: [
@@ -423,7 +423,30 @@ export const capitalBusiness = {
         {title: 'Live', body: 'Once the team approves, find customers, verify them with an OTP and give udhar.'},
       ],
     },
-    form: {label: 'Request', title: 'Tell us about / your business.'},
+    gets: {
+      label: 'What you get',
+      title: 'Udhar, / without the guesswork.',
+      items: [
+        {
+          title: 'See the risk first',
+          body: 'Find a customer by mobile, Bharat ID or email; after their OTP you see their stage and what is safe to give.',
+        },
+        {
+          title: 'Paid every month',
+          body: 'Each customer’s approved udhar becomes one bill on the 1st, collected from their wallet or bank and paid to you.',
+        },
+        {
+          title: 'Bharat ID at your shop',
+          body: 'Start a Bharat ID for a customer: their details, a live selfie and Aadhaar, here. Pirento’s team issues it.',
+        },
+      ],
+    },
+    form: {
+      page: 'Request access',
+      title: 'Tell us about / your business.',
+      intro:
+        'As on your GST certificate. No sign-in needed; once our team approves it you get a sign-in link by email and SMS.',
+    },
     sent: 'Thank you. Our team checks your request and writes to you. Once approved you get a sign-in link by email and SMS.',
   },
   dashboard: {
@@ -433,6 +456,7 @@ export const capitalBusiness = {
       {id: 'customers', label: 'Customers', icon: 'customers', group: 'Console'},
       {id: 'ledger', label: 'Ledger', icon: 'ledger', group: 'Console'},
       {id: 'settlements', label: 'Settlements', icon: 'settlements', group: 'Console'},
+      {id: 'enrol', label: 'Customer Bharat ID', icon: 'apply', group: 'Console'},
       {id: 'company', label: 'Company', icon: 'company', group: 'Account'},
       {id: 'wallet', label: 'Wallet', icon: 'wallet', group: 'Account', to: '/capital/dashboard/wallet'},
       {id: 'support', label: 'Support', icon: 'support', group: 'Account', to: '/support?product=capital'},
@@ -445,6 +469,8 @@ export const capitalBusiness = {
     settlements:
       'On the 1st, each customer’s approved entries become one bill. Paid to your wallet less Pirento’s fee.',
     company: 'The details your business joined with.',
+    enrol:
+      'Make a Bharat ID for a customer at your shop: fill their details with them, run the live selfie and Aadhaar check here, and Pirento’s team issues it once they sign and set their PIN.',
   },
   onboarding: {
     title: 'Bring your business / to Pirento Capital.',
@@ -867,7 +893,8 @@ export const appDashboards = {
       },
       approvals: {
         title: 'Waiting for / your yes.',
-        intro: 'Nothing is added to your udhar until you approve it with your Bharat ID PIN.',
+        intro:
+          'Nothing is added to your udhar until you approve it with your Bharat ID: your PIN and date of birth, or an Aadhaar OTP for big amounts.',
       },
       bills: {
         title: 'Bills, / signed and paid.',
@@ -986,7 +1013,7 @@ export const appDashboards = {
       pay_: {label: 'To pay', title: 'Your / bills.'},
       get: {label: 'To receive', title: 'Paid / to you.'},
       how: (days, esign) =>
-        `A shop’s bill is made on the 1st and cut ${days} days later, from your wallet or, if it is short, from your bank. Sign bills up to ${esign} with your Bharat ID PIN; bigger ones with Aadhaar eSign on Digio, e-stamped.`,
+        `A shop’s bill is made on the 1st and cut ${days} days later, from your wallet or, if it is short, from your bank. Sign it with your Bharat ID (PIN and date of birth, or an Aadhaar OTP for big bills); bills above ${esign} with Aadhaar eSign on Digio, e-stamped.`,
       empty: 'No bills yet.',
       shop: 'Shop',
       youPay: 'You pay',

@@ -113,6 +113,10 @@ export const ROUTES = [
     Page: page(() => import('../features/capital/business/RequestPage'), 'CapitalBusinessRequest'),
   },
   {
+    path: '/capital/business/request',
+    Page: page(() => import('../features/capital/business/RequestPage'), 'CapitalBusinessForm'),
+  },
+  {
     path: '/capital/business/dashboard',
     layout: 'app',
     Page: page(() => import('../features/capital/business/CapitalBusiness'), 'CapitalBusiness'),

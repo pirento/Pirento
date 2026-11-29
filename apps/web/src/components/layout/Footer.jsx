@@ -3,7 +3,7 @@
 import {Link} from 'react-router-dom';
 import {ArrowUp} from 'lucide-react';
 import {PRODUCTS} from '@pirento/shared';
-import {brand, footer, nav, socials} from '../../data/site';
+import {brand, footer, nav, productNav, socials} from '../../data/site';
 import {lenis} from '../../lib/motion';
 import {useSession} from '../../lib/api/session';
 import {siteName, useProductSite} from '../../lib/site';
@@ -38,6 +38,10 @@ export function Footer() {
           links: [
             {label: `${product.short} home`, to: `/${product.slug}`},
             {label: 'Dashboard', to: `/${product.slug}/dashboard`},
+            // A product's business door lives on its own pages, linked from here rather than its home.
+            ...(productNav[product.slug]?.business
+              ? [{label: 'For business', to: productNav[product.slug].business}]
+              : []),
           ],
           account: true,
         },

@@ -10,7 +10,7 @@ import {Link} from '../models/Link.js';
 import {Merchant} from '../models/Merchant.js';
 import {settings} from '../models/Settings.js';
 import {documentStatus, signRequest} from './digio.js';
-import {checkPin} from './money.js';
+import {confirm} from './approve.js';
 import {billReady} from './notices.js';
 import {statementLines, statementPdf} from './statement.js';
 
@@ -75,14 +75,14 @@ export async function documentOf(bill) {
   return {lines, payer};
 }
 
-/** Signs with the PIN, allowed up to the eSign threshold. */
-export async function signWithPin(bill, userId, pin) {
+/** Signs with the Bharat ID (PIN and birth date, or Aadhaar OTP above the team's amount), up to the eSign threshold. */
+export async function signWithPin(bill, userId, proof) {
   const s = await settings();
   if (bill.total > s.esignAbove) throw new ApiError(400, 'NEEDS_ESIGN', 'Bills this big are signed with Aadhaar eSign');
-  await checkPin(userId, pin);
+  const how = await confirm(userId, proof, bill.total, `bill-${bill._id}`);
   const done = await Bill.updateOne(
     {_id: bill._id, customerId: userId, status: 'open'},
-    {$set: {status: 'signed', sign: {method: 'pin', at: new Date()}}},
+    {$set: {status: 'signed', sign: {method: how, at: new Date()}}},
   );
   if (!done.modifiedCount) throw conflict('CHANGED', 'This bill is already signed or settled');
 }

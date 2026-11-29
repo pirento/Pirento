@@ -143,7 +143,8 @@ shopRoutes.get('/shop', async (req, res) => {
     callService(config.identityUrl, '/internal/capital-profile', {userId}),
   ]);
   const owner = {idStatus: id.status, name: id.name, bharatId: id.bharatId};
-  if (m?.status !== 'approved') return res.json({data: {owner, merchant: m}});
+  const digio = {sdk: config.digio.sdk, environment: config.digio.environment}; // the video KYC at the shop
+  if (m?.status !== 'approved') return res.json({data: {owner, merchant: m, digio}});
   const merchantId = String(m._id);
   const [links, entries, bills] = await Promise.all([
     Link.find({merchantId, status: 'active'}).sort({updatedAt: -1}).limit(200).lean(),
@@ -167,7 +168,7 @@ shopRoutes.get('/shop', async (req, res) => {
     received: bills.filter((b) => b.status === 'paid').reduce((n, b) => n + b.total - b.fee, 0),
     fees: bills.filter((b) => b.status === 'paid').reduce((n, b) => n + b.fee, 0),
   };
-  res.json({data: {owner, merchant: m, customers, entries, bills, stats}});
+  res.json({data: {owner, merchant: m, customers, entries, bills, stats, digio}});
 });
 
 /** Takes back an entry the customer has not decided yet. */

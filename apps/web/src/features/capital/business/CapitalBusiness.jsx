@@ -14,6 +14,7 @@ import {StatusTag, day, money} from '../parts';
 import {Ledger, Settlements} from './Books';
 import {Customers} from './Customers';
 import {Onboarding} from './Onboarding';
+import {EnrolQueue} from '../../identity/EnrolQueue';
 
 const product = getProduct('capital');
 
@@ -69,7 +70,15 @@ function Company({data}) {
   );
 }
 
-const SECTIONS = {overview: Overview, customers: Customers, ledger: Ledger, settlements: Settlements, company: Company};
+const Enrol = ({data}) => <EnrolQueue base="/capital/shop/enrol" shop digio={data.digio} />;
+const SECTIONS = {
+  overview: Overview,
+  customers: Customers,
+  ledger: Ledger,
+  settlements: Settlements,
+  enrol: Enrol,
+  company: Company,
+};
 
 export function CapitalBusiness() {
   const {section = 'overview'} = useParams();

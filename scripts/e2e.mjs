@@ -4889,6 +4889,7 @@ check('AI needs sign-in', (await call('/ai/status')).status === 401);
       body: JSON.stringify(body),
     });
   const PIN = '271828';
+  const DOB = '1988-03-04'; // the holders' birth date; approvals take it with the PIN
   const n = String(Date.now()).slice(-6);
   async function holder(tag, name, mobile) {
     const email = `cap-${tag}-${Date.now()}@example.com`;
@@ -5030,6 +5031,68 @@ check('AI needs sign-in', (await call('/ai/status')).status === 401);
     (await call('/capital/shop/apply', {method: 'POST', token: shop.token, body: base})).error?.code ===
       'ALREADY_JOINED',
   );
+  // A business starts a Bharat ID for a customer at the shop; the team issues it as any other.
+  check(
+    'capital: only businesses start Bharat IDs at a shop',
+    (await call('/capital/shop/enrol', {token: cust.token})).error?.code === 'NOT_A_SHOP',
+  );
+  const walkIn = `walkin-${Date.now()}@example.com`;
+  const started = (
+    await call('/capital/shop/enrol', {
+      method: 'POST',
+      token: shop.token,
+      body: {email: walkIn, name: 'Sunita Devi', mobile: '9876577777', agreed: true},
+    })
+  ).data;
+  check(
+    'capital: a shop starts a Bharat ID for a customer',
+    started?.email === walkIn && started.status === 'draft',
+    started,
+  );
+  for (const [k2, v] of Object.entries({
+    personal: {fullName: 'Sunita Devi', fatherName: 'Ram Prasad', dob: '1992-07-08', gender: 'Female'},
+  }))
+    await call(`/capital/shop/enrol/${started?._id}/draft/${k2}`, {method: 'PUT', token: shop.token, body: v});
+  check(
+    'capital: the shop fills the steps with them',
+    (await call('/capital/shop/enrol', {token: shop.token})).data?.find((d) => d._id === started?._id)?.name ===
+      'Sunita Devi',
+  );
+  check(
+    'capital: the live selfie and Aadhaar wait for every step',
+    (await call(`/capital/shop/enrol/${started?._id}/kyc/start`, {method: 'POST', token: shop.token})).error?.code ===
+      'INCOMPLETE',
+  );
+  const walkAadhaar = `4${n}9876`.slice(0, 11);
+  for (const [k2, v] of Object.entries({
+    documents: {pan: `WALKN${n.slice(0, 4)}Q`, aadhaar: walkAadhaar + verhoeffCheckDigit(walkAadhaar)},
+    address: {line: '9 Aminabad', city: 'Lucknow', state: 'Uttar Pradesh', pincode: '226018'},
+    work: {occupation: 'Salaried', income: '₹5–10 lakh'},
+    bank: {bankName: 'SBI', account: '323456789012', ifsc: 'SBIN0001234'},
+    nominee: {
+      nomineeName: 'Ram Prasad',
+      nomineeRelation: 'Father',
+      nomineeMobile: '9876588888',
+      emergencyName: 'Geeta Devi',
+      emergencyMobile: '9876599999',
+    },
+  }))
+    await call(`/capital/shop/enrol/${started?._id}/draft/${k2}`, {method: 'PUT', token: shop.token, body: v});
+  const shopKyc = (await call(`/capital/shop/enrol/${started?._id}/kyc/start`, {method: 'POST', token: shop.token}))
+    .data;
+  check('capital: the live selfie and Aadhaar open on Digio at the shop', /^KID/.test(shopKyc?.kycId ?? ''), shopKyc);
+  await standin(`/__test/kyc/${shopKyc?.kycId}`, {status: 'approved'});
+  check(
+    'capital: the KYC done at the shop is recorded',
+    (await call(`/capital/shop/enrol/${started?._id}/kyc/refresh`, {method: 'POST', token: shop.token})).data
+      ?.kycStatus === 'approved',
+  );
+  check(
+    'capital: the team sees who started it',
+    (await call('/identity/staff/enrol', {token: boss})).data?.some(
+      (d) => d.email === walkIn && /Gupta General Store/.test(d.enrolledBy?.email ?? ''),
+    ),
+  );
 
   // The customer gets ready: credit insurance bought through Capital, then the yearly agreement on Digio.
   await call('/wallet/staff/adjust', {
@@ -5044,7 +5107,11 @@ check('AI needs sign-in', (await call('/ai/status')).status === 401);
   async function getReady(who) {
     const q = (await call('/capital/insurance/quote?coverRupees=10000', {token: who.token})).data;
     const policy = (
-      await call('/capital/insurance', {method: 'POST', token: who.token, body: {quoteId: q?.quoteId, pin: PIN}})
+      await call('/capital/insurance', {
+        method: 'POST',
+        token: who.token,
+        body: {quoteId: q?.quoteId, pin: PIN, dob: DOB},
+      })
     ).data;
     const sent = (await call('/capital/agreement', {method: 'POST', token: who.token})).data;
     await standin(`/__test/doc/${sent?.id}`, {status: 'completed'});
@@ -5135,7 +5202,7 @@ check('AI needs sign-in', (await call('/ai/status')).status === 401);
   ).data;
   check('capital: udhar waits for the customer', entry?.status === 'pending', entry);
   check(
-    'capital: a wrong PIN does not approve',
+    'capital: the PIN alone does not approve',
     (
       await call(`/capital/entries/${entry?._id}/decide`, {
         method: 'POST',
@@ -5145,12 +5212,32 @@ check('AI needs sign-in', (await call('/ai/status')).status === 401);
     ).status >= 400,
   );
   check(
+    'capital: a wrong date of birth does not approve',
+    (
+      await call(`/capital/entries/${entry?._id}/decide`, {
+        method: 'POST',
+        token: cust.token,
+        body: {decision: 'approve', pin: PIN, dob: '1990-01-01'},
+      })
+    ).error?.code === 'PIN_WRONG',
+  );
+  check(
+    'capital: a small amount is not an Aadhaar approval',
+    (
+      await call('/capital/approvals/aadhaar', {
+        method: 'POST',
+        token: cust.token,
+        body: {kind: 'entry', id: entry?._id},
+      })
+    ).status === 400,
+  );
+  check(
     'capital: the customer approves with the PIN',
     (
       await call(`/capital/entries/${entry?._id}/decide`, {
         method: 'POST',
         token: cust.token,
-        body: {decision: 'approve', pin: PIN},
+        body: {decision: 'approve', pin: PIN, dob: DOB},
       })
     ).data?.status === 'approved',
   );
@@ -5160,7 +5247,7 @@ check('AI needs sign-in', (await call('/ai/status')).status === 401);
       await call(`/capital/entries/${entry?._id}/decide`, {
         method: 'POST',
         token: cust.token,
-        body: {decision: 'approve', pin: PIN},
+        body: {decision: 'approve', pin: PIN, dob: DOB},
       })
     ).status === 404,
   );
@@ -5186,13 +5273,33 @@ check('AI needs sign-in', (await call('/ai/status')).status === 401);
     doc?.lines.some((l) => l.includes('Rice and dal')),
     doc,
   );
+  // Above the team's amount, an approval takes an Aadhaar OTP: lower it for this bill, then put it back.
+  const capSettings = (await call('/capital/staff/settings', {token: boss})).data;
+  const {_id: _s, createdAt: _c, updatedAt: _u, __v: _v, ...plainSettings} = capSettings;
+  await call('/capital/staff/settings', {method: 'PUT', token: boss, body: {...plainSettings, aadhaarAbove: 50000}});
   check(
-    'capital: signed with the PIN',
-    (await call(`/capital/bills/${bill?._id}/sign`, {method: 'POST', token: cust.token, body: {pin: PIN}})).data
-      ?.status === 'signed',
+    'capital: a big approval refuses the PIN',
+    (await call(`/capital/bills/${bill?._id}/sign`, {method: 'POST', token: cust.token, body: {pin: PIN, dob: DOB}}))
+      .error?.code === 'NEEDS_AADHAAR',
   );
+  const aCheck = (
+    await call('/capital/approvals/aadhaar', {method: 'POST', token: cust.token, body: {kind: 'bill', id: bill?._id}})
+  ).data;
+  check('capital: an Aadhaar OTP check opens on Digio', /^KID/.test(aCheck?.id ?? ''), aCheck);
+  check(
+    'capital: not passed yet, not signed',
+    (await call(`/capital/bills/${bill?._id}/sign`, {method: 'POST', token: cust.token, body: {}})).error?.code ===
+      'AADHAAR_NOT_PASSED',
+  );
+  await standin(`/__test/kyc/${aCheck?.id}`, {status: 'approved'});
+  check(
+    'capital: signed with the Aadhaar OTP',
+    (await call(`/capital/bills/${bill?._id}/sign`, {method: 'POST', token: cust.token, body: {}})).data?.status ===
+      'signed',
+  );
+  await call('/capital/staff/settings', {method: 'PUT', token: boss, body: plainSettings});
 
-  // Due date: the wallet is empty, so it fails and is tried again; after the grace days it is a default.
+  // Due date: the wallet is short, so it fails and is tried again; after the grace days it is a default.
   const due = new Date(new Date(bill.dueAt).getTime() + 3_600_000);
   await capJobs(due);
   const short = (await call('/capital/me', {token: cust.token})).data?.bills.find((b) => b._id === bill._id);
@@ -5311,7 +5418,7 @@ check('AI needs sign-in', (await call('/ai/status')).status === 401);
       await call(`/capital/p2p/${offer?._id}/decide`, {
         method: 'POST',
         token: shop.token,
-        body: {decision: 'accept', pin: PIN},
+        body: {decision: 'accept', pin: PIN, dob: DOB},
       })
     ).data?.status === 'active',
   );

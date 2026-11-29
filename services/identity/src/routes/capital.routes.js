@@ -1,0 +1,157 @@
+// Called by Pirento Capital only: an Aadhaar OTP check of a holder for a big approval, and Bharat IDs a Capital
+// business starts for its customers at the shop (as staff do in admin → New Bharat ID). The business fills the
+// steps and runs the video KYC (live selfie and Aadhaar through DigiLocker on Digio) with the person present; the
+// person signs the declaration and sets the PIN from their own link; our team reviews and issues as for any other.
+import {Router} from 'express';
+import {z} from 'zod';
+import {ID_SECTIONS, validateSection} from '@pirento/shared';
+import {ApiError, badInput, callService, conflict, notFound, requireInternal, validate} from '@pirento/shared/server';
+import {config} from '../config.js';
+import {Identity} from '../models/Identity.js';
+import {providerFor, providerNamed} from '../lib/providers.js';
+import {nextStep, remindFromNow, sendContinue} from '../lib/reminders.js';
+import {UNSIGN, refreshKyc, startKyc} from '../lib/verification.js';
+
+export const capitalRoutes = Router();
+capitalRoutes.use('/internal/capital', requireInternal);
+
+const user = z.string().min(1).max(40);
+
+/** Opens an Aadhaar OTP check of the account's own issued Bharat ID; the browser runs it in Digio's SDK. */
+capitalRoutes.post(
+  '/internal/capital/aadhaar/start',
+  validate(z.object({userId: user, ref: z.string().regex(/^[\w-]{4,60}$/)})),
+  async (req, res) => {
+    const doc = await Identity.findOne({userId: req.body.userId, status: 'approved'}).lean();
+    if (!doc) throw conflict('NEEDS_BHARAT_ID', 'No issued Bharat ID for this account');
+    const provider = providerFor('aadhaar_otp');
+    if (!provider) throw new ApiError(503, 'AADHAAR_OFF', 'Aadhaar OTP checks are not switched on yet');
+    const r = await provider.start('aadhaar_otp', doc, {_id: req.body.ref});
+    res.json({data: {...r, provider: provider.name}});
+  },
+);
+
+/** 'passed', 'failed' or 'pending'. */
+capitalRoutes.post(
+  '/internal/capital/aadhaar/outcome',
+  validate(z.object({provider: z.string().max(20), requestId: z.string().min(1).max(80)})),
+  async (req, res) => {
+    const p = providerNamed(req.body.provider);
+    if (!p?.outcome) throw badInput('Unknown provider');
+    res.json({data: {outcome: await p.outcome(req.body.requestId)}});
+  },
+);
+
+// ── Bharat IDs started by a Capital business ───────────────────────────────
+const EDITABLE = {$in: ['draft', 'rejected']};
+const by = (merchantId) => `capital:${merchantId}`;
+const row = (doc) => ({
+  _id: doc._id,
+  email: doc.email,
+  status: doc.status,
+  name: doc.sections?.personal?.fullName ?? '',
+  sections: doc.sections,
+  kycStatus: doc.digio?.kycStatus ?? null,
+  bharatId: doc.status === 'approved' ? doc.bharatId : undefined,
+  createdAt: doc.createdAt,
+  nextStep: nextStep(doc),
+});
+const merchant = z.object({id: z.string().min(1).max(40), name: z.string().max(120)});
+const mine = async (merchantId, id) => {
+  const doc = /^[a-f\d]{24}$/i.test(id) && (await Identity.findOne({_id: id, 'enrolledBy.id': by(merchantId)}));
+  if (!doc) throw notFound('No application started by your business has this id');
+  return doc;
+};
+
+capitalRoutes.post('/internal/capital/enrol/list', validate(z.object({merchantId: user})), async (req, res) => {
+  const docs = await Identity.find({'enrolledBy.id': by(req.body.merchantId)})
+    .sort({createdAt: -1})
+    .limit(200);
+  res.json({data: docs.map(row)});
+});
+
+/** Starts an application for a customer at the shop: their account (found or made) and their mobile. */
+capitalRoutes.post(
+  '/internal/capital/enrol/start',
+  validate(
+    z.object({
+      merchant,
+      email: z.email().trim().toLowerCase(),
+      name: z.string().trim().max(80).default(''),
+      mobile: z.string().trim(),
+      agreed: z.literal(true, {message: 'Confirm the person has read and accepted the terms'}),
+    }),
+  ),
+  async (req, res) => {
+    const contact = validateSection('contact', {mobile: req.body.mobile});
+    if (contact.error) throw badInput(contact.error);
+    const {userId} = await callService(config.authUrl, '/internal/account-for', {
+      email: req.body.email,
+      name: req.body.name,
+    });
+    const existing = await Identity.findOne({userId});
+    if (existing && !['draft', 'rejected'].includes(existing.status))
+      throw conflict('ALREADY_APPLIED', `This person's Bharat ID is already ${existing.status}`);
+    if (existing?.enrolledBy?.id && existing.enrolledBy.id !== by(req.body.merchant.id))
+      throw conflict('STARTED_ELSEWHERE', 'Someone else has already started this person’s Bharat ID');
+    const doc = await Identity.findOneAndUpdate(
+      {userId},
+      {
+        $set: {'sections.contact': contact.data, ...remindFromNow()},
+        $setOnInsert: {
+          userId,
+          email: req.body.email,
+          enrolledBy: {id: by(req.body.merchant.id), email: req.body.merchant.name},
+        },
+      },
+      {new: true, upsert: true},
+    );
+    const sent = await sendContinue(
+      doc,
+      `Your Bharat ID application was started for you at ${req.body.merchant.name}.`,
+    );
+    res.status(201).json({data: {...row(doc), sent}});
+  },
+);
+
+const one = z.object({merchantId: user, id: z.string().max(40)});
+
+capitalRoutes.post(
+  '/internal/capital/enrol/draft',
+  validate(one.extend({section: z.string().max(20), values: z.record(z.string(), z.unknown())})),
+  async (req, res) => {
+    if (!ID_SECTIONS.some((s) => s.id === req.body.section)) throw notFound('No such step');
+    const {data, error} = validateSection(req.body.section, req.body.values);
+    if (error) throw badInput(error);
+    const doc = await mine(req.body.merchantId, req.body.id);
+    const saved = await Identity.findOneAndUpdate(
+      {_id: doc._id, status: EDITABLE},
+      {$set: {[`sections.${req.body.section}`]: data, ...remindFromNow()}, $unset: UNSIGN},
+      {new: true},
+    );
+    if (!saved) throw conflict('LOCKED', 'This application was just submitted');
+    res.json({data: row(saved)});
+  },
+);
+
+/** The video KYC with the person at the shop: live selfie and Aadhaar through DigiLocker, on Digio. */
+capitalRoutes.post('/internal/capital/enrol/kyc', validate(one), async (req, res) => {
+  const doc = await mine(req.body.merchantId, req.body.id);
+  if (!['draft', 'rejected'].includes(doc.status)) throw conflict('LOCKED', 'This application was already submitted');
+  const write = (d, set) => Identity.findOneAndUpdate({_id: d._id, status: EDITABLE}, {$set: set}, {new: true});
+  const {doc: saved, kycId, token} = await startKyc(doc, write);
+  res.json({
+    data: {kycId, token, identifier: saved.email, environment: config.digio.environment, sdk: config.digio.sdk},
+  });
+});
+
+capitalRoutes.post('/internal/capital/enrol/kyc/refresh', validate(one), async (req, res) => {
+  res.json({data: row(await refreshKyc(await mine(req.body.merchantId, req.body.id)))});
+});
+
+/** Sends the person their link again: they sign the declaration and set their PIN themselves, then submit. */
+capitalRoutes.post('/internal/capital/enrol/remind', validate(one), async (req, res) => {
+  const doc = await mine(req.body.merchantId, req.body.id);
+  if (!['draft', 'rejected'].includes(doc.status)) throw conflict('LOCKED', 'This application was already submitted');
+  res.json({data: await sendContinue(doc, 'A reminder: your Bharat ID application is waiting for you.')});
+});

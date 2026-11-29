@@ -7,7 +7,8 @@ import {feeOf} from '@pirento/shared';
 import {ApiError, badInput, conflict, nextSeq, notFound, validate} from '@pirento/shared/server';
 import {checkEsign, startEsign} from '../lib/bills.js';
 import {finishCheck, startCheck, tokenized, verifiedCheck} from '../lib/lookup.js';
-import {checkPin, transfer} from '../lib/money.js';
+import {transfer} from '../lib/money.js';
+import {confirm} from '../lib/approve.js';
 import {loanDecided, loanOffered} from '../lib/notices.js';
 import {giveBack, takeLimit} from '../lib/profile.js';
 import {Bill} from '../models/Bill.js';
@@ -126,10 +127,8 @@ p2pRoutes.post(
   validate(
     z.object({
       decision: z.enum(['accept', 'decline']),
-      pin: z
-        .string()
-        .regex(/^\d{6}$/)
-        .optional(),
+      pin: z.string().max(6).optional(),
+      dob: z.string().max(10).optional(),
     }),
   ),
   async (req, res) => {
@@ -143,9 +142,8 @@ p2pRoutes.post(
     const s = await settings();
     if (loan.amount > s.esignAbove)
       throw new ApiError(400, 'NEEDS_ESIGN', 'Udhar this big is accepted with Aadhaar eSign');
-    if (!req.body.pin) throw badInput('Enter your Bharat ID PIN to accept');
-    await checkPin(req.user.sub, req.body.pin);
-    await activate(loan, {method: 'pin'});
+    const how = await confirm(req.user.sub, req.body, loan.amount, `p2p-${loan._id}`);
+    await activate(loan, {method: how});
     res.json({data: {status: 'active'}});
   },
 );

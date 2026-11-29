@@ -5,7 +5,7 @@ import {Button} from '../../components/ui/Button';
 import {DashSection} from '../../components/ui/DashSection';
 import {appDashboards} from '../../data/site';
 import {api} from '../../lib/api/client';
-import {Note, PinForm, StatusTag, day, money, useDigio} from './parts';
+import {BharatIdApprove, Note, StatusTag, day, money, useDigio} from './parts';
 
 const copy = appDashboards.capital.approvals;
 
@@ -69,9 +69,13 @@ export function Approvals({d, reload}) {
               amount={e.amount}
             >
               <div className="flex flex-wrap items-center gap-3">
-                <PinForm
+                <BharatIdApprove
                   label={copy.approve}
-                  onSubmit={(pin) => post(`/capital/entries/${e._id}/decide`, {decision: 'approve', pin})}
+                  amount={e.amount}
+                  d={d}
+                  kind="entry"
+                  id={e._id}
+                  onSubmit={(proof) => post(`/capital/entries/${e._id}/decide`, {decision: 'approve', ...proof})}
                 />
                 <Button variant="outline" onClick={decline(`/capital/entries/${e._id}/decide`)}>
                   {copy.decline}
@@ -97,9 +101,13 @@ export function Approvals({d, reload}) {
                     {copy.esign}
                   </Button>
                 ) : (
-                  <PinForm
+                  <BharatIdApprove
                     label={copy.accept}
-                    onSubmit={(pin) => post(`/capital/p2p/${l._id}/decide`, {decision: 'accept', pin})}
+                    amount={l.amount}
+                    d={d}
+                    kind="p2p"
+                    id={l._id}
+                    onSubmit={(proof) => post(`/capital/p2p/${l._id}/decide`, {decision: 'accept', ...proof})}
                   />
                 )}
                 <Button variant="outline" onClick={decline(`/capital/p2p/${l._id}/decide`)}>

@@ -311,7 +311,8 @@ function Insurance() {
 
 const RUPEE_FIELDS = [
   ['flatFee', 'Flat fee per settlement (₹)'],
-  ['esignAbove', 'Aadhaar eSign above (₹)'],
+  ['aadhaarAbove', 'Approvals above this need an Aadhaar OTP; below, PIN and date of birth (₹)'],
+  ['esignAbove', 'Bills and P2P above this are signed with Aadhaar eSign (₹)'],
   ['agreementFee', 'Fee for the yearly agreement, e-stamp and eSign (₹)'],
   ['maxLimit', 'Highest limit for anyone (₹)'],
 ];

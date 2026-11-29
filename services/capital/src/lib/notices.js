@@ -13,7 +13,7 @@ export const entryToApprove = (entry, shopName) =>
     brand,
     label: shopName,
     big: `${rupees(entry.amount)} to approve`,
-    note: `${entry.note ? `${entry.note}. ` : ''}Approve it with your Bharat ID PIN, or decline it if it is not yours.`,
+    note: `${entry.note ? `${entry.note}. ` : ''}Approve it with your Bharat ID (PIN and date of birth, or Aadhaar OTP for big amounts), or decline it if it is not yours.`,
     link: '/capital/dashboard/approvals',
   });
 
@@ -113,7 +113,7 @@ export const loanOffered = (loan) =>
     brand,
     label: `P2P #${loan.no}`,
     big: `${rupees(loan.amount)} offered`,
-    note: `To repay by ${day(loan.dueAt)}, no interest. Accept it with your Bharat ID PIN.`,
+    note: `To repay by ${day(loan.dueAt)}, no interest. Accept it with your Bharat ID.`,
     link: '/capital/dashboard/p2p',
   });
 

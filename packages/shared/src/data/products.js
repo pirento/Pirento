@@ -263,11 +263,11 @@ const SITE = {
       },
       {
         title: 'Approve each entry',
-        body: 'The shop adds what you took; nothing counts until you approve it with your PIN.',
+        body: 'The shop adds what you took; nothing counts until you approve it with your Bharat ID PIN and birth date, or an Aadhaar OTP for big amounts.',
       },
       {
         title: 'One bill a month',
-        body: 'On the 1st your entries become one bill. Sign it with your PIN, or Aadhaar eSign for big ones.',
+        body: 'On the 1st your entries become one bill. Sign it with your Bharat ID, or Aadhaar eSign for big ones.',
       },
       {
         title: 'Paid on the date',

@@ -17,6 +17,7 @@ export const CAPITAL_DEFAULTS = {
   feeBps: 100, // 1% of each settled bill or repaid loan, taken from the side receiving the money
   flatFee: 0,
   graceDays: 5, // days after the month ends before the bill is cut (3 to 5)
+  aadhaarAbove: 1000000, // ₹10,000: approvals above this are confirmed with an Aadhaar OTP; below, the PIN and birth date
   esignAbove: 2500000, // ₹25,000: bills and loans above this are Aadhaar eSigned and e-stamped; below, the Bharat ID PIN
   agreementFee: 0, // charged from the wallet when the yearly agreement is sent for eSign (the e-stamp and Digio's cost)
   defaultAfterDays: 7, // unpaid this many days after the due date: a default

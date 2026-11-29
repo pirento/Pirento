@@ -1,9 +1,11 @@
-// Small pieces every Capital page uses: the five-stage risk meter, a PIN box, money, status tags, and Digio.
-import {useEffect, useState} from 'react';
+// Small pieces every Capital page uses: the five-stage risk meter, the Bharat ID approval (PIN and birth date, or
+// Aadhaar OTP for big amounts), money, status tags, and Digio.
+import {useEffect, useId, useState} from 'react';
 import {RISK_STAGES} from '@pirento/shared';
 import {Button} from '../../components/ui/Button';
 import {Tag} from '../../components/ui/Tag';
 import {inr} from '../../lib/format';
+import {api} from '../../lib/api/client';
 import {loadDigio, openDigio} from '../identity/digio';
 
 export const money = (paise) => inr((paise ?? 0) / 100);
@@ -61,17 +63,22 @@ export function StageMeter({stage}) {
   );
 }
 
-/** A 6-digit Bharat ID PIN and one button; `onSubmit(pin)` may throw, and its message shows here. */
+/**
+ * The Bharat ID approval: the 6-digit PIN and the date of birth, and one button. `onSubmit({pin, dob})` may
+ * throw, and its message shows here.
+ */
 export function PinForm({label = 'Approve', onSubmit, busyLabel = 'Checking…'}) {
   const [pin, setPin] = useState('');
+  const [dob, setDob] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const id = useId();
   const submit = async (e) => {
     e.preventDefault();
     setBusy(true);
     setError('');
     try {
-      await onSubmit(pin);
+      await onSubmit({pin, dob});
       setPin('');
     } catch (err) {
       setError(err.message);
@@ -79,24 +86,35 @@ export function PinForm({label = 'Approve', onSubmit, busyLabel = 'Checking…'}
       setBusy(false);
     }
   };
+  const box = 'rounded-[14px] border border-rule bg-paper px-4 py-2.5 outline-none focus:border-ink';
   return (
-    <form onSubmit={submit} className="flex flex-wrap items-center gap-3">
-      <label className="sr-only" htmlFor={`pin-${label}`}>
+    <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
+      <label className="block text-xs text-muted" htmlFor={`${id}-pin`}>
         Bharat ID PIN
+        <input
+          id={`${id}-pin`}
+          inputMode="numeric"
+          autoComplete="off"
+          maxLength={6}
+          pattern="\d{6}"
+          required
+          value={pin}
+          onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
+          className={`mt-1 block w-28 tracking-[0.3em] text-ink ${box}`}
+        />
       </label>
-      <input
-        id={`pin-${label}`}
-        inputMode="numeric"
-        autoComplete="off"
-        maxLength={6}
-        pattern="\d{6}"
-        required
-        placeholder="PIN"
-        value={pin}
-        onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
-        className="w-28 rounded-[14px] border border-rule bg-paper px-4 py-2.5 tracking-[0.3em] outline-none focus:border-ink"
-      />
-      <Button type="submit" variant="accent" disabled={busy || pin.length !== 6}>
+      <label className="block text-xs text-muted" htmlFor={`${id}-dob`}>
+        Date of birth
+        <input
+          id={`${id}-dob`}
+          type="date"
+          required
+          value={dob}
+          onChange={(e) => setDob(e.target.value)}
+          className={`mt-1 block text-ink ${box}`}
+        />
+      </label>
+      <Button type="submit" variant="accent" disabled={busy || pin.length !== 6 || !dob}>
         {busy ? busyLabel : label}
       </Button>
       {error && (
@@ -105,6 +123,37 @@ export function PinForm({label = 'Approve', onSubmit, busyLabel = 'Checking…'}
         </span>
       )}
     </form>
+  );
+}
+
+/**
+ * Approves one thing with the Bharat ID: above the team's amount with an Aadhaar OTP on Digio (opened for this
+ * thing alone), otherwise with the PIN and date of birth. `onSubmit(proof)` sends the approval itself.
+ */
+export function BharatIdApprove({label, amount, d, kind, id, onSubmit}) {
+  const digio = useDigio(d.digio);
+  const [error, setError] = useState('');
+  if (amount <= d.settings.aadhaarAbove) return <PinForm label={label} onSubmit={onSubmit} />;
+  const aadhaar = async () => {
+    setError('');
+    try {
+      await digio(() => api('/capital/approvals/aadhaar', {method: 'POST', body: {kind, id}}));
+      await onSubmit({});
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+  return (
+    <span className="flex flex-wrap items-center gap-3">
+      <Button variant="accent" onClick={aadhaar}>
+        {label} with Aadhaar OTP
+      </Button>
+      {error && (
+        <span role="alert" className="basis-full text-sm">
+          ⚠ {error}
+        </span>
+      )}
+    </span>
   );
 }
 

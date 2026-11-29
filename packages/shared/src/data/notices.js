@@ -404,7 +404,7 @@ export const NOTICE_EVENTS = [
       brand: 'Pirento Capital',
       label: 'Sharma Kirana',
       big: '₹1,250 to approve',
-      note: 'Approve it with your Bharat ID PIN.',
+      note: 'Approve it with your Bharat ID PIN and date of birth.',
     },
   },
   {
@@ -482,7 +482,7 @@ export const NOTICE_EVENTS = [
       brand: 'Pirento Capital',
       label: 'P2P #10000004',
       big: '₹5,000 offered',
-      note: 'Accept it with your Bharat ID PIN.',
+      note: 'Accept it with your Bharat ID.',
     },
   },
   {

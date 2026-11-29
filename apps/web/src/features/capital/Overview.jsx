@@ -128,7 +128,7 @@ export function Overview({d}) {
         )}
         <p className="mt-6 text-sm text-muted">
           {copy.next.business}{' '}
-          <Link to="/capital/business/dashboard" className="underline">
+          <Link to="/capital/business" className="underline">
             {copy.next.businessLink}
           </Link>
           .

@@ -23,7 +23,7 @@ const schema = new mongoose.Schema(
     status: {type: String, enum: BILL_STATUSES, default: 'open', index: true},
     sign: {
       _id: false,
-      method: {type: String, enum: ['pin', 'esign']},
+      method: {type: String, enum: ['pin', 'aadhaar', 'esign']}, // pin: the PIN and birth date
       at: Date,
       docId: String, // Digio's document id for an Aadhaar eSign
       docToken: String,

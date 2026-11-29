@@ -124,7 +124,7 @@ export const PRODUCT_DETAILS = {
       },
       {
         title: 'Monthly bill, signed',
-        body: 'Signed with your PIN, or Aadhaar eSign with an e-stamp on Digio for big amounts.',
+        body: 'Signed with your Bharat ID PIN and birth date, or Aadhaar eSign with an e-stamp on Digio for big amounts.',
       },
       {
         title: 'Wallet, then bank',

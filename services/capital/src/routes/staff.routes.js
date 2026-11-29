@@ -186,6 +186,7 @@ staffRoutes.put(
       graceDays: z.number().int().min(3).max(5),
       esignAbove: paise,
       agreementFee: paise,
+      aadhaarAbove: paise,
       defaultAfterDays: z.number().int().min(1).max(90),
       maxLimit: paise,
       stageLimits: z.array(paise).length(5),

@@ -7,7 +7,7 @@ import {config, insurerOn, mandateOn} from '../config.js';
 import {checkEsign, documentOf, signWithPin, startEsign} from '../lib/bills.js';
 import {collectOne} from '../lib/collect.js';
 import {createMandate, mandateStatus} from '../lib/digio.js';
-import {checkPin} from '../lib/money.js';
+import {confirm, needsAadhaar, startAadhaar} from '../lib/approve.js';
 import {refresh, takeLimit} from '../lib/profile.js';
 import {Bill} from '../models/Bill.js';
 import {Entry} from '../models/Entry.js';
@@ -24,6 +24,9 @@ import {settings} from '../models/Settings.js';
 export const meRoutes = Router();
 
 const pin = z.string().regex(/^\d{6}$/, 'Enter your 6-digit Bharat ID PIN');
+const dob = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter your date of birth');
+// Proof of the Bharat ID: the PIN and birth date, or (for big amounts) an Aadhaar OTP check opened before.
+const proof = {pin: pin.optional(), dob: dob.optional()};
 export const lendingOpen = () => {
   if (!config.lendingOn) throw new ApiError(503, 'CAPITAL_OFF', 'Pirento Capital is not open for udhar yet');
 };
@@ -32,26 +35,25 @@ export const lendingOpen = () => {
 meRoutes.get('/me', async (req, res) => {
   const userId = req.user.sub;
   await settlePending(userId);
-  const [profile, entries, bills, links, loans, mandate, insurance, merchant, s, agreement, agreements] =
-    await Promise.all([
-      refresh(userId),
-      Entry.find({customerId: userId}).sort({createdAt: -1}).limit(100).lean(),
-      Bill.find({$or: [{customerId: userId}, {payeeId: userId}]})
-        .sort({createdAt: -1})
-        .limit(60)
-        .lean(),
-      Link.find({customerId: userId, status: 'active'}).lean(),
-      Loan.find({$or: [{lenderId: userId}, {borrowerId: userId}]})
-        .sort({createdAt: -1})
-        .limit(60)
-        .lean(),
-      Mandate.findOne({userId}, {token: 0}).lean(),
-      Insurance.find({userId}).sort({createdAt: -1}).limit(20).lean(),
-      Merchant.findOne({userId}).lean(),
-      settings(),
-      activeAgreement(userId),
-      Agreement.find({userId, status: 'signed'}, {sign: 0}).sort({startsAt: -1}).limit(10).lean(),
-    ]);
+  const [profile, entries, bills, links, loans, mandate, insurance, s, agreement, agreements] = await Promise.all([
+    refresh(userId),
+    Entry.find({customerId: userId}).sort({createdAt: -1}).limit(100).lean(),
+    // A person's own: what they owe, and P2P udhar paid back to them. A shop's settlements are in its console.
+    Bill.find({$or: [{customerId: userId}, {payeeId: userId, kind: 'p2p'}]})
+      .sort({createdAt: -1})
+      .limit(60)
+      .lean(),
+    Link.find({customerId: userId, status: 'active'}).lean(),
+    Loan.find({$or: [{lenderId: userId}, {borrowerId: userId}]})
+      .sort({createdAt: -1})
+      .limit(60)
+      .lean(),
+    Mandate.findOne({userId}, {token: 0}).lean(),
+    Insurance.find({userId}).sort({createdAt: -1}).limit(20).lean(),
+    settings(),
+    activeAgreement(userId),
+    Agreement.find({userId, status: 'signed'}, {sign: 0}).sort({startsAt: -1}).limit(10).lean(),
+  ]);
   const shopIds = [...new Set([...links.map((l) => l.merchantId), ...entries.map((e) => e.merchantId)])];
   const shops = Object.fromEntries(
     (await Merchant.find({_id: {$in: shopIds}}, {shopName: 1, city: 1}).lean()).map((m) => [String(m._id), m]),
@@ -73,10 +75,10 @@ meRoutes.get('/me', async (req, res) => {
       agreement,
       agreements,
       canSign: canRenew(agreement, profile.limit),
-      merchant,
       settings: {
         esignAbove: s.esignAbove,
         agreementFee: s.agreementFee,
+        aadhaarAbove: s.aadhaarAbove,
         graceDays: s.graceDays,
         feeBps: s.feeBps,
         flatFee: s.flatFee,
@@ -85,10 +87,10 @@ meRoutes.get('/me', async (req, res) => {
   });
 });
 
-/** Approve (with the PIN) or decline an entry a shop added. Approving takes the limit atomically. */
+/** Approve (with the Bharat ID) or decline an entry a shop added. Approving takes the limit atomically. */
 meRoutes.post(
   '/entries/:id/decide',
-  validate(z.object({decision: z.enum(['approve', 'decline']), pin: pin.optional()})),
+  validate(z.object({decision: z.enum(['approve', 'decline']), ...proof})),
   async (req, res) => {
     lendingOpen();
     const userId = req.user.sub;
@@ -98,8 +100,7 @@ meRoutes.post(
       await Entry.updateOne({_id: entry._id, status: 'pending'}, {$set: {status: 'declined'}});
       return res.json({data: {status: 'declined'}});
     }
-    if (!req.body.pin) throw badInput('Enter your Bharat ID PIN to approve');
-    await checkPin(userId, req.body.pin);
+    await confirm(userId, req.body, entry.amount, `entry-${entry._id}`);
     // Claimed first, so two taps never take the limit twice; the limit failing puts it back.
     const claimed = await Entry.updateOne(
       {_id: entry._id, status: 'pending'},
@@ -132,8 +133,8 @@ meRoutes.get('/bills/:id', async (req, res) => {
   res.json({data: {bill, lines}});
 });
 
-meRoutes.post('/bills/:id/sign', validate(z.object({pin})), async (req, res) => {
-  await signWithPin(await ownBill(req), req.user.sub, req.body.pin);
+meRoutes.post('/bills/:id/sign', validate(z.object(proof)), async (req, res) => {
+  await signWithPin(await ownBill(req), req.user.sub, req.body);
   res.json({data: {status: 'signed'}});
 });
 
@@ -203,8 +204,8 @@ meRoutes.get('/insurance/quote', async (req, res) => {
 });
 
 /** Buys the quoted cover: the premium from the wallet, confirmed with the Bharat ID PIN. */
-meRoutes.post('/insurance', validate(z.object({quoteId: z.string().min(1).max(80), pin})), async (req, res) => {
-  await checkPin(req.user.sub, req.body.pin);
+meRoutes.post('/insurance', validate(z.object({quoteId: z.string().min(1).max(80), pin, dob})), async (req, res) => {
+  await confirm(req.user.sub, req.body, 0, 'insurance');
   const policy = await buy(req.user.sub, req.body.quoteId);
   res.status(policy.status === 'active' ? 201 : 202).json({data: policy});
 });
@@ -237,3 +238,23 @@ meRoutes.post('/agreement', async (req, res) => {
 meRoutes.post('/agreement/check', async (req, res) => {
   res.json({data: {signed: Boolean(await checkAgreement(req.user.sub))}});
 });
+
+/** Opens the Aadhaar OTP for one big approval: an entry, a P2P offer, or a bill, of the person's own. */
+meRoutes.post(
+  '/approvals/aadhaar',
+  validate(z.object({kind: z.enum(['entry', 'p2p', 'bill']), id: z.string().max(40)})),
+  async (req, res) => {
+    const userId = req.user.sub;
+    const {kind, id} = req.body;
+    const find = {
+      entry: () => Entry.findOne({_id: id, customerId: userId, status: 'pending'}).lean(),
+      p2p: () => Loan.findOne({_id: id, borrowerId: userId, status: 'offered'}).lean(),
+      bill: () => Bill.findOne({_id: id, customerId: userId, status: 'open'}).lean(),
+    }[kind];
+    const thing = await find().catch(() => null);
+    if (!thing) throw notFound('Nothing of yours waits for approval with this id');
+    if (!(await needsAadhaar(thing.amount ?? thing.total)))
+      throw badInput('This is approved with your PIN and date of birth');
+    res.json({data: await startAadhaar(userId, `${kind}-${id}`)});
+  },
+);
