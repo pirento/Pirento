@@ -12,7 +12,8 @@ const quiet = {dashboard: true, email: true, sms: false, whatsapp: false};
 
 /**
  * `important`: about money, identity or safety; a person cannot switch its email or SMS off (WhatsApp always needs
- * their opt-in). `staff`: goes to the team, not customers. `sample` fills the previews in admin.
+ * their opt-in). `staff`: goes to the team, not customers. `system`: sent on fixed channels by the flow itself (see
+ * below). `sample` fills the previews in admin.
  */
 export const NOTICE_EVENTS = [
   {
@@ -217,6 +218,61 @@ export const NOTICE_EVENTS = [
     channels: quiet,
     staff: true,
     sample: {brand: 'Pirento admin', label: 'Ticket #10000041', big: 'Assigned to you', note: 'From boss@pirento.com.'},
+  },
+  {
+    id: 'announcement',
+    product: 'pirento',
+    title: 'Announcement to everyone',
+    channels: quiet,
+    sample: {brand: 'Pirento', label: 'News', big: 'Pirento Green is open', note: 'Plant trees and earn credits.'},
+  },
+  // System messages: sent on the channels the flow needs (a password, a sign-in link, a nominee's text), to people
+  // who may have no account. Admin cannot switch them off; they are logged like every other notice.
+  {
+    id: 'account.security',
+    product: 'pirento',
+    title: 'Account details asked for (user ID reminder)',
+    channels: {dashboard: false, email: true, sms: false, whatsapp: false},
+    important: true,
+    system: true,
+    sample: {brand: 'Pirento', label: 'Your user ID', big: 'asha.verma', note: 'Sign in with this user ID.'},
+  },
+  {
+    id: 'business.account',
+    product: 'bharat-id',
+    title: 'Bharat ID for Business sign-in details',
+    channels: {dashboard: false, email: true, sms: false, whatsapp: false},
+    important: true,
+    system: true,
+    sample: {
+      brand: 'Bharat ID for Business',
+      label: 'Your user ID',
+      big: 'acme.bank',
+      note: 'Sign in and change the password.',
+    },
+  },
+  {
+    id: 'bharat-id.continue',
+    product: 'bharat-id',
+    title: 'Link to finish a Bharat ID application',
+    channels: {dashboard: false, email: true, sms: true, whatsapp: false},
+    important: true,
+    system: true,
+    sample: {brand: 'Bharat ID', label: 'Your application', big: 'Continue', note: 'Finish your video KYC and eSign.'},
+  },
+  {
+    id: 'vault.release',
+    product: 'vault',
+    title: 'Vault released to a nominee',
+    channels: {dashboard: false, email: false, sms: true, whatsapp: false},
+    important: true,
+    system: true,
+    sample: {
+      brand: 'Pirento Vault',
+      label: 'You are a nominee',
+      big: 'Open what was left for you',
+      note: 'A code goes to this mobile.',
+    },
   },
   {
     id: 'general',

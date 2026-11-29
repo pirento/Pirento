@@ -12,6 +12,7 @@ import {useSession} from '../../lib/api/session';
 import {useApi} from '../../lib/api/useApi';
 import {formatDate, inr} from '../../lib/format';
 import {selectCls} from '../learning/Pipeline';
+import {AiLearning} from './AiLearning';
 import {AiTool} from '../ai/AiTool';
 
 async function save(fn, setNote, done) {
@@ -356,6 +357,7 @@ const TABS = {
   story: 'Foundation story',
   knowledge: 'Knowledge',
   feedback: 'Rated answers',
+  learning: 'Learning',
   plans: 'Plans',
 };
 
@@ -385,6 +387,7 @@ export function AiAdmin() {
       )}
       {tab === 'knowledge' && <Knowledge />}
       {tab === 'feedback' && <Feedback />}
+      {tab === 'learning' && <AiLearning />}
       {tab === 'plans' && <Plans canEdit={canEdit} />}
     </div>
   );

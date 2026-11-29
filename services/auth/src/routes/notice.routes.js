@@ -1,11 +1,23 @@
 // Admin → Notifications (superadmins): every event with the channels it goes on, a preview of how it reads on each,
-// which channels are set up on this server, the delivery log, and a test notice to yourself.
+// which channels are set up on this server, the delivery log, a test notice to yourself, and broadcasts: one
+// announcement to every customer or every staff member.
 import {Router} from 'express';
 import {z} from 'zod';
 import {NOTICE_CHANNELS, NOTICE_EVENTS, renderNotice} from '@pirento/shared';
-import {ACCESS, audit, notFound, requireAuth, requireRole, validate, whatsappNumber} from '@pirento/shared/server';
+import {
+  ACCESS,
+  STAFF,
+  audit,
+  conflict,
+  notFound,
+  requireAuth,
+  requireRole,
+  validate,
+  whatsappNumber,
+} from '@pirento/shared/server';
 import {NoticeDelivery} from '../models/NoticeDelivery.js';
 import {NoticeSetting} from '../models/NoticeSetting.js';
+import {Broadcast} from '../models/Broadcast.js';
 import {User} from '../models/User.js';
 import {WA_TEMPLATE, channelReady, deliver, eventSettings, forgetSettings} from '../lib/notices.js';
 
@@ -28,7 +40,9 @@ noticeRoutes.put(
   '/staff/notices/:event',
   validate(z.object({channels: z.object(Object.fromEntries(NOTICE_CHANNELS.map((c) => [c, z.boolean()])))})),
   async (req, res) => {
-    if (!NOTICE_EVENTS.some((e) => e.id === req.params.event)) throw notFound('No such notification');
+    const event = NOTICE_EVENTS.find((e) => e.id === req.params.event);
+    if (!event) throw notFound('No such notification');
+    if (event.system) throw conflict('SYSTEM', 'This message goes on fixed channels and cannot be changed');
     await NoticeSetting.findOneAndUpdate(
       {_id: req.params.event},
       {$set: {channels: req.body.channels, updatedBy: req.user.email}},
@@ -65,3 +79,67 @@ noticeRoutes.post('/staff/notices/:event/test', async (req, res) => {
   const {route} = await deliver(me, {...event.sample, userId: String(me._id), event: event.id, link: '/dashboard'});
   res.json({data: {route}});
 });
+
+// ── Broadcast: one announcement to every customer or every staff member ─
+
+const AUDIENCE = {
+  customers: {role: 'customer', suspended: {$ne: true}, email: {$not: /\.invalid$/}},
+  staff: {role: {$in: STAFF}, suspended: {$ne: true}},
+};
+
+/** Sends one announcement to each person in turn, through the usual channels and choices; progress is saved. */
+async function sendBroadcast(b) {
+  let sent = 0;
+  try {
+    for await (const user of User.find(AUDIENCE[b.audience]).cursor()) {
+      await deliver(user, {
+        userId: String(user._id),
+        event: 'announcement',
+        brand: 'Pirento',
+        label: b.label,
+        big: b.big,
+        note: b.note,
+        link: b.link,
+      }).catch((err) => console.error('broadcast', err.message));
+      if (++sent % 50 === 0) await Broadcast.updateOne({_id: b._id}, {$set: {sent}});
+    }
+    await Broadcast.updateOne({_id: b._id}, {$set: {sent, status: 'done'}});
+  } catch (err) {
+    await Broadcast.updateOne({_id: b._id}, {$set: {sent, status: 'failed', error: String(err.message).slice(0, 200)}});
+  }
+}
+
+noticeRoutes.get('/staff/notices/broadcasts', async (_req, res) => {
+  res.json({data: await Broadcast.find().sort({createdAt: -1}).limit(20).lean()});
+});
+
+noticeRoutes.post(
+  '/staff/notices/broadcasts',
+  validate(
+    z.object({
+      audience: z.enum(['customers', 'staff']),
+      label: z.string().trim().min(2).max(80),
+      big: z.string().trim().min(2).max(80),
+      note: z.string().trim().min(2).max(600),
+      link: z
+        .string()
+        .trim()
+        .regex(/^(\/[\w\-/?=&.#]*|https:\/\/\S+)?$/, 'A path on the site, or an https link')
+        .max(300)
+        .default(''),
+    }),
+  ),
+  async (req, res) => {
+    const total = await User.countDocuments(AUDIENCE[req.body.audience]);
+    let b;
+    try {
+      b = await Broadcast.create({...req.body, total, by: req.user.email});
+    } catch (err) {
+      if (err.code === 11000) throw conflict('BUSY', 'Another announcement is still being sent');
+      throw err;
+    }
+    audit(req, 'notice.broadcast', req.body.audience, `${req.body.big} → ${total}`);
+    sendBroadcast(b); // in the background; the list shows its progress
+    res.status(201).json({data: b});
+  },
+);

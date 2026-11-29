@@ -196,9 +196,14 @@ staffRoutes.post('/staff/cases/:id/release', requireRole(...ACCESS.vaultRelease)
   const done = await Legacy.updateOne({_id: plan._id, stage: 'verified'}, {$set: {stage: 'released', release, claims}});
   if (!done.modifiedCount) throw conflict('WRONG_STAGE', 'Verify the death certificate first');
   const link = `${config.siteUrl}/vault/release/${token}`;
-  await callService(config.authUrl, '/internal/sms', {
+  await callService(config.authUrl, '/internal/notify-to', {
     phone: `+91${contacts.nominee.mobile}`,
-    text: `Pirento Vault: ${contacts.name} named you as nominee. Open what was left for you (a code goes to this mobile): ${link}`,
+    event: 'vault.release',
+    brand: 'Pirento Vault',
+    label: 'You are a nominee',
+    big: 'Open what was left for you',
+    note: `${contacts.name} named you as nominee. A code goes to this mobile when you open it.`,
+    link,
   }).catch((err) => console.error('release sms', err.message));
   await logAction(plan.userId, 'released', {by: 'staff'});
   await audit(req, 'vault.release', String(plan._id));

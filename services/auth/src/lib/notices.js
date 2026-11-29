@@ -85,3 +85,46 @@ export async function deliver(user, row) {
   log(rows);
   return {notice, route};
 }
+
+const maskTo = ({email, phone}) =>
+  [email && `${email.slice(0, 2)}•••@${email.split('@')[1] ?? ''}`, phone && `+91 ••••• •${String(phone).slice(-4)}`]
+    .filter(Boolean)
+    .join(' · ');
+
+/**
+ * A system message on fixed channels, to an address or mobile that may have no account (a business's first
+ * password, a sign-in link, a nominee's text): rendered like every notice and logged in the same delivery log.
+ * `strict` throws when a channel fails, for flows that must undo themselves (a new account whose password email
+ * did not go). Returns which channels went.
+ */
+export async function sendDirect(to, row, {channels, strict = false} = {}) {
+  const event = noticeEvent(row.event);
+  const use = channels ?? NOTICE_CHANNELS.filter((c) => c !== 'dashboard' && event.channels[c]);
+  const r = renderNotice(row, (process.env.SITE_URL ?? 'https://pirento.com').replace(/\/$/, ''));
+  const sends = {
+    email: to.email && (() => sendNoticeEmail(to.email, r.dashboard)),
+    sms: to.phone && (() => sendSms(to.phone, r.sms)),
+    whatsapp: to.phone && (() => sendWhatsApp(to.phone, {template: WA_TEMPLATE(), params: r.whatsapp.template})),
+  };
+  const base = {userId: to.userId, event: event.id, to: maskTo(to)};
+  const rows = [];
+  const sent = {};
+  let failure;
+  for (const channel of use) {
+    if (!sends[channel]) {
+      rows.push({...base, channel, status: 'skipped', reason: 'no address for this channel'});
+      continue;
+    }
+    try {
+      const ref = await sends[channel]();
+      sent[channel] = true;
+      rows.push({...base, channel, status: 'sent', ref: typeof ref === 'string' ? ref : ''});
+    } catch (err) {
+      failure ??= err;
+      rows.push({...base, channel, status: 'failed', reason: String(err.message).slice(0, 200)});
+    }
+  }
+  log(rows);
+  if (strict && failure) throw failure;
+  return sent;
+}

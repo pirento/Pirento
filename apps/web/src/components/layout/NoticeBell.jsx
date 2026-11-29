@@ -70,7 +70,7 @@ export function NoticeBell({align = 'left'}) {
             onClick={() => setOpen(false)}
             className="mt-1 block rounded-[14px] px-3 py-3 text-sm underline underline-offset-4 hover:bg-stone"
           >
-            See all, and choose email, SMS and WhatsApp
+            All notifications, channels and WhatsApp
           </Link>
         </div>
       )}

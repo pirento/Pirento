@@ -4328,6 +4328,126 @@ check(
     body: {bot: true, ai: true, greeting: '', dailyAi: 30},
   });
 }
+// ── Pirento AI learns; every message goes through one centre ────────────
+{
+  const tok = gIn.token;
+  const until = async (fn, tries = 40) => {
+    for (let i = 0; i < tries; i++) {
+      const v = await fn();
+      if (v) return v;
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    return null;
+  };
+  const correction = (body, token = boss) =>
+    call('/ai/staff/ai/learning/correction', {method: 'POST', token, body: {scope: 'ticketReply', ...body}});
+  check('a customer cannot teach the AI', (await correction({input: 'x', draft: 'a', final: 'b'}, tok)).status === 403);
+  check(
+    'a draft sent as it was teaches nothing',
+    (await correction({input: 'Where is my GST?', draft: 'Filed today.', final: ' filed today. '})).data?.kept ===
+      false,
+  );
+  check(
+    'the team’s changed draft is kept as a proposed example',
+    (await correction({input: 'Where is my GST?', draft: 'It is pending.', final: 'Filed today; ARN by email.'})).data
+      ?.kept === true,
+  );
+  const proposed = (await call('/ai/staff/ai/learning?status=proposed', {token: boss})).data;
+  const ex = proposed?.lessons.find((l) => l.source === 'correction' && l.output === 'Filed today; ARN by email.');
+  check(
+    'it waits for a person, with what the AI drafted',
+    ex?.type === 'example' &&
+      ex.scope === 'ticketReply' &&
+      /It is pending/.test(ex.why) &&
+      proposed.scopes.includes('chat'),
+    proposed?.lessons,
+  );
+  const approvedEx = (
+    await call(`/ai/staff/ai/learning/${ex?._id}`, {method: 'PATCH', token: boss, body: {status: 'approved'}})
+  ).data;
+  check(
+    'approved, drafts learn from it',
+    approvedEx?.status === 'approved' && approvedEx.decidedBy === 'boss@example.com',
+  );
+  const own = (
+    await call('/ai/staff/ai/learning', {
+      method: 'POST',
+      token: boss,
+      body: {scope: 'chat', type: 'note', title: 'GST filing time', text: 'GST registration takes 7 working days.'},
+    })
+  ).data;
+  check('the team writes a lesson of its own, in use at once', own?.status === 'approved' && own.source === 'staff');
+  const learning = (await call('/ai/staff/ai/learning?status=approved', {token: boss})).data;
+  check(
+    'approved lessons are counted',
+    learning?.counts.approved >= 2 && Array.isArray(learning.work),
+    learning?.counts,
+  );
+  check(
+    'the learning run needs the AI',
+    (await call('/ai/staff/ai/learning/run', {method: 'POST', token: boss})).status === 503,
+  );
+
+  check(
+    'system messages keep their channels',
+    (
+      await call('/auth/staff/notices/vault.release', {
+        method: 'PUT',
+        token: boss,
+        body: {channels: {dashboard: true, email: true, sms: false, whatsapp: true}},
+      })
+    ).status === 409,
+  );
+  const continueLog = (await call('/auth/staff/notices/log?event=bharat-id.continue', {token: boss})).data;
+  check(
+    'a continue link went through the centre and was logged, address masked',
+    continueLog?.items.some((r) => r.channel === 'email' && r.status === 'sent' && /•••@/.test(r.to)),
+    continueLog?.items.slice(0, 2),
+  );
+  const releaseLog = (await call('/auth/staff/notices/log?event=vault.release', {token: boss})).data;
+  check(
+    'the nominee’s text went through the centre too',
+    releaseLog?.items.some((r) => r.channel === 'sms' && r.status === 'sent' && /•••••/.test(r.to)),
+    releaseLog?.items.slice(0, 2),
+  );
+
+  check(
+    'only superadmins send announcements',
+    (
+      await call('/auth/staff/notices/broadcasts', {
+        method: 'POST',
+        token: tok,
+        body: {audience: 'staff', label: 'News', big: 'Hello', note: 'Hi'},
+      })
+    ).status === 403,
+  );
+  const b = (
+    await call('/auth/staff/notices/broadcasts', {
+      method: 'POST',
+      token: boss,
+      body: {
+        audience: 'staff',
+        label: 'Team news',
+        big: 'New shipping desk',
+        note: 'Parcels now ship by themselves.',
+        link: '/admin/shipments',
+      },
+    })
+  ).data;
+  check('an announcement starts', b?.status === 'running' && b.total >= 1, b);
+  const done = await until(async () =>
+    (await call('/auth/staff/notices/broadcasts', {token: boss})).data?.find(
+      (x) => x._id === b?._id && x.status === 'done',
+    ),
+  );
+  check('and reaches every staff member', done?.sent === b?.total, done);
+  check(
+    'it is in their bell',
+    (await call('/auth/me/notices', {token: boss})).data?.items.some(
+      (n) => n.event === 'announcement' && n.big === 'New shipping desk',
+    ),
+  );
+}
 const gReq2 = (await call('/auth/otp/checkout/request', {method: 'POST', body: guestBody})).data;
 const gAgain = (
   await call('/auth/otp/checkout/verify', {

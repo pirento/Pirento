@@ -1,35 +1,24 @@
-// /whatsapp: Pirento's WhatsApp number with a button and a QR to start a chat, what the bot can do (the shared menu),
+// Notifications → WhatsApp: Pirento's WhatsApp number with a button and a QR to start a chat, what the bot can do (the shared menu),
 // whether this account's mobile is linked, and whether notices come there.
-import {useRef} from 'react';
-import {Link} from 'react-router-dom';
+import {Link, Navigate} from 'react-router-dom';
 import {MessageCircle, ShieldCheck} from 'lucide-react';
 import {QRCodeSVG} from 'qrcode.react';
 import {WA_MENU} from '@pirento/shared';
-import {PageHero} from '../../components/PageHero';
 import {Label} from '../../components/ui/Heading';
 import {whatsappCopy as copy} from '../../data/site';
-import {useSignedIn} from '../auth/useSignedIn';
 import {useApi} from '../../lib/api/useApi';
-import {usePageMeta} from '../../lib/page';
-import {usePageMotion} from '../../lib/motion';
 
 // Pirento's WhatsApp Business number (the same as WHATSAPP_NUMBER on the server).
 const NUMBER = '919988556861';
 const shown = `+91 ${NUMBER.slice(2, 7)} ${NUMBER.slice(7)}`;
 
-export function WhatsApp() {
-  const {redirect, user} = useSignedIn();
-  const prefs = useApi(user ? '/auth/me/notice-prefs' : null);
-  const ref = useRef(null);
-  usePageMotion(ref, [Boolean(user)]);
-  usePageMeta({title: `${copy.title} — Pirento`});
-  if (redirect) return redirect;
-  if (!user) return <div className="min-h-dvh" />;
+export function WhatsAppPanel() {
+  const prefs = useApi('/auth/me/notice-prefs');
   const link = `https://wa.me/${NUMBER}?text=${encodeURIComponent(copy.firstMessage)}`;
   const p = prefs.data;
   return (
-    <div ref={ref} className="space-y-10">
-      <PageHero label="Pirento Ecosystem · WhatsApp" title={copy.title} intro={copy.intro} />
+    <div className="space-y-10">
+      <p className="max-w-2xl text-muted">{copy.intro}</p>
       <div className="grid gap-6 md:grid-cols-12">
         <div className="rounded-[22px] border border-rule p-6 md:col-span-7 md:p-8" data-reveal>
           <p className="text-sm text-muted">WhatsApp</p>
@@ -83,4 +72,9 @@ export function WhatsApp() {
       </div>
     </div>
   );
+}
+
+/** /whatsapp: an old address; WhatsApp now lives in Notifications. */
+export function WhatsApp() {
+  return <Navigate to="/notifications?tab=whatsapp" replace />;
 }

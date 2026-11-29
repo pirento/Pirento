@@ -1,5 +1,6 @@
 // Admin → Pirento AI: usage at a glance, the switch and free allowance and paid plans (superadmin), the knowledge
-// base the assistant answers from, answers people rated, and reply drafts for the support desk.
+// base the assistant answers from, answers people rated, reply drafts for the support desk, and Learning: how the AI
+// does on each kind of work and the lessons it learned, for the team to approve.
 import {Router} from 'express';
 import {z} from 'zod';
 import {
@@ -22,7 +23,11 @@ import {Settings, readSettings} from '../models/Settings.js';
 import {Subscription} from '../models/Subscription.js';
 import {Usage} from '../models/Usage.js';
 import {knowledgeText} from '../lib/knowledge.js';
-import {runJob} from '../lib/jobs.js';
+import {JOBS, runJob} from '../lib/jobs.js';
+import {indiaDay, recordCorrection, runLearning} from '../lib/learning.js';
+import {AiLog} from '../models/AiLog.js';
+import {LearnRun} from '../models/LearnRun.js';
+import {Lesson} from '../models/Lesson.js';
 import {today} from '../lib/usage.js';
 
 export const staffRoutes = Router();
@@ -186,3 +191,110 @@ staff.post('/insights', async (_req, res) => {
   if (!data) throw new ApiError(502, 'AI_NO_ANSWER', 'The AI gave no summary. Try again later.');
   res.json({data});
 });
+
+// ── Learning: how Pirento AI does, and the lessons it learned ───────────
+
+/** Each kind of work over the last 30 days (how often, how it ended, how fast), the ratings, and the lessons. */
+staff.get('/learning', async (req, res) => {
+  const since = new Date(Date.now() - 30 * 86_400_000);
+  const status = ['proposed', 'approved', 'rejected', 'retired'].includes(req.query.status)
+    ? req.query.status
+    : 'proposed';
+  const [work, ratings, lessons, counts, runs] = await Promise.all([
+    AiLog.aggregate([
+      {$match: {createdAt: {$gte: since}}},
+      {
+        $group: {
+          _id: '$kind',
+          total: {$sum: 1},
+          ok: {$sum: {$cond: [{$eq: ['$outcome', 'ok']}, 1, 0]}},
+          ms: {$avg: '$ms'},
+          tokens: {$sum: {$add: [{$ifNull: ['$tokensIn', 0]}, {$ifNull: ['$tokensOut', 0]}]}},
+        },
+      },
+      {$sort: {total: -1}},
+    ]),
+    Feedback.aggregate([{$match: {createdAt: {$gte: since}}}, {$group: {_id: '$rating', n: {$sum: 1}}}]),
+    Lesson.find({status}, {userId: 0}).sort({createdAt: -1}).limit(100).lean(),
+    Lesson.aggregate([{$group: {_id: '$status', n: {$sum: 1}}}]),
+    LearnRun.find().sort({_id: -1}).limit(7).lean(),
+  ]);
+  res.json({
+    data: {
+      work: work.map((w) => ({kind: w._id, total: w.total, ok: w.ok, ms: Math.round(w.ms ?? 0), tokens: w.tokens})),
+      ratings: Object.fromEntries(ratings.map((r) => [r._id, r.n])),
+      lessons,
+      counts: Object.fromEntries(counts.map((c) => [c._id, c.n])),
+      runs,
+      scopes: ['chat', ...Object.keys(JOBS).filter((k) => k !== 'learn')],
+    },
+  });
+});
+
+/** Runs today's learning now (again, if it already ran). */
+staff.post('/learning/run', async (req, res) => {
+  if (!config.enabled) throw new ApiError(503, 'AI_UNAVAILABLE', 'Pirento AI is not switched on yet');
+  const run = await runLearning(runJob, new Date(), {force: true});
+  audit(req, 'ai.learning.run', indiaDay(), String(run?.proposed ?? 0));
+  res.json({data: run});
+});
+
+const lessonBody = z.object({
+  scope: z.string().trim().min(1).max(40),
+  type: z.enum(['note', 'example']),
+  title: z.string().trim().min(3).max(160),
+  text: z.string().trim().max(4000).default(''),
+  input: z.string().trim().max(3000).default(''),
+  output: z.string().trim().max(3000).default(''),
+});
+
+/** A lesson written by the team: approved at once. */
+staff.post('/learning', validate(lessonBody), async (req, res) => {
+  const lesson = await Lesson.create({
+    ...req.body,
+    source: 'staff',
+    status: 'approved',
+    by: req.user.email,
+    decidedBy: req.user.email,
+    decidedAt: new Date(),
+  });
+  audit(req, 'ai.lesson.add', lesson.title);
+  res.status(201).json({data: lesson});
+});
+
+/** Approve, reject or retire a lesson, editing its words on the way. */
+staff.patch(
+  '/learning/:id',
+  validate(lessonBody.partial().extend({status: z.enum(['approved', 'rejected', 'retired'])})),
+  async (req, res) => {
+    const lesson = isId(req.params.id) && (await Lesson.findById(req.params.id));
+    if (!lesson) throw notFound('No such lesson');
+    lesson.set({...req.body, decidedBy: req.user.email, decidedAt: new Date()});
+    await lesson.save();
+    audit(req, `ai.lesson.${req.body.status}`, lesson.title);
+    res.json({data: lesson});
+  },
+);
+
+/**
+ * The team sent a reply after asking Pirento AI for a draft: when they changed it, their version is kept as a
+ * proposed example, so drafts learn from the team. Support and WhatsApp replies call this.
+ */
+staffRoutes.post(
+  '/staff/ai/learning/correction',
+  requireAuth,
+  requireRole(...ACCESS.support),
+  validate(
+    z.object({
+      scope: z.enum(['ticketReply']),
+      input: z.string().max(3000),
+      draft: z.string().max(4000),
+      final: z.string().max(4000),
+      userId: z.string().max(40).optional(),
+    }),
+  ),
+  async (req, res) => {
+    const lesson = await recordCorrection({...req.body, by: req.user.email});
+    res.json({data: {kept: Boolean(lesson)}});
+  },
+);

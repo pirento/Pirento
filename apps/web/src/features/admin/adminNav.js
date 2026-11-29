@@ -22,7 +22,6 @@ import {
   ScrollText,
   ReceiptText,
   BellRing,
-  MessageCircle,
   Truck,
   SlidersHorizontal,
   TicketPercent,
@@ -135,15 +134,6 @@ export const ADMIN_SECTIONS = [
     icon: Mail,
     roles: ['support', 'staff', 'superadmin'], // ACCESS.support
     intro: 'Messages from the contact form on every site. Reply by email or phone, then mark them handled.',
-  },
-  {
-    id: 'whatsapp',
-    group: 'Work',
-    label: 'WhatsApp',
-    icon: MessageCircle,
-    roles: ['support', 'staff', 'superadmin'], // ACCESS.whatsapp
-    intro:
-      'Chats on Pirento’s WhatsApp number. The bot and Pirento AI answer from each person’s own account; a person takes over when asked, with the chat’s ticket.',
   },
   {
     id: 'invoices',
@@ -309,12 +299,12 @@ export const ADMIN_SECTIONS = [
   },
   {
     id: 'notifications',
-    group: 'Settings',
+    group: 'Work',
     label: 'Notifications',
     icon: BellRing,
-    roles: SUPER, // ACCESS.notices
+    roles: ['support', 'staff', 'superadmin'], // ACCESS.whatsapp; channels, log and broadcasts: ACCESS.notices
     intro:
-      'Every notification Pirento sends: which channels it goes on (dashboard, email, SMS, WhatsApp), how it reads on each, a test to yourself, and the delivery log.',
+      'Everything Pirento sends, in one place: each notification’s channels (dashboard, email, SMS, WhatsApp) and how it reads, the delivery log, announcements, and the WhatsApp chats with the bot and Pirento AI.',
   },
   {
     id: 'settings',

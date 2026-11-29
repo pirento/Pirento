@@ -1,7 +1,8 @@
-// /notifications: where Pirento reaches this person (dashboard, email, SMS, WhatsApp), products to keep quiet, and
-// everything sent to them, with a link to what each notice is about.
+// /notifications: every message for this person in one place. Inbox (everything sent to them, each linking to what
+// it is about), Channels (dashboard, email, SMS, WhatsApp, and products to keep quiet) and WhatsApp (the number,
+// what the bot does there, and whether this account is linked).
 import {useEffect, useRef, useState} from 'react';
-import {Link} from 'react-router-dom';
+import {Link, useSearchParams} from 'react-router-dom';
 import {Bell} from 'lucide-react';
 import {PRODUCTS} from '@pirento/shared';
 import {PageHero} from '../../components/PageHero';
@@ -14,6 +15,7 @@ import {useApi} from '../../lib/api/useApi';
 import {formatDate} from '../../lib/format';
 import {usePageMeta} from '../../lib/page';
 import {usePageMotion} from '../../lib/motion';
+import {WhatsAppPanel} from './WhatsAppPage';
 
 const MUTABLE = PRODUCTS.map((p) => ({slug: p.slug, name: p.name}));
 
@@ -104,7 +106,7 @@ function History() {
   }, [page.data, before]);
   return (
     <div className="rounded-[22px] border border-rule p-6 md:p-8" data-reveal>
-      <Label n={2}>{copy.history}</Label>
+      <Label n={1}>{copy.history}</Label>
       {page.data && items.length === 0 && <p className="body mt-6">{copy.empty}</p>}
       <ul className="mt-4">
         {items.map((n) => {
@@ -150,18 +152,40 @@ function History() {
   );
 }
 
+const TABS = [
+  ['inbox', 'Inbox'],
+  ['channels', 'Channels'],
+  ['whatsapp', 'WhatsApp'],
+];
+
 export function Notifications() {
   const {redirect, user} = useSignedIn();
+  const [params, setParams] = useSearchParams();
+  const tab = TABS.some(([id]) => id === params.get('tab')) ? params.get('tab') : 'inbox';
   const ref = useRef(null);
-  usePageMotion(ref, [Boolean(user)]);
+  usePageMotion(ref, [Boolean(user), tab]);
   usePageMeta({title: `${copy.title} — Pirento`});
   if (redirect) return redirect;
   if (!user) return <div className="min-h-dvh" />;
   return (
     <div ref={ref} className="space-y-10">
       <PageHero label="Pirento Ecosystem · Account" title={copy.title} intro={copy.intro} />
-      <Choices />
-      <History />
+      <div className="flex flex-wrap gap-2" role="tablist">
+        {TABS.map(([id, label]) => (
+          <button
+            key={id}
+            role="tab"
+            aria-selected={tab === id}
+            onClick={() => setParams(id === 'inbox' ? {} : {tab: id})}
+            className={`rounded-full border px-4 py-2 text-sm ${tab === id ? 'border-ink bg-ink text-paper' : 'border-rule hover:border-ink'}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {tab === 'inbox' && <History />}
+      {tab === 'channels' && <Choices />}
+      {tab === 'whatsapp' && <WhatsAppPanel />}
     </div>
   );
 }

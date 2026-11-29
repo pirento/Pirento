@@ -13,6 +13,7 @@ export const NoticeDelivery = mongoose.model(
       status: {type: String, enum: ['sent', 'skipped', 'failed']},
       reason: {type: String, maxlength: 200},
       ref: String, // the provider's message id
+      to: String, // for someone with no account: the address or mobile, masked
     },
     {timestamps: true},
   )

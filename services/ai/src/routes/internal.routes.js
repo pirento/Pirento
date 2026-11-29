@@ -8,6 +8,8 @@ import {Usage} from '../models/Usage.js';
 import {Feedback} from '../models/Feedback.js';
 import {Subscription} from '../models/Subscription.js';
 import {Memory} from '../models/Memory.js';
+import {AiLog} from '../models/AiLog.js';
+import {Lesson} from '../models/Lesson.js';
 import {JOBS, runJob} from '../lib/jobs.js';
 import {streamReply} from '../lib/claude.js';
 import {knowledgeText} from '../lib/knowledge.js';
@@ -23,6 +25,8 @@ internalRoutes.post('/internal/forget', validate(z.object({userId: z.string().mi
     Feedback.deleteMany({userId}),
     Subscription.deleteMany({userId}),
     Memory.deleteMany({userId}),
+    AiLog.deleteMany({userId}),
+    Lesson.deleteMany({userId}),
   ]);
   res.json({data: {forgotten: true}});
 });

@@ -1,10 +1,14 @@
-// Admin → Notifications (superadmins): which channels each event goes on, a preview of how it reads on the dashboard,
-// in email, SMS and WhatsApp, a test to yourself, which channels are set up, and the delivery log.
+// Admin → Notifications: everything Pirento sends, in one section. Superadmins set which channels each event goes on
+// (with a preview of how it reads on the dashboard, in email, SMS and WhatsApp, and a test to themselves), read the
+// delivery log and send announcements; the support team works the WhatsApp chats here too.
 import {useState} from 'react';
 import {useSearchParams} from 'react-router-dom';
 import {Send} from 'lucide-react';
 import {CHANNEL_NAMES, NOTICE_CHANNELS, getProduct} from '@pirento/shared';
 import {Button} from '../../components/ui/Button';
+import {Field} from '../../components/ui/Field';
+import {TextArea} from '../../components/ui/TextArea';
+import {WhatsAppInbox, WhatsAppSettings} from './WhatsAppAdmin';
 import {Tag} from '../../components/ui/Tag';
 import {api} from '../../lib/api/client';
 import {useApi} from '../../lib/api/useApi';
@@ -84,7 +88,8 @@ function EventRow({e, ready, onSaved}) {
       <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-4 py-4 [&::-webkit-details-marker]:hidden">
         <span className="min-w-0">
           <span className="block font-medium">
-            {e.title} {e.important && <Tag tone="rule">Important</Tag>} {e.staff && <Tag tone="rule">Staff</Tag>}
+            {e.title} {e.important && <Tag tone="rule">Important</Tag>} {e.staff && <Tag tone="rule">Staff</Tag>}{' '}
+            {e.system && <Tag tone="rule">System · fixed channels</Tag>}
           </span>
           <span className="block font-mono text-xs text-muted">{e.id}</span>
         </span>
@@ -95,6 +100,7 @@ function EventRow({e, ready, onSaved}) {
                 type="checkbox"
                 className="size-4"
                 checked={Boolean(channels[c])}
+                disabled={e.system}
                 onChange={(x) => save({...channels, [c]: x.target.checked})}
               />
               {CHANNEL_NAMES[c]}
@@ -211,28 +217,123 @@ function Log() {
   );
 }
 
-export function NoticesAdmin() {
+/** One announcement to every customer or every staff member, on the "announcement" event's channels. */
+function Broadcast() {
+  const list = useApi('/auth/staff/notices/broadcasts');
+  const empty = {audience: 'customers', label: '', big: '', note: '', link: ''};
+  const [f, setF] = useState(empty);
+  const [msg, setMsg] = useState('');
+  const set = (k) => (e) => setF({...f, [k]: e.target.value});
+  const send = async (e) => {
+    e.preventDefault();
+    if (!confirm(`Send this to every ${f.audience === 'staff' ? 'staff member' : 'customer'}?`)) return;
+    setMsg('');
+    try {
+      const b = await api('/auth/staff/notices/broadcasts', {method: 'POST', body: f});
+      setMsg(`Sending to ${b.total}.`);
+      setF(empty);
+      list.reload();
+    } catch (err) {
+      setMsg(`⚠ ${err.message}`);
+    }
+  };
+  return (
+    <div className="space-y-8">
+      <form onSubmit={send} noValidate className="grid gap-4 rounded-[22px] border border-rule p-6 sm:grid-cols-2">
+        <label className="block sm:col-span-2">
+          <span className="text-sm font-medium">To</span>
+          <select
+            value={f.audience}
+            onChange={set('audience')}
+            className="mt-2 block rounded-[14px] border border-rule bg-paper px-4 py-3"
+          >
+            <option value="customers">Every customer</option>
+            <option value="staff">Every staff member</option>
+          </select>
+        </label>
+        <Field label="Subject (e.g. News)" maxLength={80} value={f.label} onChange={set('label')} />
+        <Field label="Headline" maxLength={80} value={f.big} onChange={set('big')} />
+        <div className="sm:col-span-2">
+          <TextArea label="Details" rows={3} maxLength={600} value={f.note} onChange={set('note')} />
+        </div>
+        <Field
+          label="Link (a page like /green, optional)"
+          maxLength={300}
+          value={f.link}
+          onChange={set('link')}
+          required={false}
+        />
+        <p className="text-sm text-muted sm:col-span-2">
+          It goes on the channels set for “Announcement to everyone” and each person’s own choices; muted products and
+          WhatsApp without a yes are respected.
+        </p>
+        <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+          <Button type="submit" variant="primary" icon={Send}>
+            Send announcement
+          </Button>
+          {msg && (
+            <p role="status" className="text-sm">
+              {msg}
+            </p>
+          )}
+        </div>
+      </form>
+      <ul className="border-t border-rule text-sm">
+        {list.data?.map((b) => (
+          <li key={b._id} className="flex flex-wrap items-center gap-3 border-b border-rule py-3">
+            <span className="w-36 shrink-0 text-muted">{formatDate(b.createdAt)}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-medium">
+                {b.label}: {b.big}
+              </span>
+              <span className="block text-muted">
+                {b.audience} · {b.sent} of {b.total} · by {b.by}
+              </span>
+            </span>
+            <Tag tone={b.status === 'failed' ? 'accent' : 'rule'}>{b.status}</Tag>
+          </li>
+        ))}
+      </ul>
+      {list.data?.length === 0 && <p className="body">No announcements yet.</p>}
+    </div>
+  );
+}
+
+/**
+ * Every message Pirento sends, in one place: the events and their channels, the delivery log and announcements
+ * (superadmins), and the WhatsApp chats (the support team too) with the bot's settings.
+ */
+export function NoticesAdmin({me}) {
   const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') === 'log' ? 'log' : 'events';
+  const superadmin = me?.role === 'superadmin';
+  const tabs = [
+    superadmin && ['events', 'Notifications'],
+    ['chats', 'WhatsApp chats'],
+    superadmin && ['log', 'Delivery log'],
+    superadmin && ['broadcast', 'Broadcast'],
+    superadmin && ['whatsapp', 'WhatsApp settings'],
+  ].filter(Boolean);
+  const tab = tabs.some(([id]) => id === params.get('tab')) ? params.get('tab') : tabs[0][0];
   return (
     <div className="mt-8 space-y-8">
-      <div className="flex gap-2" role="tablist">
-        {[
-          ['events', 'Notifications'],
-          ['log', 'Delivery log'],
-        ].map(([id, label]) => (
+      <div className="flex flex-wrap gap-2" role="tablist">
+        {tabs.map(([id, label]) => (
           <button
             key={id}
             role="tab"
             aria-selected={tab === id}
-            onClick={() => setParams(id === 'log' ? {tab: id} : {})}
+            onClick={() => setParams({tab: id})}
             className={chip(tab === id)}
           >
             {label}
           </button>
         ))}
       </div>
-      {tab === 'log' ? <Log /> : <Events />}
+      {tab === 'events' && <Events />}
+      {tab === 'chats' && <WhatsAppInbox />}
+      {tab === 'log' && <Log />}
+      {tab === 'broadcast' && <Broadcast />}
+      {tab === 'whatsapp' && <WhatsAppSettings />}
     </div>
   );
 }

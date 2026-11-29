@@ -1,9 +1,9 @@
-// Admin → WhatsApp: the chats on Pirento's WhatsApp number. The bot (with Pirento AI) answers until a person asks
+// WhatsApp in admin → Notifications: the chats on Pirento's WhatsApp number. The bot (with Pirento AI) answers until a person asks
 // for the team or a staff member takes the chat; then the team replies here, with a Pirento AI draft if they want,
 // and can hand it back. Free text goes inside WhatsApp's 24-hour window; outside it the update template carries it.
 // Settings: the bot and its AI on or off, the greeting, and the daily AI answers per number.
 import {useEffect, useState} from 'react';
-import {Link, useSearchParams} from 'react-router-dom';
+import {Link} from 'react-router-dom';
 import {Bot, Send, Sparkles, UserRound} from 'lucide-react';
 import {Button} from '../../components/ui/Button';
 import {Field} from '../../components/ui/Field';
@@ -20,6 +20,7 @@ const masked = (wa) => `+${wa.slice(0, 2)} ••••• ${wa.slice(-5)}`;
 function Conversation({id, onChange}) {
   const one = useApi(`/support/staff/whatsapp/${id}`);
   const [text, setText] = useState('');
+  const [drafted, setDrafted] = useState(''); // the AI's draft, to learn from what the team changed
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -107,6 +108,20 @@ function Conversation({id, onChange}) {
           e.preventDefault();
           run(async () => {
             await api(`/support/staff/whatsapp/${id}/reply`, {method: 'POST', body: {text}});
+            if (drafted) {
+              const asked = d.messages.filter((m) => m.dir === 'in').at(-1)?.text ?? '';
+              api('/ai/staff/ai/learning/correction', {
+                method: 'POST',
+                body: {
+                  scope: 'ticketReply',
+                  input: `WhatsApp: ${asked}`,
+                  draft: drafted,
+                  final: text,
+                  userId: c.userId,
+                },
+              }).catch(() => {});
+              setDrafted('');
+            }
             setText('');
           });
         }}
@@ -137,6 +152,7 @@ function Conversation({id, onChange}) {
               run(async () => {
                 const draft = await api(`/support/staff/whatsapp/${id}/draft`, {method: 'POST'});
                 setText(draft.reply);
+                setDrafted(draft.reply);
               })
             }
           >
@@ -153,7 +169,7 @@ function Conversation({id, onChange}) {
   );
 }
 
-function Inbox() {
+export function WhatsAppInbox() {
   const [mode, setMode] = useState('');
   const [open, setOpen] = useState(null);
   const list = useApi(`/support/staff/whatsapp?mode=${mode}`);
@@ -223,7 +239,7 @@ function Inbox() {
   );
 }
 
-function Settings() {
+export function WhatsAppSettings() {
   const one = useApi('/support/staff/whatsapp-settings');
   const [f, setF] = useState(null);
   const [msg, setMsg] = useState('');
@@ -295,31 +311,5 @@ function Settings() {
         )}
       </div>
     </form>
-  );
-}
-
-export function WhatsAppAdmin() {
-  const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') === 'settings' ? 'settings' : 'inbox';
-  return (
-    <div className="mt-8 space-y-8">
-      <div className="flex gap-2" role="tablist">
-        {[
-          ['inbox', 'Chats'],
-          ['settings', 'Settings'],
-        ].map(([id, label]) => (
-          <button
-            key={id}
-            role="tab"
-            aria-selected={tab === id}
-            onClick={() => setParams(id === 'settings' ? {tab: id} : {})}
-            className={chip(tab === id)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      {tab === 'settings' ? <Settings /> : <Inbox />}
-    </div>
   );
 }
