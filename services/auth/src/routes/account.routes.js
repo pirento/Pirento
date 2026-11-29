@@ -11,6 +11,7 @@ import {sendDirect} from '../lib/notices.js';
 import {checkCode, maskEmail, phoneKey, sendCode, sendPhoneCode} from '../lib/otp.js';
 import {hashPassword, verifyPassword} from '../lib/password.js';
 import {endAllSessions, issueSession} from '../lib/session.js';
+import {passwordChanged} from '../lib/accountNotices.js';
 
 export const accountRoutes = Router();
 
@@ -169,6 +170,7 @@ accountRoutes.post(
     await checkCode(user.email, req.body.code);
     user.passwordHash = await hashPassword(req.body.password);
     await user.save();
+    passwordChanged(user);
     await endAllSessions(user._id); // anyone signed in with the old password is signed out
     await clearFailures(`user:${req.body.login}`);
     await issueSession(res, user);

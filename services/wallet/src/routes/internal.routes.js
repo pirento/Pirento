@@ -4,6 +4,7 @@ import {z} from 'zod';
 import {conflict, requireInternal, validate} from '@pirento/shared/server';
 import {query} from '../lib/db.js';
 import {balanceOf, move} from '../lib/move.js';
+import {paidFromWallet} from '../lib/notices.js';
 
 export const internalRoutes = Router();
 internalRoutes.use('/internal', requireInternal);
@@ -34,7 +35,9 @@ const moveBody = z.object({
 for (const type of ['debit', 'credit']) {
   internalRoutes.post(`/internal/${type}`, validate(moveBody), async (req, res) => {
     const {userId, amount, ref, note} = req.body;
-    res.json({data: await move(userId, type, amount, note, ref)});
+    const wallet = await move(userId, type, amount, note, ref);
+    if (type === 'debit') paidFromWallet(userId, amount, note, ref);
+    res.json({data: wallet});
   });
 }
 

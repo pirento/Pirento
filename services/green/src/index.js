@@ -6,6 +6,7 @@ import {internalRoutes} from './routes/internal.routes.js';
 import {marketRoutes} from './routes/market.routes.js';
 import {staffRoutes} from './routes/staff.routes.js';
 import {tradeRoutes} from './routes/trade.routes.js';
+import {startNoticeJobs} from './lib/noticeJobs.js';
 
 const app = createApp('green');
 app.use(internalRoutes, marketRoutes);
@@ -13,3 +14,4 @@ app.use(requireAuth);
 app.use(staffRoutes, tradeRoutes);
 
 start(finish(app), {name: 'green', port: config.port, mongoUri: config.mongoUri});
+startNoticeJobs(); // credits ready to claim, on the 1st of each month

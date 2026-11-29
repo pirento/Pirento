@@ -16,3 +16,7 @@ export function decrypt(key, {iv, tag, data}) {
   decipher.setAuthTag(Buffer.from(tag));
   return Buffer.concat([decipher.update(Buffer.from(data)), decipher.final()]);
 }
+
+/** A short hash of a browser's user agent: enough to tell a new browser from a known one, nothing to track with. */
+export const deviceHash = (userAgent = '') =>
+  crypto.createHash('sha256').update(String(userAgent)).digest('hex').slice(0, 16);

@@ -1,8 +1,10 @@
 // The fair-use count: messages sent per account per day (India time), counted atomically.
+import {indiaDay} from '@pirento/shared/server';
 import {Usage} from '../models/Usage.js';
+import {limitReached} from './notices.js';
 
 /** Today's date in India, so the limit resets at midnight IST. */
-export const today = (now = new Date()) => new Date(now.getTime() + 5.5 * 3_600_000).toISOString().slice(0, 10);
+export const today = indiaDay;
 
 /**
  * Takes one message from today's allowance; false when it is used up. One conditional upsert: two requests
@@ -14,7 +16,10 @@ export async function takeOne(userId, limit) {
     return true;
   } catch (err) {
     // Today's row exists and is full, so the upsert tried to insert a second one.
-    if (err.code === 11000) return false;
+    if (err.code === 11000) {
+      limitReached(userId); // once a day
+      return false;
+    }
     throw err;
   }
 }

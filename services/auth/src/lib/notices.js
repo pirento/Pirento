@@ -1,12 +1,16 @@
-// Sends one notice: kept for the dashboard bell, then on each channel admin left on for its event and the person
-// allows (email, SMS, WhatsApp), each in its own format (renderNotice, shared). Every channel's outcome is logged.
-// "Important" events (money, identity, safety) ignore a person's email and SMS switches; WhatsApp always needs their
-// opt-in, as Meta requires. A failure on one channel never stops the others or the caller.
-import {NOTICE_CHANNELS, NOTICE_EVENTS, noticeEvent, renderNotice} from '@pirento/shared';
-import {cached, env, forget, sendWhatsApp, whatsappOn} from '@pirento/shared/server';
+// The notification centre. Sends one notice: kept for the dashboard bell, then on each channel admin left on for its
+// event and the person allows (email, SMS, WhatsApp), each in its own format (renderNotice, shared). Every channel's
+// outcome is logged. "Important" events (money, identity, safety) ignore a person's email and SMS switches; WhatsApp
+// always needs their opt-in, as Meta requires. Team events go on the bell and email only (texts for critical alerts), a
+// text that may wait is held through quiet hours, and a failure on one channel never stops the others or the caller.
+import {NOTICE_CHANNELS, NOTICE_EVENTS, noticeEvent, quietUntil, renderNotice} from '@pirento/shared';
+import {ACCESS, cached, env, forget, sendWhatsApp, whatsappOn} from '@pirento/shared/server';
 import {Notice} from '../models/Notice.js';
 import {NoticeDelivery} from '../models/NoticeDelivery.js';
+import {NoticeOnce} from '../models/NoticeOnce.js';
+import {NoticeQueue} from '../models/NoticeQueue.js';
 import {NoticeSetting} from '../models/NoticeSetting.js';
+import {User} from '../models/User.js';
 import {sendNoticeEmail} from './email.js';
 import {phoneCodesOn, sendSms} from './sms.js';
 
@@ -43,7 +47,9 @@ export function plan(event, settings, user, ready) {
     if (!settings.channels[c]) out[c] = 'off for this event';
     else if (!ready[c]) out[c] = 'channel not set up';
     else if (c === 'dashboard') out[c] = true;
-    else if ((c === 'sms' || c === 'whatsapp') && !user.phone) out[c] = 'no mobile on the account';
+    else if ((c === 'sms' || c === 'whatsapp') && event.staff && !event.critical) {
+      out[c] = 'the team gets the bell and email';
+    } else if ((c === 'sms' || c === 'whatsapp') && !user.phone) out[c] = 'no mobile on the account';
     else if (c === 'whatsapp' && !prefs.whatsapp) out[c] = 'not opted in to WhatsApp';
     else if (muted) out[c] = 'product muted';
     else if (!event.important && prefs[c] === false) out[c] = 'switched off by the person';
@@ -53,37 +59,133 @@ export function plan(event, settings, user, ready) {
 }
 
 const log = (rows) => NoticeDelivery.insertMany(rows).catch((err) => console.error('notice log', err.message));
+const site = () => (process.env.SITE_URL ?? 'https://pirento.com').replace(/\/$/, '');
 
-/** Sends a notice row ({userId, event, brand, label, big, note, link}) to a user document. */
-export async function deliver(user, row) {
+/** The three outside channels for one person and one rendered notice. */
+const senders = (user, r) => ({
+  email: () => sendNoticeEmail(user.email, r.dashboard),
+  sms: () => sendSms(user.phone, r.sms),
+  whatsapp: () => sendWhatsApp(user.phone, {template: WA_TEMPLATE(), params: r.whatsapp.template}),
+});
+
+/** Sends on one outside channel and returns its log row; a failing channel tells the superadmins (once an hour). */
+async function sendOn(channel, send, base, event) {
+  try {
+    const ref = await send();
+    return {...base, channel, status: 'sent', ref: typeof ref === 'string' ? ref : ''};
+  } catch (err) {
+    if (event.id !== 'system.alert') alertTeamHere(channel, err.message);
+    return {...base, channel, status: 'failed', reason: String(err.message).slice(0, 200)};
+  }
+}
+
+// Quiet hours hold texts in production; elsewhere (tests, previews) they go at once. NOTICE_QUIET_HOURS=on|off says.
+const quietOn = () =>
+  (process.env.NOTICE_QUIET_HOURS ?? (process.env.NODE_ENV === 'production' ? 'on' : 'off')) === 'on';
+
+/**
+ * Sends a notice row ({userId, event, brand, label, big, note, link, key}) to a user document. A text that is not
+ * important and falls in quiet hours is queued for the morning (sweepQueue); `now: false` sends it at once (a test).
+ */
+export async function deliver(user, row, {now = new Date()} = {}) {
   const event = noticeEvent(row.event);
   const settings = (await eventSettings()).find((e) => e.id === event.id);
   const route = plan(event, settings, user, channelReady());
-  const r = renderNotice(row, (process.env.SITE_URL ?? 'https://pirento.com').replace(/\/$/, ''));
+  const r = renderNotice(row, site());
   const notice =
-    route.dashboard === true ? await Notice.create({...r.dashboard, userId: row.userId, event: event.id}) : null;
+    route.dashboard === true
+      ? await Notice.create({...r.dashboard, userId: row.userId, event: event.id, key: row.key || undefined})
+      : null;
   const base = {noticeId: notice ? String(notice._id) : undefined, userId: row.userId, event: event.id};
-  const sends = {
-    email: () => sendNoticeEmail(user.email, r.dashboard),
-    sms: () => sendSms(user.phone, r.sms),
-    whatsapp: () => sendWhatsApp(user.phone, {template: WA_TEMPLATE(), params: r.whatsapp.template}),
-  };
   const rows = [
     {...base, channel: 'dashboard', status: notice ? 'sent' : 'skipped', reason: notice ? '' : route.dashboard},
   ];
+  const wait = !now || !quietOn() || event.important || event.critical ? null : quietUntil(now);
+  const send = senders(user, r);
   await Promise.all(
-    Object.entries(sends).map(async ([channel, send]) => {
+    Object.keys(send).map(async (channel) => {
       if (route[channel] !== true) return rows.push({...base, channel, status: 'skipped', reason: route[channel]});
-      try {
-        const ref = await send();
-        rows.push({...base, channel, status: 'sent', ref: typeof ref === 'string' ? ref : ''});
-      } catch (err) {
-        rows.push({...base, channel, status: 'failed', reason: String(err.message).slice(0, 200)});
+      if (wait && channel !== 'email') {
+        const {event: e, brand, label, big, note, link} = row;
+        await NoticeQueue.create({...base, channel, row: {event: e, brand, label, big, note, link}, sendAt: wait});
+        return rows.push({...base, channel, status: 'queued', reason: 'quiet hours: goes at 08:00 India time'});
       }
+      rows.push(await sendOn(channel, send[channel], base, event));
     }),
   );
   log(rows);
   return {notice, route};
+}
+
+/** Sends the texts quiet hours held back, once their time comes; each is claimed by deleting it, so it goes once. */
+export async function sweepQueue(now = new Date()) {
+  for (let i = 0; i < 200; i++) {
+    const q = await NoticeQueue.findOneAndDelete({sendAt: {$lte: now}}, {sort: {sendAt: 1}});
+    if (!q) return;
+    const user = await User.findById(q.userId).lean();
+    const base = {noticeId: q.noticeId, userId: q.userId, event: q.row.event};
+    if (!user || user.suspended || user.email.endsWith('.invalid')) continue;
+    // Choices may have changed overnight: plan again for this one channel.
+    const event = noticeEvent(q.row.event);
+    const settings = (await eventSettings()).find((e) => e.id === event.id);
+    const ok = plan(event, settings, user, channelReady())[q.channel];
+    if (ok !== true) {
+      log([{...base, channel: q.channel, status: 'skipped', reason: ok}]);
+      continue;
+    }
+    log([await sendOn(q.channel, senders(user, renderNotice(q.row, site()))[q.channel], base, event)]);
+  }
+}
+
+/** True the first time a key is asked for, false ever after (until it is forgotten, 40 days on). */
+export async function takeOnce(key) {
+  if (!key) return true;
+  try {
+    await NoticeOnce.create({_id: String(key).slice(0, 200)});
+    return true;
+  } catch (err) {
+    if (err.code === 11000) return false;
+    throw err;
+  }
+}
+
+/**
+ * One notice to every staffer whose role works `area`; operations staff limited to some products get it only for
+ * theirs. Returns how many it went to.
+ */
+export async function toStaff(area, row) {
+  const roles = ACCESS[area];
+  if (!roles) throw new Error(`No admin area "${area}"`);
+  const team = await User.find({role: {$in: roles}, suspended: {$ne: true}}).lean();
+  const mine = team.filter(
+    (u) => !(u.role === 'staff' && u.products?.length && row.product && !u.products.includes(row.product)),
+  );
+  await Promise.all(
+    mine.map((u) =>
+      deliver(u, {...row, userId: String(u._id)}).catch((err) => console.error('staff notice', row.event, err.message)),
+    ),
+  );
+  return mine.length;
+}
+
+/** A failing channel, told to the superadmins from here (the centre does not call itself over the network). */
+function alertTeamHere(channel, message) {
+  const source = {email: 'Email', sms: 'SMS', whatsapp: 'WhatsApp'}[channel] ?? channel;
+  const once = `alert-${source}-${new Date().toISOString().slice(0, 13)}`;
+  takeOnce(once)
+    .then((first) =>
+      first
+        ? toStaff('notices', {
+            event: 'system.alert',
+            brand: 'Pirento admin',
+            label: source,
+            big: 'Not sending',
+            note: `Notices on ${source} are failing: ${String(message).slice(0, 300)}`,
+            link: '/admin/notifications?tab=log',
+          })
+        : null,
+    )
+    .catch((err) => console.error('alert lost', source, err.message));
 }
 
 const maskTo = ({email, phone}) =>
@@ -100,7 +202,7 @@ const maskTo = ({email, phone}) =>
 export async function sendDirect(to, row, {channels, strict = false} = {}) {
   const event = noticeEvent(row.event);
   const use = channels ?? NOTICE_CHANNELS.filter((c) => c !== 'dashboard' && event.channels[c]);
-  const r = renderNotice(row, (process.env.SITE_URL ?? 'https://pirento.com').replace(/\/$/, ''));
+  const r = renderNotice(row, site());
   const sends = {
     email: to.email && (() => sendNoticeEmail(to.email, r.dashboard)),
     sms: to.phone && (() => sendSms(to.phone, r.sms)),

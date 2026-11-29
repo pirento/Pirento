@@ -2,7 +2,7 @@
 // its own openings. `scope(req)` gives that filter. Every move is conditional on the status it was read in.
 import {Router} from 'express';
 import {z} from 'zod';
-import {audit, conflict, isId, isStaff, notFound, notify, searchFilter, validate} from '@pirento/shared/server';
+import {audit, conflict, isId, isStaff, notFound, searchFilter, validate} from '@pirento/shared/server';
 import {Application} from '../models/Application.js';
 import {Certificate} from '../models/Certificate.js';
 import {Opening} from '../models/Opening.js';
@@ -10,22 +10,7 @@ import {Resume} from '../models/Resume.js';
 import {TEAM_MOVES, canMove, tasksDone} from '../lib/pipeline.js';
 import {newCertificateCode} from '../lib/certificate.js';
 import {sendFile} from '../lib/files.js';
-
-const BRAND = 'Pirento Intern';
-const DASH = 'Open Pirento Intern → Internships to see it.';
-const when = (d) => d.toLocaleString('en-IN', {timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short'});
-
-/** What each move tells the applicant. */
-const NOTICE = {
-  shortlisted: () => ['You are shortlisted', 'The team liked your application. Next comes an interview or an offer.'],
-  interview: (a) => [
-    'Interview set',
-    `${when(a.interview.at)}${a.interview.link ? ` · ${a.interview.link}` : ''}. ${DASH}`,
-  ],
-  offered: () => ['You have an offer', `Accept or decline it from your dashboard. ${DASH}`],
-  declined: () => ['Not this time', 'Thank you for applying. Other openings are on Pirento Intern.'],
-  completed: (a) => ['Internship complete', `Your certificate ${a.certificateCode} is ready. ${DASH}`],
-};
+import {applicationMoved, internshipTask, internshipTaskReviewed} from '../lib/notices.js';
 
 const moveBody = z.object({
   to: z.enum(['shortlisted', 'interview', 'offered', 'declined', 'completed']),
@@ -119,15 +104,7 @@ export function teamRoutes(scope) {
     );
     if (!doc) throw conflict('CHANGED', 'Someone else moved this application. Reload and try again.');
     log(req, `application.${to}`, doc);
-    const [big, note] = NOTICE[to](doc);
-    notify(doc.userId, {
-      event: 'intern.application',
-      link: '/intern/dashboard/internships',
-      brand: BRAND,
-      label: 'Your application',
-      big,
-      note,
-    });
+    applicationMoved(doc, to);
     res.json({data: doc});
   });
 
@@ -149,14 +126,7 @@ export function teamRoutes(scope) {
       );
       if (!doc) throw conflict('NOT_RUNNING', 'Tasks are set only while the internship is running');
       log(req, 'application.task', doc, req.body.title);
-      notify(doc.userId, {
-        event: 'intern.application',
-        link: '/intern/dashboard/internships',
-        brand: BRAND,
-        label: 'Your internship',
-        big: 'A new task',
-        note: `${req.body.title}. ${DASH}`,
-      });
+      internshipTask(doc, req.body.title);
       res.status(201).json({data: doc});
     },
   );
@@ -175,14 +145,7 @@ export function teamRoutes(scope) {
       if (!doc) throw conflict('NOT_SUBMITTED', 'This task is not waiting for review');
       const task = doc.tasks.id(req.params.taskId);
       log(req, `application.task.${req.body.status}`, doc, task.title);
-      notify(doc.userId, {
-        event: 'intern.application',
-        link: '/intern/dashboard/internships',
-        brand: BRAND,
-        label: 'Your internship',
-        big: req.body.status === 'approved' ? 'Task approved' : 'Task needs another go',
-        note: `${task.title}${req.body.feedback ? `: ${req.body.feedback}` : ''}`,
-      });
+      internshipTaskReviewed(doc, task, req.body.status, req.body.feedback);
       res.json({data: doc});
     },
   );

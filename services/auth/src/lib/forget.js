@@ -5,6 +5,7 @@ import {clearFailures} from './backoff.js';
 import {endAllSessions} from './session.js';
 import {NoticeDelivery} from '../models/NoticeDelivery.js';
 import {Notice} from '../models/Notice.js';
+import {NoticeQueue} from '../models/NoticeQueue.js';
 
 /**
  * Deletes an account across the ecosystem. Every service that keeps personal
@@ -24,6 +25,7 @@ export async function forgetUser(user) {
   user.name = '';
   user.billing = undefined;
   user.noticePrefs = undefined;
+  user.devices = [];
   user.role = 'customer';
   user.products = [];
   // No way back in: no staff door, no Google link.
@@ -35,5 +37,6 @@ export async function forgetUser(user) {
   await endAllSessions(user._id);
   await Notice.deleteMany({userId: String(user._id)});
   await NoticeDelivery.deleteMany({userId: String(user._id)});
+  await NoticeQueue.deleteMany({userId: String(user._id)});
   return user;
 }

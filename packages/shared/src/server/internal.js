@@ -29,18 +29,6 @@ export function audit(req, action, target, detail = '') {
   );
 }
 
-/**
- * Tells a person something happened. `event` is one of NOTICE_EVENTS (data/notices.js): the auth service keeps it
- * for the dashboard bell and sends it on the channels admin and the person chose (email, SMS, WhatsApp), each in
- * its own format; `link` is the page it is about. Never fails the request that caused it: a lost notice is logged.
- */
-export function notify(userId, {event = 'general', brand = 'Pirento', label, big, note, link = ''}) {
-  const row = {userId: String(userId), event, brand, label, big, note, link};
-  return callService(env('AUTH_URL', 'http://127.0.0.1:4001'), '/internal/notify', row).catch((err) =>
-    console.error('notice lost', label, err.message),
-  );
-}
-
 /** POST to another service's /internal route. Throws that service's error if it refuses. */
 export async function callService(baseUrl, path, body, {timeoutMs = 10_000} = {}) {
   const res = await fetch(baseUrl + path, {

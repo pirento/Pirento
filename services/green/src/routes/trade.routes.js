@@ -1,31 +1,18 @@
 // A signed-in person's side of the market: their credits, trades and trees, buying, selling and claiming.
 import {Router} from 'express';
 import {z} from 'zod';
-import {ApiError, badInput, callService, conflict, notFound, validate} from '@pirento/shared/server';
-import {config} from '../config.js';
-import {costOf, credits, grownUnits} from '../lib/credits.js';
+import {ApiError, badInput, conflict, notFound, validate} from '@pirento/shared/server';
+import {costOf, credits} from '../lib/credits.js';
 import {debit, payOwed} from '../lib/money.js';
+import {growing} from '../lib/trees.js';
 import {Claim} from '../models/Claim.js';
 import {Holding} from '../models/Holding.js';
 import {market} from '../models/Market.js';
 import {Trade} from '../models/Trade.js';
 import {tradingOpen} from './market.routes.js';
+import {bought} from '../lib/notices.js';
 
 export const tradeRoutes = Router();
-
-const treesOf = (userId) => callService(config.ordersUrl, '/internal/green-trees', {userId});
-
-/** Each planted sponsorship with the credits it has grown since its last claim. */
-async function growing(userId, rates) {
-  const trees = await treesOf(userId);
-  const claims = await Claim.find({orderId: {$in: trees.map((t) => t.orderId)}}).lean();
-  return trees.map((t) => {
-    const c = claims.find((x) => x.orderId === t.orderId);
-    const rate = rates[t.slug] ?? 0;
-    const from = c?.lastClaimAt ?? t.plantedAt;
-    return {...t, rate, claimedUnits: c?.claimedUnits ?? 0, growingUnits: grownUnits(t.trees, rate, from)};
-  });
-}
 
 tradeRoutes.get('/me', async (req, res) => {
   const userId = req.user.sub;
@@ -71,7 +58,10 @@ tradeRoutes.post(
       // shortcut: a crash between the debit and here leaves the trade pending with money taken; add a sweep that
       // re-runs debit (a no-op by ref) and finishes pending trades before going past a demo.
       const won = await Trade.updateOne({_id: trade._id, status: 'pending'}, {$set: {status: 'done'}});
-      if (won.modifiedCount) await Holding.updateOne({userId}, {$inc: {units, cost: amount}}, {upsert: true});
+      if (won.modifiedCount) {
+        await Holding.updateOne({userId}, {$inc: {units, cost: amount}}, {upsert: true});
+        bought(trade);
+      }
       return res.status(201).json({data: {...trade.toObject(), status: 'done'}});
     }
 

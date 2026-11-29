@@ -42,3 +42,13 @@ test("a person's switches and mutes do not stop important notices", () => {
   assert.equal(parcel.email, 'product muted');
   assert.equal(parcel.dashboard, true);
 });
+
+test('team events go on the bell and email only, unless critical', () => {
+  const user = {role: 'staff', phone: '+919876500000', noticePrefs: {whatsapp: true}};
+  const work = plan(noticeEvent('staff.order-new'), on(), user, ready);
+  assert.deepEqual([work.dashboard, work.email], [true, true]);
+  assert.equal(work.sms, 'the team gets the bell and email');
+  assert.equal(work.whatsapp, 'the team gets the bell and email');
+  const alarm = plan(noticeEvent('system.alert'), on(), user, ready);
+  assert.equal(alarm.sms, true);
+});

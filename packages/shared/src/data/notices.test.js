@@ -39,3 +39,21 @@ test('WhatsApp words and numbers turn into intents', async () => {
   assert.deepEqual(waIntent('mera order kab aayega?'), {kind: 'ask', text: 'mera order kab aayega?'});
   assert.match(WA_TEXT.menu(), /\*1\* My orders/);
 });
+
+test('every team event names an admin area that exists, and only critical ones may text', async () => {
+  const {ACCESS} = await import('../server/auth.js');
+  for (const e of NOTICE_EVENTS.filter((x) => x.staff)) {
+    if (e.area) assert.ok(ACCESS[e.area], `${e.id}: no ACCESS.${e.area}`);
+    if (!e.critical) assert.ok(!e.channels.sms && !e.channels.whatsapp, `${e.id} texts the team`);
+  }
+});
+
+test('quiet hours: 21:00 to 08:00 India time waits until 08:00', async () => {
+  const {quietUntil} = await import('./notices.js');
+  // 14:00 IST = 08:30 UTC: send now.
+  assert.equal(quietUntil(new Date('2026-11-28T08:30:00Z')), null);
+  // 22:30 IST on the 28th → 08:00 IST on the 29th = 02:30 UTC.
+  assert.equal(quietUntil(new Date('2026-11-28T17:00:00Z')).toISOString(), '2026-11-29T02:30:00.000Z');
+  // 06:00 IST on the 29th (00:30 UTC) → 08:00 IST the same day.
+  assert.equal(quietUntil(new Date('2026-11-29T00:30:00Z')).toISOString(), '2026-11-29T02:30:00.000Z');
+});

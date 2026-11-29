@@ -2,23 +2,14 @@
 import {Router} from 'express';
 import crypto from 'node:crypto';
 import {z} from 'zod';
-import {
-  ACCESS,
-  audit,
-  badInput,
-  conflict,
-  notFound,
-  notify,
-  requireAuth,
-  requireRole,
-  validate,
-} from '@pirento/shared/server';
+import {ACCESS, audit, badInput, conflict, notFound, requireAuth, requireRole, validate} from '@pirento/shared/server';
 import {query} from '../lib/db.js';
 import {balanceOf, move} from '../lib/move.js';
 import {toPaise} from '../lib/money.js';
 import {TX_COLUMNS, transaction, withdrawal} from '../lib/rows.js';
 import {PayoutRefused, createPayout, fetchPayout, payoutConfig} from '../lib/payouts.js';
 import {findWithdrawal, settle} from '../lib/withdrawals.js';
+import {withdrawalReturned, withdrawalSent, withdrawalTaken} from '../lib/notices.js';
 
 const WITHDRAWAL_STATUSES = ['requested', 'processing', 'paid', 'rejected'];
 const isWithdrawalId = (id) => /^[a-f0-9]{24}$/.test(String(id));
@@ -111,16 +102,9 @@ staffRoutes.patch(
       await move(doc.userId, 'credit', doc.amount, `Withdrawal returned: ${reason}`, `wd-${doc._id}-back`);
     }
     audit(req, `withdrawal.${decision}`, doc.email, decision === 'paid' ? `UTR ${utr}` : reason);
-    notify(doc.userId, {
-      event: 'withdrawal.update',
-      link: '/wallet',
-      label: 'Withdrawal',
-      big: decision === 'paid' ? 'Sent' : 'Returned to your wallet',
-      note:
-        decision === 'paid'
-          ? `We sent ₹${(doc.amount / 100).toLocaleString('en-IN')} to your account. Bank reference (UTR): ${utr}.`
-          : `We could not send it: ${reason}. The amount is back in your wallet.`,
-    });
+    withdrawalTaken(doc._id);
+    if (decision === 'paid') withdrawalSent(doc, utr);
+    else withdrawalReturned(doc, reason);
     res.json({data: doc});
   },
 );
@@ -148,6 +132,7 @@ staffRoutes.post('/staff/withdrawals/:id/payout', finance, async (req, res) => {
   );
   if (!w) throw conflict('CHANGED', 'This withdrawal was already handled');
   audit(req, 'withdrawal.payout', w.email, `₹${w.amount / 100} → ${w.upi}`);
+  withdrawalTaken(w._id);
   res.json({data: await send(cfg, w)});
 });
 

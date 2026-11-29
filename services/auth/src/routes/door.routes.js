@@ -10,6 +10,7 @@ import {clearFailures, recordFailure, waitFor} from '../lib/backoff.js';
 import {verifyGoogleIdToken} from '../lib/google.js';
 import {verifyPassword} from '../lib/password.js';
 import {issueSession} from '../lib/session.js';
+import {staffLoginFailed} from '../lib/accountNotices.js';
 import {phoneCodesOn} from '../lib/sms.js';
 
 export const doorRoutes = Router();
@@ -45,6 +46,7 @@ doorRoutes.post(
         target: staffId.slice(0, 40) || '-',
         detail: req.ip ?? '',
       });
+      staffLoginFailed(staffId.slice(0, 40) || '-').catch((err) => console.error('staff login alert', err.message));
       throw new ApiError(401, 'BAD_CREDENTIALS', 'Wrong staff ID or password');
     }
     await clearFailures(key);

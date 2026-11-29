@@ -16,6 +16,7 @@ import {shipmentRoutes} from './routes/shipment.routes.js';
 import {startShipmentTracker} from './lib/shipments.js';
 import {startInvoiceSweep} from './lib/invoices.js';
 import {invoiceRoutes} from './routes/invoice.routes.js';
+import {startNoticeJobs} from './lib/noticeJobs.js';
 
 const app = createApp('orders');
 // Order matters: the fixed paths (/partner, /staff) must come before /:id.
@@ -37,3 +38,4 @@ app.use(
 start(finish(app), {name: 'orders', port: config.port, mongoUri: config.mongoUri});
 startShipmentTracker(); // Blue Dart parcels: where each one is, every hour
 startInvoiceSweep(); // invoices for paid orders that have none yet
+startNoticeJobs(); // reminders, warnings and the morning summary

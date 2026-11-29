@@ -9,6 +9,7 @@ import {AiLog} from '../models/AiLog.js';
 import {Feedback} from '../models/Feedback.js';
 import {LearnRun} from '../models/LearnRun.js';
 import {Lesson} from '../models/Lesson.js';
+import {lessonsToApprove} from './notices.js';
 
 const DAY = 86_400_000;
 
@@ -118,6 +119,7 @@ export async function runLearning(ask, now = new Date(), {force = false} = {}) {
       })),
     );
   }
+  if (fresh.length) lessonsToApprove(fresh.length);
   return LearnRun.findByIdAndUpdate(day, {$set: {looked, proposed: fresh.length}}, {new: true}).lean();
 }
 

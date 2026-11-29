@@ -18,6 +18,7 @@ import {config} from '../config.js';
 import {Order} from '../models/Order.js';
 import {OrderFile, WITHOUT_BYTES} from '../models/OrderFile.js';
 import {findAccessible} from '../lib/orders.js';
+import {customerAnswered, teamSharedFile} from '../lib/notices.js';
 
 export const fileRoutes = Router();
 fileRoutes.use(['/files', '/:id/files'], requireAuth);
@@ -74,7 +75,10 @@ fileRoutes.post(
       size: req.body.length,
       ...(await sealFile(config.fileKey, req.body, `orders/${order._id}`)),
     });
-    if (side === 'team') audit(req, 'order.file', `#${order.orderNo}`, name);
+    if (side === 'team') {
+      audit(req, 'order.file', `#${order.orderNo}`, name);
+      teamSharedFile(order, name);
+    } else customerAnswered(order, `A document (${name})`);
     const {_id, from, size, type, createdAt} = file;
     res.status(201).json({data: {_id, orderId: file.orderId, from, name, size, type, createdAt}});
   },

@@ -13,7 +13,6 @@ import {
   env,
   isId,
   notFound,
-  notify,
   requireAuth,
   requireRole,
   searchFilter,
@@ -28,6 +27,7 @@ import {Work} from '../models/Work.js';
 import {ask} from '../lib/ai.js';
 import {eligibility, finish, scoreOf} from '../lib/program.js';
 import {MAX_VIDEO_BYTES, uploadUrl, videoReady, videoUploaded} from '../lib/video.js';
+import {programmeFinished, taskGraded, workAssigned, workPaid, workPayFailed, workReviewed} from '../lib/notices.js';
 
 export const programStaffRoutes = Router();
 const staff = Router();
@@ -35,7 +35,6 @@ staff.use(requireAuth, requireRole(...ACCESS.openings));
 programStaffRoutes.use('/staff/program', staff);
 
 const WALLET_URL = env('WALLET_URL', 'http://127.0.0.1:4002');
-const BRAND = 'Pirento Intern';
 
 // ---- Prices ---------------------------------------------------------------------------------------------------
 
@@ -84,16 +83,7 @@ staff.post('/enrolments/:id/finish', async (req, res) => {
   if (!e) throw notFound('No running enrolment here');
   const done = await finish(e);
   audit(req, 'program.finish', e.email, `${done.score.total}% ${done.score.grade}`);
-  notify(e.userId, {
-    event: 'intern.programme',
-    link: '/intern/dashboard/programme',
-    brand: BRAND,
-    label: `${e.months}-month programme`,
-    big: `Finished · ${done.score.total}%`,
-    note: done.certificateCode
-      ? `Your certificate ${done.certificateCode} is ready.`
-      : 'Open Pirento Intern to see your mark.',
-  });
+  programmeFinished(e, done);
   res.json({data: done});
 });
 
@@ -117,14 +107,7 @@ staff.patch(
       ));
     if (!doc) throw notFound('No sent task here');
     audit(req, 'program.task.grade', doc.title, `${doc.grade}`);
-    notify(doc.userId, {
-      event: 'intern.programme',
-      link: '/intern/dashboard/tasks',
-      brand: BRAND,
-      label: doc.title,
-      big: `Graded · ${doc.grade}/100`,
-      note: doc.feedback,
-    });
+    taskGraded(doc);
     res.json({data: doc});
   },
 );
@@ -307,26 +290,25 @@ staff.post('/work/:id/assign', validate(z.object({userId: z.string().min(1).max(
     ));
   if (!doc) throw conflict('TAKEN', 'This work is no longer open');
   audit(req, 'work.assign', doc.title, e.email);
-  notify(e.userId, {
-    event: 'intern.work',
-    link: '/intern/dashboard/work',
-    brand: BRAND,
-    label: doc.title,
-    big: 'New paid work for you',
-    note: `₹${doc.pay / 100} on approval. Open Pirento Intern → Work.`,
-  });
+  workAssigned(e.userId, doc);
   res.json({data: doc});
 });
 
 /** Pays approved work into the intern's wallet. The ref makes a retry pay once. */
 async function pay(work) {
   if (!work.pay) return Work.findByIdAndUpdate(work._id, {$set: {paid: true}}, {new: true});
-  await callService(WALLET_URL, '/internal/credit', {
-    userId: work.assignee.userId,
-    amount: work.pay,
-    ref: `intern-work-${work._id}`,
-    note: `Pirento Intern · ${work.title}`.slice(0, 140),
-  });
+  try {
+    await callService(WALLET_URL, '/internal/credit', {
+      userId: work.assignee.userId,
+      amount: work.pay,
+      ref: `intern-work-${work._id}`,
+      note: `Pirento Intern · ${work.title}`.slice(0, 140),
+    });
+  } catch (err) {
+    workPayFailed(work, err.message);
+    throw err;
+  }
+  workPaid(work);
   return Work.findByIdAndUpdate(work._id, {$set: {paid: true}}, {new: true});
 }
 
@@ -354,14 +336,7 @@ staff.patch(
       // A failed credit stays owed (paid: false) and "Pay again" sends it; the approval stands.
       out = await pay(doc).catch((err) => (console.error('work pay', doc._id, err.message), doc));
     }
-    notify(doc.assignee.userId, {
-      event: 'intern.work',
-      link: '/intern/dashboard/work',
-      brand: BRAND,
-      label: doc.title,
-      big: req.body.status === 'approved' ? `Approved · ₹${doc.pay / 100} to your wallet` : 'Needs another go',
-      note: req.body.feedback,
-    });
+    workReviewed(doc, req.body.status, req.body.feedback);
     res.json({data: out});
   },
 );

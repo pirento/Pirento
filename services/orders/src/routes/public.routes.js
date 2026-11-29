@@ -4,6 +4,7 @@ import {ApiError, notFound, razorpayConfig, webhookSignatureOk} from '@pirento/s
 import {Order} from '../models/Order.js';
 import {PartnerPlan} from '../models/PartnerPlan.js';
 import {markPaid, noteExtraPayment} from '../lib/orders.js';
+import {refundFailed} from '../lib/notices.js';
 
 export const publicRoutes = Router();
 
@@ -48,7 +49,7 @@ publicRoutes.post('/payments/razorpay/webhook', async (req, res) => {
   // A refund Razorpay could not complete: the order shows money owed again, and "Retry refund" sends a new one.
   const refund = req.body.payload?.refund?.entity;
   if (req.body.event === 'refund.failed' && refund?.id) {
-    await Order.updateOne(
+    const order = await Order.findOneAndUpdate(
       {'payment.refundId': refund.id, 'payment.refunded': true},
       {
         $set: {'payment.refunded': false},
@@ -57,6 +58,7 @@ publicRoutes.post('/payments/razorpay/webhook', async (req, res) => {
         $push: {timeline: {status: 'cancelled', note: 'The refund did not go through. Our team will send it again.'}},
       },
     );
+    if (order) refundFailed(order, `Razorpay could not complete refund ${refund.id}`);
   }
   res.json({data: {ok: true}});
 });

@@ -76,7 +76,8 @@ noticeRoutes.post('/staff/notices/:event/test', async (req, res) => {
   const event = NOTICE_EVENTS.find((e) => e.id === req.params.event);
   if (!event) throw notFound('No such notification');
   const me = await User.findById(req.user.sub);
-  const {route} = await deliver(me, {...event.sample, userId: String(me._id), event: event.id, link: '/dashboard'});
+  const row = {...event.sample, userId: String(me._id), event: event.id, link: '/dashboard'};
+  const {route} = await deliver(me, row, {now: false}); // a test goes at once, quiet hours or not
   res.json({data: {route}});
 });
 

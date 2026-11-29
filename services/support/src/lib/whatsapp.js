@@ -10,6 +10,7 @@ import {WaChat} from '../models/WaChat.js';
 import {WaMessage} from '../models/WaMessage.js';
 import {WaSettings} from '../models/WaSettings.js';
 import {openTicket} from './tickets.js';
+import {chatHandedOver} from './notices.js';
 
 const DAY = 86_400_000;
 
@@ -127,6 +128,7 @@ async function handOver(chat) {
     {_id: chat._id},
     {$set: {mode: 'staff', ...(ticket && {ticketId: String(ticket._id), ticketNo: ticket.ticketNo})}},
   );
+  chatHandedOver(chat, ticket?.ticketNo);
   return WA_TEXT.handover(ticket?.ticketNo);
 }
 

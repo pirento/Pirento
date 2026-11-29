@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import {promisify} from 'node:util';
 import {ApiError} from '@pirento/shared/server';
 import {Identity} from '../models/Identity.js';
+import {pinLocked} from './notices.js';
 
 const scrypt = promisify(crypto.scrypt);
 const MAX_FAILS = 5;
@@ -32,6 +33,7 @@ async function countFail(doc) {
       {_id: doc._id},
       {$set: {'pin.fails': 0, 'pin.lockedUntil': new Date(Date.now() + LOCK_MS)}},
     );
+    pinLocked(after); // the holder hears at once: it may not have been them
   }
 }
 

@@ -17,6 +17,7 @@ import {enrolRoutes} from './routes/enrol.routes.js';
 import {centreRoutes} from './routes/centre.routes.js';
 import {changeRoutes} from './routes/change.routes.js';
 import {startReminders} from './lib/reminders.js';
+import {startNoticeJobs} from './lib/noticeJobs.js';
 
 const app = createApp('identity');
 app.use(
@@ -38,3 +39,4 @@ app.use(
 
 start(finish(app), {name: 'identity', port: config.port, mongoUri: config.mongoUri});
 startReminders(); // email and SMS reminders for unfinished applications
+startNoticeJobs(); // each live business's calls of last month

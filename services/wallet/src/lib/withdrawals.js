@@ -1,11 +1,9 @@
 // Settling a withdrawal sent through RazorpayX, from the API's answer or its webhook. Safe to run twice.
-import {notify} from '@pirento/shared/server';
 import {query} from './db.js';
 import {move} from './move.js';
 import {outcomeOf} from './payouts.js';
 import {withdrawal} from './rows.js';
-
-const rupees = (paise) => `₹${(paise / 100).toLocaleString('en-IN')}`;
+import {payoutReturned, withdrawalReturned, withdrawalSent} from './notices.js';
 
 /** One conditional update: changes the row only while it is still 'processing'. Returns it, or null. */
 async function whileProcessing(id, set, params) {
@@ -35,15 +33,7 @@ export async function settle(w, payout) {
       payout.id,
       payout.status,
     ]);
-    if (done) {
-      notify(w.userId, {
-        event: 'withdrawal.update',
-        link: '/wallet',
-        label: 'Withdrawal',
-        big: 'Sent',
-        note: `We sent ${rupees(w.amount)} to ${w.upi}.${payout.utr ? ` Bank reference (UTR): ${payout.utr}.` : ''}`,
-      });
-    }
+    if (done) withdrawalSent(w, payout.utr);
     return done;
   }
   // Returned. A failed or reversed payout is final, so the money goes back first (at most once, by its ref),
@@ -60,13 +50,8 @@ export async function settle(w, payout) {
     payout.status,
   ]);
   if (done) {
-    notify(w.userId, {
-      event: 'withdrawal.update',
-      link: '/wallet',
-      label: 'Withdrawal',
-      big: 'Returned to your wallet',
-      note: `The bank could not take it: ${reason}. The amount is back in your wallet.`,
-    });
+    withdrawalReturned(w, `the bank could not take it (${reason})`);
+    payoutReturned(w, reason);
   }
   return done ?? (await findWithdrawal(w._id));
 }

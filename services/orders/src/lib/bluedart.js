@@ -1,27 +1,39 @@
 // Blue Dart's API gateway: a JWT from the login call, then a waybill (AWB) for each parcel and its tracking scans.
 // shortcut: paths and field names follow Blue Dart's published gateway samples; check them against the developer
 // portal (developer.dhl.com, Blue Dart) with the account's keys before going live.
-import {ApiError} from '@pirento/shared/server';
+import {ApiError, alertTeam} from '@pirento/shared/server';
 import {bluedartOn, config} from '../config.js';
 
 const bd = config.bluedart;
 let token = null; // {value, until}: one JWT per process, renewed before it lapses
 
+/** Blue Dart is down or unreachable: the superadmins hear (once an hour), the caller gets a plain error. */
+function down(why) {
+  alertTeam('Blue Dart', why);
+  return new ApiError(502, 'BLUEDART_FAILED', 'Blue Dart did not answer. Try again in a minute.');
+}
+
+/** fetch, with a network failure or time-out turned into `down`. */
+const reach = (url, init) =>
+  fetch(url, init).catch((err) => {
+    throw down(`${err.name}: ${err.message}`);
+  });
+
 async function jwt() {
   if (token && token.until > Date.now()) return token.value;
-  const res = await fetch(`${bd.url}/token/v1/login`, {
+  const res = await reach(`${bd.url}/token/v1/login`, {
     headers: {ClientID: bd.clientId, clientSecret: bd.clientSecret},
     signal: AbortSignal.timeout(20_000),
   });
   const json = await res.json().catch(() => ({}));
-  if (!res.ok || !json.JWTToken) throw new ApiError(502, 'BLUEDART_FAILED', 'Blue Dart did not sign us in');
+  if (!res.ok || !json.JWTToken) throw down(`Sign-in refused (${res.status})`);
   token = {value: json.JWTToken, until: Date.now() + 20 * 3_600_000};
   return token.value;
 }
 
 async function call(method, path, body) {
   if (!bluedartOn()) throw new ApiError(503, 'BLUEDART_OFF', 'Blue Dart is not switched on yet');
-  const res = await fetch(bd.url + path, {
+  const res = await reach(bd.url + path, {
     method,
     headers: {JWTToken: await jwt(), ...(body ? {'content-type': 'application/json'} : {})},
     body: body ? JSON.stringify(body) : undefined,
@@ -31,7 +43,8 @@ async function call(method, path, body) {
   if (res.status === 401) token = null;
   if (!res.ok) {
     console.error('bluedart', path, res.status, JSON.stringify(json).slice(0, 300));
-    throw new ApiError(502, 'BLUEDART_FAILED', 'Blue Dart did not answer. Try again in a minute.');
+    if (res.status >= 500) throw down(`${path} answered ${res.status}`);
+    throw new ApiError(502, 'BLUEDART_FAILED', 'Blue Dart did not take this parcel. Check its details.');
   }
   return json;
 }

@@ -157,6 +157,19 @@ internalRoutes.post(
   },
 );
 
+// Planted tree investments: these grow carbon credits (donated trees grow none for the giver).
+const GROWING = {
+  product: 'green',
+  serviceSlug: {$ne: GREEN_DONATION.slug},
+  status: {$in: ['paid', 'in_progress', 'completed']},
+  'fulfilment.site': {$exists: true},
+};
+
+/** Everyone with planted trees that grow credits, for Green's monthly "ready to claim" notice. */
+internalRoutes.post('/internal/green-tree-owners', validate(z.object({}).passthrough()), async (_req, res) => {
+  res.json({data: await Order.distinct('userId', GROWING)});
+});
+
 /**
  * Pirento Green's market: a person's planted sponsorships, the trees its credits grow from. Only paid orders with a
  * planting record count, and growth starts on the planting date the team wrote (or when they wrote it).
@@ -166,13 +179,7 @@ internalRoutes.post(
   validate(z.object({userId: z.string().min(1).max(40)})),
   async (req, res) => {
     const orders = await Order.find(
-      {
-        userId: req.body.userId,
-        product: 'green',
-        serviceSlug: {$ne: GREEN_DONATION.slug}, // donated trees grow no credits for the giver
-        status: {$in: ['paid', 'in_progress', 'completed']},
-        'fulfilment.site': {$exists: true},
-      },
+      {...GROWING, userId: req.body.userId},
       {orderNo: 1, serviceSlug: 1, serviceName: 1, quantity: 1, fulfilment: 1},
     ).lean();
     res.json({

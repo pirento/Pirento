@@ -46,14 +46,16 @@ packages/shared/src
   data/                    raw data: products, brand colours, catalogue, prices, intake, exam bank,
                            and legalPages/ (every Legal service's page, one file per area)
   account/ catalog/ orders/ identity/ money/   rules shared by browser and server
-  server/                  createApp, errors, env, auth, internal calls, validate, db, crypto, files, cache, razorpay
+  server/                  createApp, errors, env, auth, internal calls, notices (notify, notifyStaff, alertTeam),
+                           jobs (runEvery), validate, db, crypto, files, cache, razorpay, whatsapp, time
 
 services/<name>/src
   index.js                 boots the service: createApp, mount routes, start
   config.js                everything read from the environment
   models/                  one Mongoose model per file
   routes/                  one Express router per area (public, staff, …)
-  lib/                     pure logic, with its tests next to it
+  lib/                     pure logic, with its tests next to it; notices.js words every notice the service
+                           sends, noticeJobs.js runs its timed ones (reminders, warnings, summaries)
 ```
 
 ## Services
@@ -61,7 +63,7 @@ services/<name>/src
 | Service  | Port | Owns                                                                                                   |
 | -------- | ---- | ------------------------------------------------------------------------------------------------------ |
 | gateway  | 4000 | routing, rate limits, serving the website                                                              |
-| auth     | 4001 | accounts, email codes, sessions, roles, notifications (bell, email, SMS, WhatsApp)                     |
+| auth     | 4001 | accounts, email codes, sessions, roles, the notification centre (bell, email, SMS, WhatsApp, team)     |
 | wallet   | 4002 | balances (paise), the ledger, withdrawals, in PostgreSQL (SQL transactions)                            |
 | catalog  | 4003 | products and prices (from `packages/shared`), admin edits and new services, site settings              |
 | orders   | 4004 | checkout, payments, invoices, coupons, staff queue, codes, partner referrals, Blue Dart shipments      |

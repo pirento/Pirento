@@ -9,6 +9,7 @@ import {Order} from '../models/Order.js';
 import {Partner} from '../models/Partner.js';
 import {findAccessible, findOwn, nextOrderNo, questionsOf} from '../lib/orders.js';
 import {discountOf} from '../lib/coupons.js';
+import {customerAnswered} from '../lib/notices.js';
 
 export const customerRoutes = Router();
 customerRoutes.use(requireAuth);
@@ -88,6 +89,7 @@ customerRoutes.post(
       {$push: {messages: {from: 'customer', body: req.body.body}}},
       {new: true},
     );
+    customerAnswered(order, `A message: "${req.body.body.slice(0, 200)}"`);
     res.json({data: updated});
   },
 );
@@ -107,6 +109,7 @@ customerRoutes.put(
       {new: true},
     );
     if (!updated) throw conflict('NOT_LIVE', 'Details can be sent once the order is paid, until it is completed');
+    customerAnswered(updated, 'Their answers');
     res.json({data: updated});
   },
 );

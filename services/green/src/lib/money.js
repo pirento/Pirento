@@ -3,6 +3,7 @@ import {callService} from '@pirento/shared/server';
 import {config} from '../config.js';
 import {Trade} from '../models/Trade.js';
 import {credits} from './credits.js';
+import {sellOwed, sold} from './notices.js';
 
 export const debit = (trade) =>
   callService(config.walletUrl, '/internal/debit', {
@@ -22,9 +23,11 @@ export async function payOwed(userId) {
         ref: `green-sell-${t._id}`,
         note: `Sold ${credits(t.units)} carbon credits · Pirento Green`,
       });
-      await Trade.updateOne({_id: t._id, status: 'owed'}, {$set: {status: 'done'}});
+      const paid = await Trade.updateOne({_id: t._id, status: 'owed'}, {$set: {status: 'done'}});
+      if (paid.modifiedCount) sold(t);
     } catch (err) {
       console.error('green sell still owed', String(t._id), err.message);
+      sellOwed(t, err.message);
     }
   }
 }

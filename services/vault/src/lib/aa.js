@@ -1,12 +1,13 @@
 // Digio's Account Aggregator (FIU-TSP API): ask for the owner's consent, follow it, request the data once it is
 // active, and write the holdings into the vault as sealed records. Consents ask Digio to raise a fresh data request
 // every month, and a daily job here catches anything a webhook missed.
-import {ApiError, encrypt, notify} from '@pirento/shared/server';
+import {ApiError, encrypt} from '@pirento/shared/server';
 import {aaOn, config} from '../config.js';
 import {Link} from '../models/Link.js';
 import {Record} from '../models/Record.js';
 import {recordsFrom} from './holdings.js';
 import {logAction} from './log.js';
+import {holdingsFetched, linkEnded} from './notices.js';
 
 const DAY = 86_400_000;
 const auth = () => `Basic ${Buffer.from(`${config.digio.clientId}:${config.digio.clientSecret}`).toString('base64')}`;
@@ -143,16 +144,10 @@ export async function advance(link) {
     }
   }
   await Link.updateOne({_id: link._id}, {$set: set});
+  if (status === 'expired' && link.status !== 'expired') linkEnded(link);
   if (stored) {
     await logAction(link.userId, 'linked.fetched', {target: `${stored} holdings`, by: 'system'});
-    notify(link.userId, {
-      event: 'vault.linked',
-      link: '/vault/dashboard/linked',
-      brand: 'Pirento Vault',
-      label: 'Linked accounts',
-      big: `${stored} holdings updated`,
-      note: 'Your mutual funds, stocks, ETFs and insurance were fetched through Digio and sealed in your vault.',
-    });
+    holdingsFetched(link, stored);
   }
   return {status, fiStatus: set.fiStatus ?? link.fiStatus, stored};
 }

@@ -34,6 +34,8 @@ export const User = mongoose.model(
         whatsappAt: Date, // when they opted in (Meta asks businesses to keep it)
         muted: {type: [String], default: []},
       },
+      // Short hashes of the browsers that signed in (the last 10), so a sign-in from a new one is told to the person.
+      devices: {type: [String], default: [], select: false},
       termsAcceptedAt: Date,
       termsVersion: String,
     },

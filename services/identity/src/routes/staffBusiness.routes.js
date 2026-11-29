@@ -10,7 +10,6 @@ import {
   conflict,
   isId,
   notFound,
-  notify,
   requireAuth,
   requireRole,
   searchFilter,
@@ -21,6 +20,7 @@ import {AccessLog} from '../models/AccessLog.js';
 import {ApiKey} from '../models/ApiKey.js';
 import {BusinessPricing, PRICED, readPrices} from '../models/BusinessPricing.js';
 import {BUSINESS_STATUSES, Business} from '../models/Business.js';
+import {businessMoved, businessTurnedDown, reviewed} from '../lib/notices.js';
 
 export const staffBusinessRoutes = Router();
 staffBusinessRoutes.use('/staff/business', requireAuth, requireRole(...ACCESS.business));
@@ -41,16 +41,6 @@ const MOVES = {
   suspend: [['test', 'live_review', 'live'], 'suspended'],
   restore: [['suspended'], null], // back to live if it was live, else test
 };
-
-const tell = (b, big, note) =>
-  notify(b.userId, {
-    event: 'business.request',
-    link: '/bharat-id/business/dashboard',
-    brand: 'Bharat ID for Business',
-    label: b.request.company.slice(0, 80),
-    big,
-    note,
-  });
 
 staffBusinessRoutes.patch(
   '/staff/business/:id',
@@ -92,21 +82,18 @@ staffBusinessRoutes.patch(
     if (!saved) throw conflict('CHANGED', 'Someone else just decided this. Reload and try again.');
 
     audit(req, `business.${decision}`, saved.request.company.slice(0, 80), reason);
-    if (decision === 'reject') {
-      await callService(config.authUrl, '/internal/notify-email', {
-        email: saved.request.email,
-        brand: 'Bharat ID for Business',
-        label: saved.request.company.slice(0, 80),
-        big: 'Not approved',
-        note: `We could not approve your request: ${reason}. Reply to this email or write to support@pirento.com if you have questions.`,
-      }).catch((err) => console.error('business reject email', err.message));
-    }
+    if (['approve', 'reject', 'live', 'sendBack'].includes(decision)) reviewed(`business-${saved._id}`);
+    if (decision === 'reject') businessTurnedDown(saved, reason);
     if (decision === 'live')
-      tell(saved, 'Live access open', 'Your live API keys are open. Make one in your business dashboard.');
+      businessMoved(saved, 'Live access open', 'Your live API keys are open. Make one in your business dashboard.');
     if (decision === 'sendBack')
-      tell(saved, 'Needs a change', `Before live access: ${reason}. Fix it in your business dashboard and ask again.`);
-    if (decision === 'suspend') tell(saved, 'Suspended', `Your API keys are paused: ${reason}.`);
-    if (decision === 'restore') tell(saved, 'Restored', 'Your API keys work again.');
+      businessMoved(
+        saved,
+        'Needs a change',
+        `Before live access: ${reason}. Fix it in your business dashboard and ask again.`,
+      );
+    if (decision === 'suspend') businessMoved(saved, 'Suspended', `Your API keys are paused: ${reason}.`);
+    if (decision === 'restore') businessMoved(saved, 'Restored', 'Your API keys work again.');
     res.json({data: devPassword ? {...saved.toJSON(), devPassword} : saved});
   },
 );

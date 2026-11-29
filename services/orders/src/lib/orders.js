@@ -1,21 +1,14 @@
 // Finding orders the caller may see or act on, and moving them to paid.
 import crypto from 'node:crypto';
-import {getProduct, serviceQuestions} from '@pirento/shared';
-import {
-  canUse,
-  isId,
-  nextSeq,
-  notFound,
-  notify,
-  productScope,
-  razorpayConfig,
-  refundPayment,
-} from '@pirento/shared/server';
+import {serviceQuestions} from '@pirento/shared';
+import {canUse, isId, nextSeq, notFound, productScope, razorpayConfig, refundPayment} from '@pirento/shared/server';
 import {CODE_PREFIX} from '../config.js';
 import {Order} from '../models/Order.js';
+import {Partner} from '../models/Partner.js';
 import {takeUse} from './coupons.js';
 import {issueInvoice} from './invoices.js';
 import {autoShip} from './shipments.js';
+import {newOrder, orderPaid, referralCame} from './notices.js';
 
 /** Six-digit order numbers, starting at 100001. */
 export const nextOrderNo = async () => (await nextSeq('order')) + 100000;
@@ -63,7 +56,7 @@ export async function findOwn(req) {
 export async function markPaid(id, payment, note) {
   const paid = await Order.findOneAndUpdate(
     {_id: id, status: 'pending_payment'},
-    {$set: {status: 'paid', payment}, $push: {timeline: {status: 'paid', note}}},
+    {$set: {status: 'paid', payment, paidAt: new Date()}, $push: {timeline: {status: 'paid', note}}},
     {new: true},
   );
   // Counted once per order (a wallet payment took it before debiting; then this is a no-op).
@@ -71,19 +64,18 @@ export async function markPaid(id, payment, note) {
     await takeUse(paid, {strict: false});
     // The invoice first, so a parcel booked right after can carry its number; both in the background.
     issueInvoice(paid)
-      .then((invoice) =>
-        notify(paid.userId, {
-          event: 'order.paid',
-          brand: getProduct(paid.product)?.name ?? 'Pirento',
-          label: `Order #${paid.orderNo}`,
-          big: `Paid · ₹${(paid.amount / 100).toLocaleString('en-IN')}`,
-          note: `${paid.serviceName}.${invoice ? ` Invoice ${invoice.invoiceNo}.` : ''}`,
-          link: `/${paid.product}/dashboard/receipts/${paid._id}`,
-        }),
-      )
+      .then((invoice) => orderPaid(paid, invoice))
       .catch((err) => console.error('invoice', paid.orderNo, err.message))
       // A gift box ships by itself once Pirento AI has checked the address.
       .finally(() => autoShip(paid).catch((err) => console.error('autoship', paid.orderNo, err.message)));
+  }
+  if (paid) {
+    if (!paid.assignee?.id) newOrder(paid);
+    if (paid.ref) {
+      Partner.findOne({code: paid.ref}, {userId: 1})
+        .then((partner) => partner && referralCame(partner, paid))
+        .catch((err) => console.error('referral notice', paid.orderNo, err.message));
+    }
   }
   return paid;
 }

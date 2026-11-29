@@ -6,6 +6,7 @@ import {newId, query} from '../lib/db.js';
 import {move} from '../lib/move.js';
 import {toPaise} from '../lib/money.js';
 import {withdrawal} from '../lib/rows.js';
+import {withdrawalAsked} from '../lib/notices.js';
 
 export const withdrawalRoutes = Router();
 withdrawalRoutes.use('/withdrawals', requireAuth);
@@ -55,6 +56,7 @@ withdrawalRoutes.post(
       await query('DELETE FROM withdrawals WHERE id = $1', [id]);
       throw err;
     }
+    withdrawalAsked(row);
     res.status(201).json({data: withdrawal(row)});
   },
 );
