@@ -1,6 +1,8 @@
 // The orders service's settings, read from the environment with safe defaults for local work.
 import {env, keyFrom} from '@pirento/shared/server';
 
+const digioSandbox = env('DIGIO_ENV', 'sandbox') !== 'production';
+
 export const config = {
   port: Number(env('PORT', 4004)),
   mongoUri: env('MONGO_URI', 'mongodb://127.0.0.1:27017/pirento_orders'),
@@ -15,6 +17,13 @@ export const config = {
   // these can be raised past that.
   maxFileBytes: 5 * 1024 * 1024,
   maxFilesPerOrder: 20,
+  /** Digio: Aadhaar eSign (with an e-stamp when a stamp tag is set) of Pirento Legal's do-it-yourself documents. */
+  digio: {
+    clientId: env('DIGIO_CLIENT_ID', ''),
+    clientSecret: env('DIGIO_CLIENT_SECRET', ''),
+    api: env('DIGIO_URL', digioSandbox ? 'https://ext.digio.in:444' : 'https://api.digio.in'),
+    estampTag: env('DIGIO_ESTAMP_TAG', ''),
+  },
   /**
    * Blue Dart books and tracks every parcel Pirento sends. Off until the API gateway keys (ClientID / secret, from
    * Blue Dart's developer portal) and the account's login ID, licence key and customer code are set; BLUEDART_URL
@@ -47,3 +56,5 @@ export const CODE_PREFIX = {legal: 'LGL', black: 'BLK', green: 'GRN', giftox: 'G
 
 /** Statuses that mean the customer has paid. */
 export const PAID_STATUSES = ['paid', 'in_progress', 'completed'];
+
+export const digioOn = () => Boolean(config.digio.clientId && config.digio.clientSecret);

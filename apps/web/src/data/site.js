@@ -340,6 +340,8 @@ export const productDashboards = {
   legal: ORDER_SECTIONS('My requests', 'Areas of law', [
     DOCUMENTS,
     {id: 'consultations', label: 'Consultations', icon: 'consultations'},
+    {id: 'make', label: 'Make a document', icon: 'make'},
+    {id: 'cases', label: 'Court cases', icon: 'cases'},
   ]),
   black: ORDER_SECTIONS('My filings', 'Services', [DOCUMENTS]),
   green: ORDER_SECTIONS('My sponsorships', 'Plantation drives', [
@@ -1826,7 +1828,7 @@ export const orderDashboard = {
   consultations: {
     label: 'Consultations',
     title: 'Talk to / an expert.',
-    intro: 'Book a paid consultation with a lawyer, CA or CS, then agree a time with the team in its messages.',
+    intro: 'Book a paid consultation with a lawyer, CA or CS, then pick a time for the call on its order.',
     mine: 'Your consultations',
     // The catalogue's consultation area; the first four are the quick calls.
     area: 'Consultation & Support',
@@ -1836,6 +1838,109 @@ export const orderDashboard = {
     title: 'One wallet, / every product.',
     intro: 'The same Pirento wallet and balance in every product. Add money once, pay anywhere.',
     paid: 'Paid from your wallet here',
+  },
+};
+
+// Pirento Legal's desk: quotes in parts, the call's time, the expert, renewals, ratings, court cases and the
+// documents a person makes themselves (features/legal/desk/).
+export const legalDesk = {
+  quote: {
+    label: (part, of) => `Quote · part ${part} of ${of}`,
+    from: (no) => `Sent after order #${no}`,
+    held: 'Opens for payment when our team reaches this part.',
+    decline: 'Decline this quote',
+    confirmDecline: 'Decline the quote? Every unpaid part of it is cancelled.',
+  },
+  consult: {
+    label: 'Your call',
+    pick: 'Pick a time for your call',
+    none: 'No free times right now. Write to the team in Messages and they will add one.',
+    booked: (when, minutes) => `${when} · ${minutes} minutes`,
+    with: (name) => `With ${name}`,
+    join: 'Join the call',
+    move: 'Choose another time',
+    moveNote: 'You can change the time up to two hours before the call.',
+  },
+  expert: {
+    label: 'Working on this',
+    years: (n) => `${n} year${n === 1 ? '' : 's'} in practice`,
+    note: 'Shown only to you, on your order.',
+  },
+  renewal: (day) => `Due again on ${day}. We will remind you 60, 30 and 7 days before.`,
+  renewAgain: 'Order it again',
+  rating: {
+    label: 'How did we do?',
+    comment: 'Anything to tell us (optional)',
+    send: 'Send rating',
+    thanks: (n) => `You rated this ${n} out of 5. Thank you.`,
+    note: 'Ratings go to our team only.',
+  },
+  make: {
+    label: 'Make a document',
+    title: 'Fill it in, / sign with Aadhaar.',
+    intro:
+      'Simple documents you make yourself: fill in the details, pay from your wallet, and every party signs with Aadhaar eSign on their own phone, on an e-stamp where it is set up. A lawyer does not check these; for anything unusual, book a reviewed service.',
+    pay: (price) => `Pay ${price} and send for signing`,
+    mine: 'Your documents',
+    empty: 'No documents made yet.',
+    status: {signing: 'Out for signing', signed: 'Signed', failed: 'Not sent, refunded', paying: 'Paying'},
+    check: 'Check signatures',
+    download: 'Download signed PDF',
+    sent: 'Sent. Each party gets a link by SMS to sign with Aadhaar.',
+  },
+  cases: {
+    label: 'Court cases',
+    title: 'Every hearing, / on time.',
+    intro:
+      'Keep each case with its CNR number, court and next hearing date; we remind you 3 days and 1 day before. Cases our team handles for you show here too. Looking a case up on eCourts by its CNR is Expected.',
+    add: 'Add a case',
+    fields: {title: 'What the case is about', cnr: 'CNR number (optional)', court: 'Court', next: 'Next hearing'},
+    note: 'What happened at the last hearing (optional)',
+    save: 'Save',
+    close: 'Mark closed',
+    reopen: 'Reopen',
+    remove: 'Remove',
+    empty: 'No cases yet.',
+    next: (day) => `Next hearing ${day}`,
+    noDate: 'No hearing date set',
+    closed: 'Closed',
+    byTeam: 'Tracked by our team',
+  },
+  staff: {
+    quote: 'Send a quote',
+    quoteIntro: 'One to six parts. The first is payable at once; the others wait until you open them.',
+    part: (i) => `Part ${i}`,
+    addPart: 'Add a part',
+    service: 'Service (leave empty for this one)',
+    quoteNote: 'Note for the customer (optional)',
+    send: 'Send quote',
+    rated: (n) => `Rated ${n} of 5.`,
+    quoted: 'A quote was sent from this order.',
+    release: 'Open this part for payment',
+    renewal: 'Renews on (for the reminders)',
+    clear: 'Clear',
+    cases: 'Court cases',
+    addCase: 'Track a case',
+  },
+  admin: {
+    slots: {label: 'Time slots', intro: 'Free times customers can book for a paid consultation, with your call link.'},
+    date: 'Date',
+    times: 'Times (comma separated, e.g. 10:00, 10:30)',
+    minutes: 'Minutes',
+    link: 'Meet or Zoom link',
+    add: 'Add times',
+    free: 'Free',
+    booked: (no) => `Booked · order #${no}`,
+    remove: 'Remove',
+    experts: {
+      label: 'Expert profiles',
+      intro:
+        'What a customer sees about whoever works their order: name, title, qualification and registration. Never shown on public pages.',
+    },
+    me: 'Your profile',
+    save: 'Save profile',
+    ratings: {label: 'Ratings', intro: 'What customers said after a Legal order was completed. Only the team sees it.'},
+    average: (n) => `Average ${n.toFixed(1)} of 5`,
   },
 };
 

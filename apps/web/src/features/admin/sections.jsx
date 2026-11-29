@@ -11,6 +11,7 @@ import {Withdrawals} from './Withdrawals';
 import {Coupons} from './Coupons';
 import {Team} from './Team';
 import {CapitalAdmin} from './CapitalAdmin';
+import {LegalDeskAdmin} from '../legal/desk/LegalDeskAdmin';
 import {Enquiries} from './Enquiries';
 import {VaultCases} from './VaultCases';
 import {Shipments} from './Shipments';
@@ -65,6 +66,7 @@ export const SECTIONS = {
   coupons: Coupons,
   team: Team,
   capital: CapitalAdmin,
+  'legal-desk': LegalDeskAdmin,
   deletions: Deletions,
   settings: Settings,
   openings: Openings,

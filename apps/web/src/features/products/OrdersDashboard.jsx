@@ -26,8 +26,10 @@ import {StatsRow} from '../../components/ui/Blocks';
 import {Button} from '../../components/ui/Button';
 import {DashSection} from '../../components/ui/DashSection';
 import {Heading} from '../../components/ui/Heading';
-import {green, orderDashboard as copy, productDashboards} from '../../data/site';
+import {green, legalDesk, orderDashboard as copy, productDashboards} from '../../data/site';
 import {GreenTrees} from './GreenTrees';
+import {CourtCases} from '../legal/desk/CourtCases';
+import {MakeDocument} from '../legal/desk/MakeDocument';
 import {Market} from '../green/Market';
 import {Snapshot} from '../green/Snapshot';
 import {Portfolio} from '../green/Portfolio';
@@ -465,6 +467,20 @@ export function OrdersDashboard({product, section = 'overview'}) {
         <DashSection n={1} id="consultations" label={copy.consultations.label} title={copy.consultations.title}>
           <p className="body -mt-2 mb-8">{copy.consultations.intro}</p>
           <Consultations mine={mine} orders={orders} browse={browse} product={product} />
+        </DashSection>
+      )}
+
+      {section === 'make' && (
+        <DashSection n={1} id="make" label={legalDesk.make.label} title={legalDesk.make.title}>
+          <p className="body -mt-2 mb-8">{legalDesk.make.intro}</p>
+          <MakeDocument />
+        </DashSection>
+      )}
+
+      {section === 'cases' && (
+        <DashSection n={1} id="cases" label={legalDesk.cases.label} title={legalDesk.cases.title}>
+          <p className="body -mt-2 mb-8">{legalDesk.cases.intro}</p>
+          <CourtCases />
         </DashSection>
       )}
 

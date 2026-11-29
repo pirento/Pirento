@@ -62,6 +62,14 @@ export const Order = mongoose.model(
       fulfilment: {type: Object},
       assignee: {_id: false, id: String, email: String}, // the staffer working it
       bookedBy: {_id: false, id: String, email: String}, // a staffer who placed it for the customer
+      // Pirento Legal's desk (routes/legal.routes.js):
+      // a part of a quote sent after a consultation; parts after the first wait (held) until the team opens them
+      quote: {_id: false, id: String, part: Number, of: Number, title: String, note: String, fromOrderNo: Number},
+      held: Boolean, // a later part of a quote: not payable until the team opens it
+      quoted: String, // on the order a quote was sent from: its quote id, so one quote goes per order
+      consult: {_id: false, slotId: String, at: Date, minutes: Number, link: String, with: String}, // the booked call
+      renewsAt: Date, // when what was delivered must be renewed (a trademark, a licence): reminders before it
+      rating: {_id: false, stars: Number, comment: String, at: Date}, // the customer's, after completion; never public
     },
     {timestamps: true},
   ),

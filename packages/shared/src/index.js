@@ -7,6 +7,18 @@ export {PRODUCTS, getProduct} from './data/products.js';
 export {BRAND, COMPANY, PANEL_COLOURS, PRODUCT_COLOURS} from './data/brand.js';
 export {LEGAL_CATALOGUE, legalServiceSlug} from './data/legalCatalogue.js';
 export {
+  CONSULTATION_AREA,
+  CONSULTATION_SLUGS,
+  DIY_TEMPLATES,
+  HEARING_REMIND_DAYS,
+  RENEW_REMIND_DAYS,
+  diyTemplate,
+  diyValues,
+  isConsultation,
+  milestonesProblem,
+  reminderDue,
+} from './data/legalDesk.js';
+export {
   SERVICES,
   getService,
   servicesFor,

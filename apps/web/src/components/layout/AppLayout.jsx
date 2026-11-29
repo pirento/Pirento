@@ -53,6 +53,8 @@ import {
   Store,
   Users,
   FileSignature,
+  FilePen,
+  Scale,
   UserCog,
 } from 'lucide-react';
 import {PirentoLogo, SiteLogo, hasLogo} from './PirentoLogo';
@@ -73,6 +75,8 @@ const SECTION_ICONS = {
   help: LifeBuoy,
   documents: FileText,
   consultations: MessagesSquare,
+  make: FilePen,
+  cases: Scale,
   trees: Sprout,
   market: LineChart,
   portfolio: PieChart,

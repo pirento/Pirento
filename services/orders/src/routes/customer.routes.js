@@ -5,6 +5,7 @@ import {checkAnswers, packageOf, validateIntake} from '@pirento/shared';
 import {liveService} from '../lib/catalog.js';
 import {ApiError, badInput, callService, conflict, requireAuth, validate} from '@pirento/shared/server';
 import {config} from '../config.js';
+import {Expert, expertView} from '../models/Expert.js';
 import {Order} from '../models/Order.js';
 import {Partner} from '../models/Partner.js';
 import {findAccessible, findOwn, nextOrderNo, questionsOf} from '../lib/orders.js';
@@ -76,7 +77,15 @@ customerRoutes.get('/', async (req, res) => {
   res.json({data: await Order.find({userId: req.user.sub}).sort({createdAt: -1}).limit(100)});
 });
 
-customerRoutes.get('/:id', async (req, res) => res.json({data: await findAccessible(req)}));
+/** One order; a Legal order also names the expert working it (shown only to whoever may open the order). */
+customerRoutes.get('/:id', async (req, res) => {
+  const order = await findAccessible(req);
+  const expert =
+    order.product === 'legal' && order.assignee?.id
+      ? expertView(await Expert.findOne({userId: order.assignee.id}).lean())
+      : null;
+  res.json({data: {...order.toJSON(), expert}});
+});
 
 /** The customer writes to the team on one of their orders. */
 customerRoutes.post(

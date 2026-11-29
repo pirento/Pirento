@@ -13,6 +13,7 @@ import {NotFound} from '../ecosystem/NotFoundPage';
 import {OrderConversation, customerSend} from './OrderConversation';
 import {OrderDocuments} from './OrderDocuments';
 import {OrderAi} from './OrderAi';
+import {LegalOrderDesk} from '../legal/desk/OrderDesk';
 import {FulfilmentRecord} from './Fulfilment';
 import {DetailsForm} from './OrderDetails';
 import {PayPanel} from './PayPanel';
@@ -43,6 +44,10 @@ export function OrderDetail() {
   const product = getProduct(slug);
   const ordersLabel = productDashboards[slug]?.find((s) => s.id === 'orders')?.label ?? 'Orders';
   const base = `/${slug}/dashboard`;
+  const reload = () => {
+    setFresh(null);
+    fetched.reload();
+  };
   const questions = askedQuestions(order).filter((q) => order.intake?.[q.id]);
   const cancel = async () => {
     if (!confirm('Cancel this order? You have not paid for it yet.')) return;
@@ -117,14 +122,9 @@ export function OrderDetail() {
           </DashSection>
         </div>
         <div className="min-w-0 space-y-6 lg:col-span-5">
-          {order.status === 'pending_payment' && <PayPanel order={order} onPaid={setFresh} />}
-          <OrderAi
-            order={order}
-            onSent={() => {
-              setFresh(null);
-              fetched.reload();
-            }}
-          />
+          {order.status === 'pending_payment' && !order.held && <PayPanel order={order} onPaid={setFresh} />}
+          <LegalOrderDesk order={order} onChange={reload} />
+          <OrderAi order={order} onSent={reload} />
           {!needsDetails(order) && <DetailsForm key={order.detailsAt ?? 'new'} order={order} onSaved={setFresh} />}
           {order.code && (
             <div className="flex items-center gap-4 rounded-[22px] border border-rule p-6" data-reveal>

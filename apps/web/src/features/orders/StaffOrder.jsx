@@ -10,6 +10,7 @@ import {OrderDocuments} from './OrderDocuments';
 import {StaffOrderAi} from './StaffOrderAi';
 import {FulfilmentForm, FulfilmentRecord, takesFulfilment} from './Fulfilment';
 import {DetailsRecord} from './OrderDetails';
+import {StaffLegalDesk} from '../legal/desk/StaffDesk';
 import {api} from '../../lib/api/client';
 import {formatDate, inr} from '../../lib/format';
 import {useSession} from '../../lib/api/session';
@@ -166,6 +167,11 @@ export function StaffOrder({order, onChange}) {
           )}
         </div>
       </div>
+      {open && order.product === 'legal' && user?.role !== 'support' && (
+        <div className="pb-8">
+          <StaffLegalDesk order={order} onChange={onChange} />
+        </div>
+      )}
       {open && (
         <div className="grid gap-8 border-t border-rule py-8 md:grid-cols-2">
           <div>
