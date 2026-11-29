@@ -1,6 +1,6 @@
 // Staff review of Bharat ID applications: the details, the Digio video KYC files and the signed declaration.
 import {useState} from 'react';
-import {declarationSigned, formatBharatId, kycDone} from '@pirento/shared';
+import {declarationSigned, formatBharatId, identityChecked} from '@pirento/shared';
 import {Button} from '../../components/ui/Button';
 import {Field} from '../../components/ui/Field';
 import {Tag} from '../../components/ui/Tag';
@@ -18,8 +18,9 @@ function Application({doc, onChange}) {
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [mobileChecked, setMobileChecked] = useState(false);
   const legacy = Boolean(doc.kyc?.recordedAt && !doc.digio?.kycId);
-  const verified = legacy || (kycDone(doc) && declarationSigned(doc));
+  const verified = legacy || (identityChecked(doc) && declarationSigned(doc));
   const refresh = async () => {
     setError('');
     setBusy(true);
@@ -41,7 +42,9 @@ function Application({doc, onChange}) {
       setError(err.message);
     }
   };
-  const decide = (decision) => send('', {decision, reason});
+  const decide = (decision) => send('', {decision, reason, mobileChecked});
+  // Digio said the Aadhaar's mobile is the application's; otherwise the reviewer checks it and ticks.
+  const mobileOk = doc.digio?.mobileMatch === true || doc.aadhaarCheck?.mobileMatch === true;
   const hold = (action) => send('/hold', {action, reason});
   return (
     <details className="border-b border-rule">
@@ -80,6 +83,16 @@ function Application({doc, onChange}) {
           checks the person; the declaration is signed with their Aadhaar eSign. Check that the KYC files and the signed
           declaration match the details above.
         </p>
+        {doc.assisted && (
+          <p className="rounded-[14px] border border-rule p-4 text-sm">
+            Started at a shop ({doc.enrolledBy?.email}). Aadhaar OTP check there:{' '}
+            {doc.aadhaarCheck?.status ?? 'not done'}. Approving issues a <strong>Basic</strong> Bharat ID unless the
+            video KYC is done too; the holder does it later for a Full one, which comes back to the Upgrades tab.
+          </p>
+        )}
+        {doc.level === 'basic' && doc.status === 'approved' && (
+          <p className="text-sm">Level: Basic (video KYC pending).</p>
+        )}
         {doc.reason && <p className="text-sm">Reason given: {doc.reason}</p>}
         {doc.status === 'suspended' && (
           <p className="text-sm">
@@ -133,6 +146,22 @@ function Application({doc, onChange}) {
               onChange={(e) => setReason(e.target.value)}
               error={error}
             />
+            {(doc.digio?.kycMismatch || doc.aadhaarCheck?.reason) && (
+              <p className="mt-4 text-sm">⚠ {doc.digio?.kycMismatch || doc.aadhaarCheck?.reason}</p>
+            )}
+            {legacy ? null : mobileOk ? (
+              <p className="mt-4 text-sm">Digio confirmed: the mobile on the Aadhaar is this application’s mobile.</p>
+            ) : (
+              <label className="mt-4 flex items-start gap-3 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-1 size-4 shrink-0"
+                  checked={mobileChecked}
+                  onChange={(e) => setMobileChecked(e.target.checked)}
+                />
+                I checked the KYC files: the mobile linked to this Aadhaar is the mobile on the application.
+              </label>
+            )}
             <div className="mt-4 flex gap-2">
               <Button onClick={() => decide('approve')} icon={null} disabled={!verified}>
                 Approve and issue
@@ -177,6 +206,60 @@ function Flags({id}) {
   );
 }
 
+/** Basic Bharat IDs whose holder did the video KYC: check the files, then make it Full or send it back. */
+function Upgrades() {
+  const list = useApi('/identity/staff/upgrades');
+  const [note, setNote] = useState('');
+  const decide = async (doc, decision) => {
+    const reason = decision === 'reject' ? (window.prompt('Why? The holder sees this.') ?? '') : '';
+    if (decision === 'reject' && !reason.trim()) return;
+    setNote('');
+    try {
+      const mobileChecked =
+        decision === 'approve' &&
+        doc.digio?.mobileMatch !== true &&
+        window.confirm('Digio did not confirm the Aadhaar’s mobile. Did you check it is the mobile on this Bharat ID?');
+      await api(`/identity/staff/${doc._id}/upgrade`, {method: 'PATCH', body: {decision, reason, mobileChecked}});
+      list.reload();
+    } catch (err) {
+      setNote(`⚠ ${err.message}`);
+    }
+  };
+  return (
+    <div className="mt-8 space-y-6">
+      <p className="text-sm text-muted">
+        Bharat IDs started at a shop are issued Basic on an Aadhaar OTP check. When the holder does the video KYC on
+        their own phone it comes here; check it matches the person on the ID, then make it Full (same number).
+      </p>
+      {note && (
+        <p role="alert" className="text-sm">
+          {note}
+        </p>
+      )}
+      {list.error && <p className="body">⚠ {list.error.message}</p>}
+      {list.data?.length === 0 && <p className="body text-muted">No video KYC waits to be checked.</p>}
+      <ul className="border-t border-rule">
+        {list.data?.map((doc) => (
+          <li key={doc._id} className="space-y-4 border-b border-rule py-5">
+            <p className="font-medium">
+              {doc.fullName} · {doc.bharatId}
+            </p>
+            <DigioFiles doc={doc} />
+            <div className="flex flex-wrap gap-3">
+              <Button variant="accent" icon={null} onClick={() => decide(doc, 'approve')}>
+                Make it Full
+              </Button>
+              <Button variant="outline" icon={null} onClick={() => decide(doc, 'reject')}>
+                Send back
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /** The Bharat ID admin page: applications and issued IDs, or the changes holders ask for. */
 export function IdentityAdmin() {
   const [view, setView] = useState('applications');
@@ -186,6 +269,7 @@ export function IdentityAdmin() {
         {[
           ['applications', 'Applications and IDs'],
           ['changes', 'Change requests'],
+          ['upgrades', 'Upgrades to Full'],
         ].map(([id, label]) => (
           <button
             key={id}
@@ -198,7 +282,7 @@ export function IdentityAdmin() {
           </button>
         ))}
       </div>
-      {view === 'changes' ? <ChangeQueue /> : <IdentityQueue />}
+      {view === 'changes' ? <ChangeQueue /> : view === 'upgrades' ? <Upgrades /> : <IdentityQueue />}
     </>
   );
 }

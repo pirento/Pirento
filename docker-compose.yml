@@ -56,6 +56,7 @@ services:
       LEARNING_URL: http://learning:4006
       ORDERS_URL: http://orders:4004
       GREEN_URL: http://green:4010 # account deletion: refused while carbon credits are held
+      CAPITAL_URL: http://capital:4011 # account deletion: refused while a Capital bill is open
       SUPPORT_URL: http://support:4008
     depends_on: [mongo]
 
@@ -161,6 +162,22 @@ services:
       GREEN_TRADING: ${GREEN_TRADING:-off} # buying and selling credits; set on once approved
     depends_on: [mongo]
 
+  capital:
+    <<: *service
+    environment:
+      <<: *env
+      SERVICE: capital
+      MONGO_URI: mongodb://mongo:27017/pirento_capital
+      AUTH_URL: http://auth:4001 # finding customers, OTP codes
+      WALLET_URL: http://wallet:4002 # bills and P2P udhar move wallet money
+      IDENTITY_URL: http://identity:4005 # live KYC, the PIN, the hold on a default
+      INSURER_URL: ${INSURER_URL:-} # credit insurance every borrower buys through Capital
+      INSURER_KEY: ${INSURER_KEY:-}
+      INSURER_NAME: ${INSURER_NAME:-}
+      CAPITAL_LENDING: ${CAPITAL_LENDING:-off} # udhar, bills and P2P; set on once legal has signed off
+      DIGIO_NACH_CONFIG: ${DIGIO_NACH_CONFIG:-}
+    depends_on: [mongo]
+
   ai:
     <<: *service
     environment:
@@ -172,6 +189,7 @@ services:
       ORDERS_URL: http://orders:4004
       LEARNING_URL: http://learning:4006
       SUPPORT_URL: http://support:4008
+      CAPITAL_URL: http://capital:4011
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     depends_on: [mongo]
 
@@ -191,8 +209,9 @@ services:
       SUPPORT_URL: http://support:4008
       AI_URL: http://ai:4009
       GREEN_URL: http://green:4010
+      CAPITAL_URL: http://capital:4011
     ports: ['127.0.0.1:4000:4000'] # public traffic comes through caddy
-    depends_on: [auth, wallet, catalog, orders, identity, learning, vault, support, ai, green]
+    depends_on: [auth, wallet, catalog, orders, identity, learning, vault, support, ai, green, capital]
 
   caddy:
     image: caddy:2

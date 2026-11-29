@@ -15,6 +15,7 @@ COPY services/vault/package.json services/vault/
 COPY services/support/package.json services/support/
 COPY services/ai/package.json services/ai/
 COPY services/green/package.json services/green/
+COPY services/capital/package.json services/capital/
 RUN npm ci
 
 FROM deps AS build

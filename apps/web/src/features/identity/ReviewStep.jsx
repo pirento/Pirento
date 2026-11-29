@@ -1,6 +1,6 @@
 // Last step: check everything once and submit. Signing the declaration on Digio was the consent.
 import {useState} from 'react';
-import {declarationSigned, kycDone} from '@pirento/shared';
+import {declarationSigned, identityChecked} from '@pirento/shared';
 import {Button} from '../../components/ui/Button';
 import {SectionSummary} from './SectionSummary';
 import {api} from '../../lib/api/client';
@@ -8,7 +8,7 @@ import {api} from '../../lib/api/client';
 export function Review({doc, email, onEdit, onSubmitted}) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const ready = kycDone(doc) && declarationSigned(doc) && doc?.pinSet;
+  const ready = identityChecked(doc) && declarationSigned(doc) && doc?.pinSet;
   const submit = async () => {
     setBusy(true);
     setError('');

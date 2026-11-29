@@ -31,6 +31,7 @@ export const config = {
   // The wallet goes first: it refuses while a withdrawal is still being paid, before anything else is forgotten.
   forgetUrls: () => [
     env('GREEN_URL', 'http://127.0.0.1:4010'), // first: it refuses while credits are held
+    env('CAPITAL_URL', 'http://127.0.0.1:4011'), // refuses while a Capital bill is open
     env('WALLET_URL', 'http://127.0.0.1:4002'),
     env('IDENTITY_URL', 'http://127.0.0.1:4005'),
     env('VAULT_URL', 'http://127.0.0.1:4007'),

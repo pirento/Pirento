@@ -255,15 +255,47 @@ const SITE = {
     ],
   },
   capital: {
-    pill: 'Waitlist open',
+    pill: 'Udhar on your Bharat ID',
     steps: [
-      {title: 'Plan the loan', body: 'Try any amount, rate and term in the EMI calculator.'},
-      signIn,
-      {title: 'Join the waitlist', body: 'Tell us what the loan is for; we reply when lending opens.'},
+      {
+        title: 'Show your Bharat ID',
+        body: 'At the shop, give your mobile, Bharat ID or email and read out the OTP we send you.',
+      },
+      {
+        title: 'Approve each entry',
+        body: 'The shop adds what you took; nothing counts until you approve it with your Bharat ID PIN and birth date, or an Aadhaar OTP for big amounts.',
+      },
+      {
+        title: 'One bill a month',
+        body: 'On the 1st your entries become one bill. Sign it with your Bharat ID, or Aadhaar eSign for big ones.',
+      },
+      {
+        title: 'Paid on the date',
+        body: 'A few days later it is cut from your wallet, or your bank if the wallet is short.',
+      },
     ],
     faq: [
-      {q: 'Can I get a loan today?', a: 'No. Lending needs regulatory approval that Pirento does not have yet.'},
-      {q: 'Is the EMI exact?', a: 'It is an estimate on a reducing balance, not a loan offer.'},
+      {
+        q: 'Does Pirento lend me money?',
+        a: 'No. The shop gives you the goods on udhar, or a person you know gives you P2P udhar. Pirento checks, records and collects it.',
+      },
+      {
+        q: 'How is my limit set?',
+        a: 'From your Pirento score: your Bharat ID and KYC, how you use your wallet, and how you repaid before. It grows as you pay on time.',
+      },
+      {
+        q: 'Is this my CIBIL score?',
+        a: 'No. It is Pirento’s own score. Credit bureau reports are expected once a regulated partner is in place.',
+      },
+      {
+        q: 'What if I do not pay?',
+        a: 'After the grace days the bill is a default: your Bharat ID is suspended and anyone who checks you sees it, until you pay.',
+      },
+      {q: 'Is there interest?', a: 'No. Pirento takes a small fee from the shop or lender when a bill is paid.'},
+      {
+        q: 'What does the shop see?',
+        a: 'Only after you read out the OTP: your masked name and mobile, your risk stage and what is safe to give. Never your full details.',
+      },
     ],
   },
   'bharat-id': {
@@ -470,15 +502,19 @@ export const PRODUCTS = [
     name: 'Pirento Capital',
     short: 'Capital',
     quote: "Capital isn't scarce; vision is.",
-    overview: 'Work out a loan EMI and join the waitlist for Pirento Capital.',
+    overview:
+      'Udhar at any shop on your Bharat ID, a credit score that grows as you repay, and P2P udhar between people.',
     highlights: [
-      {title: 'EMI calculator', body: 'See the monthly payment and total interest for any amount, rate and term.'},
-      {title: 'Waitlist', body: 'Tell us what you need; we write to you when lending opens.'},
-      {title: 'No lending yet', body: 'Pirento does not lend money today.'},
+      {
+        title: 'Shop udhar',
+        body: 'A shop verifies you with an OTP, sees what is safe to give, and you approve each entry.',
+      },
+      {title: 'Credit profile', body: 'A Pirento score, five risk stages, and a limit that grows as you pay on time.'},
+      {title: 'P2P udhar', body: 'Give udhar to people you know, with no interest, repaid on the date you set.'},
     ],
     caveat:
-      'Lending needs regulatory approval that Pirento does not have yet. The calculator is an estimate, not an offer.',
-    status: 'expected',
+      'Pirento does not lend money: shops and people give udhar, and Pirento checks, records and collects it. The score is Pirento’s own, not a CIBIL score; bureau reports and P2P with interest are expected.',
+    status: 'now',
   },
   {
     slug: 'bharat-id',

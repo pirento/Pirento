@@ -1,6 +1,7 @@
 // Bharat ID verification on Digio: start or resume the video KYC and the declaration eSign, and record their outcome.
 import {ApiError, conflict} from '@pirento/shared/server';
-import {ID_SECTIONS, declarationSigned, kycDone, kycFailed} from '@pirento/shared';
+import {ID_SECTIONS, KYC_DONE, declarationSigned, identityChecked, kycDone, kycFailed} from '@pirento/shared';
+import {mismatchOf, sameMobile} from './aadhaarFacts.js';
 import {Identity} from '../models/Identity.js';
 import {declarationPdf} from './declaration.js';
 import {createKyc, createSignRequest, documentStatus, kycResult} from './digio.js';
@@ -12,8 +13,11 @@ const recent = (at) => at && Date.now() - new Date(at).getTime() < DAY;
 export {kycDone};
 export const signed = declarationSigned;
 
-/** The fields that make up the declaration; editing any of them voids a signature. */
+/**
+ * What a change to the details voids: the declaration's signature, and the Aadhaar check a shop ran on them.
+ */
 export const UNSIGN = {
+  aadhaarCheck: 1,
   'digio.docId': 1,
   'digio.docToken': 1,
   'digio.docAt': 1,
@@ -57,9 +61,19 @@ export async function startKyc(doc, write) {
 export async function refreshKyc(doc, {stepsOnly = false} = {}) {
   if (!doc.digio?.kycId) return doc;
   const r = await kycResult(doc.digio.kycId);
+  // A KYC of another Aadhaar, or of an Aadhaar whose mobile is not this Bharat ID's, does not count.
+  const mismatch = mismatchOf(r.facts, doc);
+  const status = mismatch && KYC_DONE.includes(r.status || doc.digio.kycStatus) ? 'mismatch' : !stepsOnly && r.status;
   return Identity.findOneAndUpdate(
     {_id: doc._id, 'digio.kycId': doc.digio.kycId},
-    {$set: {'digio.kycActions': r.actions, ...(!stepsOnly && r.status && {'digio.kycStatus': r.status})}},
+    {
+      $set: {
+        'digio.kycActions': r.actions,
+        'digio.mobileMatch': sameMobile(r.facts.mobile, doc.sections?.contact?.mobile),
+        'digio.kycMismatch': mismatch,
+        ...(status && {'digio.kycStatus': status}),
+      },
+    },
     {new: true},
   ).then((d) => d ?? doc);
 }
@@ -67,7 +81,12 @@ export async function refreshKyc(doc, {stepsOnly = false} = {}) {
 /** Opens the declaration for Aadhaar eSign (and e-stamp), after the KYC. Resumes a request from the last day. */
 export async function startSign(doc, write) {
   needSections(doc);
-  if (!kycDone(doc)) throw new ApiError(400, 'KYC_FIRST', 'Finish your video KYC first');
+  if (!identityChecked(doc))
+    throw new ApiError(
+      400,
+      'KYC_FIRST',
+      doc.assisted ? 'The Aadhaar check at the shop is not done yet' : 'Finish your video KYC first',
+    );
   const d = doc.digio ?? {};
   if (signed(doc)) throw conflict('SIGNED', 'Your declaration is already signed');
   if (d.docId && d.docToken && d.docStatus === 'requested' && recent(d.docAt)) {

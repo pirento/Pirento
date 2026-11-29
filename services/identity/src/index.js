@@ -14,6 +14,7 @@ import {staffBusinessRoutes} from './routes/staffBusiness.routes.js';
 import {authorizeRoutes} from './routes/authorize.routes.js';
 import {pinRoutes} from './routes/pin.routes.js';
 import {enrolRoutes} from './routes/enrol.routes.js';
+import {capitalRoutes} from './routes/capital.routes.js';
 import {centreRoutes} from './routes/centre.routes.js';
 import {changeRoutes} from './routes/change.routes.js';
 import {startReminders} from './lib/reminders.js';
@@ -22,6 +23,7 @@ import {startNoticeJobs} from './lib/noticeJobs.js';
 const app = createApp('identity');
 app.use(
   internalRoutes,
+  capitalRoutes, // Pirento Capital: Aadhaar OTP approvals and Bharat IDs started at a shop
   publicRoutes,
   webhookRoutes,
   apiRoutes,

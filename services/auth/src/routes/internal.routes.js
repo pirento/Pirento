@@ -110,6 +110,16 @@ internalRoutes.post('/internal/account-by-phone', validate(z.object({phone: z.st
   });
 });
 
+/** Pirento Capital: whose account an email is, so a shop can find a customer by it. The account id only. */
+internalRoutes.post(
+  '/internal/account-by-email',
+  validate(z.object({email: z.email().toLowerCase()})),
+  async (req, res) => {
+    const user = await User.findOne({email: req.body.email, suspended: {$ne: true}, role: 'customer'}, {_id: 1});
+    res.json({data: user && {userId: String(user._id)}});
+  },
+);
+
 /** WhatsApp notices on or off from the chat itself (START / STOP). */
 internalRoutes.post(
   '/internal/notice-prefs',

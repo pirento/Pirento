@@ -26,8 +26,17 @@ export const ID_SECTIONS = [
   {
     id: 'contact',
     title: 'Contact',
-    intro: 'We use your account email. Add a mobile number we can reach you on.',
-    fields: [{id: 'mobile', label: 'Mobile number', pattern: MOBILE, inputMode: 'numeric', placeholder: '10 digits'}],
+    intro:
+      'We use your account email. Add the mobile number linked to your Aadhaar: the Aadhaar check confirms it is the same number.',
+    fields: [
+      {
+        id: 'mobile',
+        label: 'Mobile number linked to your Aadhaar',
+        pattern: MOBILE,
+        inputMode: 'numeric',
+        placeholder: '10 digits',
+      },
+    ],
   },
   {
     id: 'personal',

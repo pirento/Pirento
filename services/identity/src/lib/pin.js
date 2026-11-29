@@ -66,8 +66,22 @@ export async function checkPin(bharatId, pin, dob) {
   );
 }
 
-/** Checks the PIN of the account's own issued Bharat ID, for an action that must be confirmed (Pirento Vault). */
-export async function checkOwnPin(userId, pin) {
+/**
+ * Checks the PIN of the account's own issued Bharat ID, for an action that must be confirmed (Pirento Vault), and
+ * the date of birth too when one is given (Pirento Capital's approvals). Same lockout as signing in.
+ */
+export async function checkOwnPin(userId, pin, dob) {
   const doc = await Identity.findOne({userId, status: 'approved'});
-  return guarded(doc, pin, true, () => new ApiError(401, 'PIN_WRONG', 'That is not your Bharat ID PIN'));
+  const dobOk = dob === undefined || doc?.sections?.personal?.dob === dob;
+  return guarded(
+    doc,
+    pin,
+    dobOk,
+    () =>
+      new ApiError(
+        401,
+        'PIN_WRONG',
+        dob === undefined ? 'That is not your Bharat ID PIN' : 'Wrong Bharat ID PIN or date of birth',
+      ),
+  );
 }

@@ -1,6 +1,6 @@
 // Carrying an unfinished Bharat ID application through: what is left, a one-time link to it by email and SMS,
 // and reminders after 1, 3 and 7 days without progress.
-import {ID_SECTIONS, declarationSigned, kycDone, toPhone} from '@pirento/shared';
+import {ID_SECTIONS, declarationSigned, identityChecked, toPhone} from '@pirento/shared';
 import {callService} from '@pirento/shared/server';
 import {config} from '../config.js';
 import {Identity} from '../models/Identity.js';
@@ -12,7 +12,7 @@ export const REMINDER_GAPS = [1 * DAY, 3 * DAY, 7 * DAY];
 export function nextStep(doc) {
   const section = ID_SECTIONS.find((s) => !doc.sections?.[s.id]);
   if (section) return section.title;
-  if (!kycDone(doc)) return 'Video KYC';
+  if (!identityChecked(doc)) return doc.assisted ? 'Aadhaar check at the shop' : 'Video KYC';
   if (!declarationSigned(doc)) return 'Sign the declaration';
   if (!doc.pin?.hash) return 'Set your PIN';
   return 'Review and submit';

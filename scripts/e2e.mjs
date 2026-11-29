@@ -4858,5 +4858,667 @@ check('AI needs sign-in', (await call('/ai/status')).status === 401);
   );
 }
 
+// ── Pirento Capital ─────────────────────────────────────────────────────
+// Two Bharat ID holders: a shop owner and a customer. The shop finds the customer, the customer reads out the
+// OTP, the shop adds udhar, the customer approves with the PIN; the month-end bill is signed and collected from
+// the wallet, the shop is paid less the fee; an unpaid bill becomes a default that suspends the ID until paid.
+{
+  const CAPITAL = process.env.CAPITAL_URL ?? 'http://127.0.0.1:4011';
+  const until = async (fn, tries = 40) => {
+    for (let i = 0; i < tries; i++) {
+      const v = await fn();
+      if (v) return v;
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    return null;
+  };
+  const capJobs = (at) =>
+    fetch(CAPITAL + '/internal/run-jobs', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-internal-key': process.env.INTERNAL_KEY ?? 'dev-only-internal-key',
+      },
+      body: JSON.stringify({at: at.toISOString()}),
+    }).then((r) => r.json());
+  const DIGIO_URL = process.env.DIGIO_STANDIN ?? 'http://127.0.0.1:4090';
+  const standin = (path, body) =>
+    fetch(DIGIO_URL + path, {
+      method: 'POST',
+      headers: {'content-type': 'application/json'},
+      body: JSON.stringify(body),
+    });
+  const PIN = '271828';
+  const DOB = '1988-03-04'; // the holders' birth date; approvals take it with the PIN
+  const n = String(Date.now()).slice(-6);
+  async function holder(tag, name, mobile) {
+    const email = `cap-${tag}-${Date.now()}@example.com`;
+    const token = await login(email);
+    const aadhaar = `3${n}${tag === 'shop' ? '1234' : '5678'}`.slice(0, 11);
+    const s = {
+      contact: {mobile},
+      personal: {fullName: name, fatherName: 'Mohan Lal', dob: '1988-03-04', gender: 'Male'},
+      documents: {
+        pan: `ABCDE${n.slice(0, 4)}${tag === 'shop' ? 'F' : 'G'}`,
+        aadhaar: aadhaar + verhoeffCheckDigit(aadhaar),
+      },
+      address: {line: '4 Station Road', city: 'Lucknow', state: 'Uttar Pradesh', pincode: '226001'},
+      work: {occupation: 'Self-employed', income: '₹5–10 lakh'},
+      bank: {bankName: 'SBI', account: '223456789012', ifsc: 'SBIN0001234'},
+      nominee: {
+        nomineeName: 'Mohan Lal',
+        nomineeRelation: 'Father',
+        nomineeMobile: '9876511111',
+        emergencyName: 'Sita Devi',
+        emergencyMobile: '9876522222',
+      },
+    };
+    for (const [k, v] of Object.entries(s)) await call(`/identity/draft/${k}`, {method: 'PUT', token, body: v});
+    const k = (await call('/identity/kyc/start', {method: 'POST', token})).data;
+    await fetch(DIGIO_URL + `/__test/kyc/${k.kycId}`, {
+      method: 'POST',
+      headers: {'content-type': 'application/json'},
+      body: '{"status":"approved"}',
+    });
+    await call('/identity/kyc/refresh', {method: 'POST', token});
+    const sg = (await call('/identity/sign/start', {method: 'POST', token})).data;
+    await standin(`/__test/doc/${sg.docId}`, {status: 'completed'});
+    await call('/identity/sign/refresh', {method: 'POST', token});
+    await call('/identity/pin', {method: 'PUT', token, body: {pin: PIN}});
+    const app = (await call('/identity/submit', {method: 'POST', token})).data;
+    const ok = (await call(`/identity/staff/${app?._id}`, {method: 'PATCH', token: boss, body: {decision: 'approve'}}))
+      .data;
+    return {token, email, bharatId: ok?.bharatId, id: (await call('/auth/me', {token})).data?._id};
+  }
+  const shop = await holder('shop', 'Ramesh Gupta', '9876533333');
+  const cust = await holder('cust', 'Kavita Singh', '9876544444');
+  check('capital: both hold a Bharat ID', /^\d{10}$/.test(shop.bharatId ?? '') && /^\d{10}$/.test(cust.bharatId ?? ''));
+
+  const me0 = (await call('/capital/me', {token: cust.token})).data;
+  check(
+    'capital: a profile with a score, stage and limit',
+    me0?.profile.score > 300 && me0.profile.stage <= 4 && me0.profile.limit > 0,
+    me0?.profile,
+  );
+  check('capital: bureau is expected', me0?.profile.bureau === 'expected');
+
+  check(
+    'capital: only approved shops look people up',
+    (
+      await call('/capital/shop/lookup', {
+        method: 'POST',
+        token: shop.token,
+        body: {by: 'bharatId', value: cust.bharatId},
+      })
+    ).error?.code === 'NOT_A_SHOP',
+  );
+  const bizPan = `PQRST${n.slice(0, 4)}K`;
+  const company = {
+    legalName: 'Gupta Traders',
+    shopName: 'Gupta General Store',
+    businessType: 'Proprietorship',
+    category: 'Kirana',
+    gstin: `09${bizPan}1Z5`,
+    pan: bizPan,
+    address: '4 Station Road, Charbagh',
+    city: 'Lucknow',
+    state: 'Uttar Pradesh',
+    pincode: '226001',
+    contactName: 'Ramesh Gupta',
+    phone: '9876533333',
+    email: shop.email,
+  };
+  // The request comes from the public page, with no sign-in, as for Bharat ID for Business.
+  const ask = (body) => call('/capital/business/requests', {method: 'POST', body});
+  check('capital: a request needs the terms', (await ask(company)).status === 400);
+  check(
+    'capital: the GSTIN must hold the business PAN',
+    /inside your GSTIN/.test((await ask({...company, pan: 'ZZZZZ9999Z', acceptTerms: true})).error?.message ?? ''),
+  );
+  check(
+    'capital: the GSTIN state must match',
+    /another state/.test((await ask({...company, state: 'Delhi', acceptTerms: true})).error?.message ?? ''),
+  );
+  check('capital: a business asks from the public page', (await ask({...company, acceptTerms: true})).status === 201);
+  check(
+    'capital: one request per GSTIN',
+    (await ask({...company, email: 'other@example.com', acceptTerms: true})).error?.code === 'GSTIN_TAKEN',
+  );
+  const queued = (await call(`/capital/staff/merchants?status=requested&q=${company.gstin}`, {token: boss})).data?.[0];
+  check('capital: the team sees the request', queued?.legalName === 'Gupta Traders' && !queued.userId, queued);
+  check(
+    'capital: a customer cannot approve businesses',
+    (
+      await call(`/capital/staff/merchants/${queued?._id}`, {
+        method: 'PATCH',
+        token: cust.token,
+        body: {action: 'approve'},
+      })
+    ).status === 403,
+  );
+  const invited = (
+    await call(`/capital/staff/merchants/${queued?._id}`, {method: 'PATCH', token: boss, body: {action: 'approve'}})
+  ).data;
+  check(
+    'capital: approving the request finds the owner’s account and sends a sign-in link',
+    invited?.status === 'invited' && invited.userId === shop.id && /\/continue\?token=/.test(invited.devLink ?? ''),
+    invited,
+  );
+  const base = {...company, consent: true};
+  check(
+    'capital: the live review needs the terms',
+    (await call('/capital/shop/apply', {method: 'POST', token: shop.token, body: {...base, consent: false}})).status ===
+      400,
+  );
+  const applied = await call('/capital/shop/apply', {method: 'POST', token: shop.token, body: base});
+  check(
+    'capital: the owner sends it for the live review with their Bharat ID',
+    applied.data?.status === 'live_review' && applied.data.owner?.bharatId === shop.bharatId,
+    applied,
+  );
+  check(
+    'capital: details can change until the team decides',
+    (await call('/capital/shop/apply', {method: 'POST', token: shop.token, body: {...base, category: 'Grocery'}})).data
+      ?.category === 'Grocery',
+  );
+  check(
+    'capital: staff approve it live',
+    (await call(`/capital/staff/merchants/${queued?._id}`, {method: 'PATCH', token: boss, body: {action: 'approve'}}))
+      .data?.status === 'approved',
+  );
+  check(
+    'capital: an approved business’s details are locked',
+    (await call('/capital/shop/apply', {method: 'POST', token: shop.token, body: base})).error?.code ===
+      'ALREADY_JOINED',
+  );
+  // A business starts a Bharat ID for a customer at the shop; the team issues it as any other.
+  check(
+    'capital: only businesses start Bharat IDs at a shop',
+    (await call('/capital/shop/enrol', {token: cust.token})).error?.code === 'NOT_A_SHOP',
+  );
+  const walkIn = `walkin-${Date.now()}@example.com`;
+  const walkMobile = `98765${n.slice(-5)}`;
+  check(
+    'capital: a shop needs the customer’s code to start',
+    (
+      await call('/capital/shop/enrol', {
+        method: 'POST',
+        token: shop.token,
+        body: {email: walkIn, name: 'Sunita Devi', mobile: walkMobile, code: '000000', agreed: true},
+      })
+    ).status >= 400,
+  );
+  const walkCode = (
+    await call('/capital/shop/enrol/code', {method: 'POST', token: shop.token, body: {mobile: walkMobile}})
+  ).data;
+  check('capital: a code goes to the customer’s mobile', /\d{6}/.test(walkCode?.devCode ?? ''), walkCode);
+  const started = (
+    await call('/capital/shop/enrol', {
+      method: 'POST',
+      token: shop.token,
+      body: {email: walkIn, name: 'Sunita Devi', mobile: walkMobile, code: walkCode?.devCode, agreed: true},
+    })
+  ).data;
+  check(
+    'capital: with the code read out, the shop starts a Bharat ID',
+    started?.email === walkIn && started.status === 'draft',
+    started,
+  );
+  for (const [k2, v] of Object.entries({
+    personal: {fullName: 'Sunita Devi', fatherName: 'Ram Prasad', dob: '1992-07-08', gender: 'Female'},
+  }))
+    await call(`/capital/shop/enrol/${started?._id}/draft/${k2}`, {method: 'PUT', token: shop.token, body: v});
+  check(
+    'capital: the shop fills the steps with them',
+    (await call('/capital/shop/enrol', {token: shop.token})).data?.find((d) => d._id === started?._id)?.name ===
+      'Sunita Devi',
+  );
+  check(
+    'capital: the Aadhaar check waits for every step',
+    (await call(`/capital/shop/enrol/${started?._id}/aadhaar/start`, {method: 'POST', token: shop.token})).error
+      ?.code === 'INCOMPLETE',
+  );
+  const walkAadhaar = `4${n}9876`.slice(0, 11);
+  for (const [k2, v] of Object.entries({
+    documents: {pan: `WALKN${n.slice(0, 4)}Q`, aadhaar: walkAadhaar + verhoeffCheckDigit(walkAadhaar)},
+    address: {line: '9 Aminabad', city: 'Lucknow', state: 'Uttar Pradesh', pincode: '226018'},
+    work: {occupation: 'Salaried', income: '₹5–10 lakh'},
+    bank: {bankName: 'SBI', account: '323456789012', ifsc: 'SBIN0001234'},
+    nominee: {
+      nomineeName: 'Ram Prasad',
+      nomineeRelation: 'Father',
+      nomineeMobile: '9876588888',
+      emergencyName: 'Geeta Devi',
+      emergencyMobile: '9876599999',
+    },
+  }))
+    await call(`/capital/shop/enrol/${started?._id}/draft/${k2}`, {method: 'PUT', token: shop.token, body: v});
+  check(
+    'capital: no video KYC at the shop',
+    (await call(`/capital/shop/enrol/${started?._id}/kyc/start`, {method: 'POST', token: shop.token})).status === 404,
+  );
+  const shopAadhaar = (
+    await call(`/capital/shop/enrol/${started?._id}/aadhaar/start`, {method: 'POST', token: shop.token})
+  ).data;
+  check('capital: the Aadhaar OTP check opens on Digio at the shop', /^KID/.test(shopAadhaar?.id ?? ''), shopAadhaar);
+  await standin(`/__test/kyc/${shopAadhaar?.id}`, {status: 'approved'});
+  check(
+    'capital: the Aadhaar check is recorded',
+    (await call(`/capital/shop/enrol/${started?._id}/aadhaar/check`, {method: 'POST', token: shop.token})).data
+      ?.aadhaarStatus === 'passed',
+  );
+  // The customer, on their own phone: signs the declaration, sets the PIN, submits.
+  const walk = await login(walkIn);
+  const wSign = (await call('/identity/sign/start', {method: 'POST', token: walk})).data;
+  await standin(`/__test/doc/${wSign?.docId}`, {status: 'completed'});
+  await call('/identity/sign/refresh', {method: 'POST', token: walk});
+  await call('/identity/pin', {method: 'PUT', token: walk, body: {pin: PIN}});
+  const wApp = (await call('/identity/submit', {method: 'POST', token: walk})).data;
+  check('capital: they submit without a video KYC', wApp?.status === 'submitted', wApp);
+  const wIssued = (
+    await call(`/identity/staff/${wApp?._id}`, {method: 'PATCH', token: boss, body: {decision: 'approve'}})
+  ).data;
+  check(
+    'capital: the team issues a Basic Bharat ID',
+    wIssued?.status === 'approved' && wIssued.level === 'basic',
+    wIssued,
+  );
+  const wMe = (await call('/capital/me', {token: walk})).data;
+  check(
+    'capital: a Basic Bharat ID is held to the Basic limit',
+    wMe?.profile.limit <= 500000 && wMe.profile.factors.some((f) => /video KYC/.test(f.text)),
+    wMe?.profile,
+  );
+  const wLook = (
+    await call('/capital/p2p/lookup', {method: 'POST', token: walk, body: {by: 'bharatId', value: shop.bharatId}})
+  ).data;
+  const wVer = (
+    await call('/capital/p2p/verify', {
+      method: 'POST',
+      token: walk,
+      body: {checkId: wLook?.checkId, code: wLook?.devCode},
+    })
+  ).data;
+  check(
+    'capital: a Basic Bharat ID cannot give P2P udhar',
+    (
+      await call('/capital/p2p', {
+        method: 'POST',
+        token: walk,
+        body: {
+          checkId: wVer?.checkId,
+          amountRupees: 100,
+          dueOn: new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10),
+        },
+      })
+    ).error?.code === 'NEEDS_FULL_ID',
+  );
+  // Later, the video KYC on their own phone, then the team's check: Full, same number.
+  const up = (await call('/identity/upgrade/kyc/start', {method: 'POST', token: walk})).data;
+  await standin(`/__test/kyc/${up?.kycId}`, {status: 'approved'});
+  check(
+    'capital: their video KYC goes to the team',
+    (await call('/identity/upgrade/kyc/refresh', {method: 'POST', token: walk})).data?.waiting === true &&
+      (await call('/identity/staff/upgrades', {token: boss})).data?.some((d) => d._id === wApp?._id),
+  );
+  const full = (
+    await call(`/identity/staff/${wApp?._id}/upgrade`, {method: 'PATCH', token: boss, body: {decision: 'approve'}})
+  ).data;
+  check(
+    'capital: the team makes it Full, same number',
+    full?.level === 'full' && full.bharatId === wIssued?.bharatId,
+    full,
+  );
+  check(
+    'capital: the team sees who started it',
+    (await call('/identity/staff/enrol', {token: boss})).data?.some(
+      (d) => d.email === walkIn && /Gupta General Store/.test(d.enrolledBy?.email ?? ''),
+    ),
+  );
+
+  // The customer gets ready: credit insurance bought through Capital, then the yearly agreement on Digio.
+  await call('/wallet/staff/adjust', {
+    method: 'POST',
+    token: boss,
+    body: {userId: cust.id, type: 'credit', amount: 1000, reason: 'Capital test'},
+  });
+  check(
+    'capital: the agreement needs insurance first',
+    (await call('/capital/agreement', {method: 'POST', token: cust.token})).error?.code === 'NEEDS_INSURANCE',
+  );
+  async function getReady(who) {
+    const q = (await call('/capital/insurance/quote?coverRupees=10000', {token: who.token})).data;
+    const policy = (
+      await call('/capital/insurance', {
+        method: 'POST',
+        token: who.token,
+        body: {quoteId: q?.quoteId, pin: PIN, dob: DOB},
+      })
+    ).data;
+    const sent = (await call('/capital/agreement', {method: 'POST', token: who.token})).data;
+    await standin(`/__test/doc/${sent?.id}`, {status: 'completed'});
+    const signed = (await call('/capital/agreement/check', {method: 'POST', token: who.token})).data;
+    return {q, policy, sent, signed};
+  }
+  const custBalance0 = (await call('/wallet', {token: cust.token})).data.balance;
+  const ready = await getReady(cust);
+  check('capital: a quote from the insurer', ready.q?.premium === 10000 && ready.q.cover === 1000000, ready.q);
+  check(
+    'capital: the policy is issued',
+    ready.policy?.status === 'active' && /^CI-/.test(ready.policy.policyNo ?? ''),
+    ready.policy,
+  );
+  check(
+    'capital: the premium came from the wallet',
+    (await call('/wallet', {token: cust.token})).data.balance === custBalance0 - 10000,
+  );
+  check('capital: the agreement is sent for eSign', /^DID/.test(ready.sent?.id ?? ''), ready.sent);
+  check('capital: signed, the agreement is in force', ready.signed?.signed === true);
+  const meA = (await call('/capital/me', {token: cust.token})).data;
+  check(
+    'capital: in force for a year with the limit',
+    meA?.agreement?.limit > 0 &&
+      new Date(meA.agreement.endsAt) - new Date(meA.agreement.startsAt) > 360 * 86_400_000 &&
+      meA.canSign === false,
+    meA?.agreement,
+  );
+  check(
+    'capital: one agreement at a time',
+    (await call('/capital/agreement', {method: 'POST', token: cust.token})).error?.code === 'AGREEMENT_ACTIVE',
+  );
+
+  const look = (
+    await call('/capital/shop/lookup', {
+      method: 'POST',
+      token: shop.token,
+      body: {by: 'bharatId', value: cust.bharatId},
+    })
+  ).data;
+  check('capital: a code goes to the customer', look?.checkId && look.devCode, look);
+  check(
+    'capital: a wrong code is refused',
+    (
+      await call('/capital/shop/verify', {
+        method: 'POST',
+        token: shop.token,
+        body: {checkId: look?.checkId, code: '000000'},
+      })
+    ).status >= 400,
+  );
+  const joined = (
+    await call('/capital/shop/verify', {
+      method: 'POST',
+      token: shop.token,
+      body: {checkId: look?.checkId, code: look?.devCode},
+    })
+  ).data;
+  check(
+    'capital: after the OTP the shop sees a tokenized profile only',
+    joined?.profile.name === 'K*** S***' &&
+      /•/.test(joined.profile.mobile) &&
+      !JSON.stringify(joined).includes(cust.bharatId) &&
+      joined.profile.safeUpTo > 0,
+    joined,
+  );
+  const link = joined?.linkId;
+  const quote = (
+    await call(`/capital/shop/customers/${link}/quote`, {method: 'POST', token: shop.token, body: {amountRupees: 100}})
+  ).data;
+  check('capital: a quote gives the stage for the amount', quote?.quote?.ok === true && quote.quote.stage >= 1, quote);
+  check(
+    'capital: more than is safe is refused',
+    (
+      await call(`/capital/shop/customers/${link}/entries`, {
+        method: 'POST',
+        token: shop.token,
+        body: {amountRupees: joined.profile.safeUpTo / 100 + 1},
+      })
+    ).error?.code === 'OVER_LIMIT',
+  );
+  const entry = (
+    await call(`/capital/shop/customers/${link}/entries`, {
+      method: 'POST',
+      token: shop.token,
+      body: {amountRupees: 1200, note: 'Rice and dal'},
+    })
+  ).data;
+  check('capital: udhar waits for the customer', entry?.status === 'pending', entry);
+  check(
+    'capital: the PIN alone does not approve',
+    (
+      await call(`/capital/entries/${entry?._id}/decide`, {
+        method: 'POST',
+        token: cust.token,
+        body: {decision: 'approve', pin: '111111'},
+      })
+    ).status >= 400,
+  );
+  check(
+    'capital: a wrong date of birth does not approve',
+    (
+      await call(`/capital/entries/${entry?._id}/decide`, {
+        method: 'POST',
+        token: cust.token,
+        body: {decision: 'approve', pin: PIN, dob: '1990-01-01'},
+      })
+    ).error?.code === 'PIN_WRONG',
+  );
+  check(
+    'capital: a small amount is not an Aadhaar approval',
+    (
+      await call('/capital/approvals/aadhaar', {
+        method: 'POST',
+        token: cust.token,
+        body: {kind: 'entry', id: entry?._id},
+      })
+    ).status === 400,
+  );
+  check(
+    'capital: the customer approves with the PIN',
+    (
+      await call(`/capital/entries/${entry?._id}/decide`, {
+        method: 'POST',
+        token: cust.token,
+        body: {decision: 'approve', pin: PIN, dob: DOB},
+      })
+    ).data?.status === 'approved',
+  );
+  check(
+    'capital: approved once',
+    (
+      await call(`/capital/entries/${entry?._id}/decide`, {
+        method: 'POST',
+        token: cust.token,
+        body: {decision: 'approve', pin: PIN, dob: DOB},
+      })
+    ).status === 404,
+  );
+  const me1 = (await call('/capital/me', {token: cust.token})).data;
+  check('capital: the limit in use went up', me1?.profile.used === 120000, me1?.profile);
+
+  // The month-end job, as at the start of next month in India.
+  const [y, mo] = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 7).split('-').map(Number);
+  const nextMonth = new Date(
+    `${mo === 12 ? y + 1 : y}-${String(mo === 12 ? 1 : mo + 1).padStart(2, '0')}-01T01:00:00+05:30`,
+  );
+  await capJobs(nextMonth);
+  const bill = (await call('/capital/me', {token: cust.token})).data?.bills.find((b) => b.mine && b.kind === 'shop');
+  check('capital: one bill for the month', bill?.total === 120000 && bill.status === 'open' && bill.fee === 1200, bill);
+  await capJobs(nextMonth);
+  check(
+    'capital: the job never makes it twice',
+    (await call('/capital/me', {token: cust.token})).data?.bills.filter((b) => b.mine).length === 1,
+  );
+  const doc = (await call(`/capital/bills/${bill?._id}`, {token: cust.token})).data;
+  check(
+    'capital: the bill document lists the entry',
+    doc?.lines.some((l) => l.includes('Rice and dal')),
+    doc,
+  );
+  // Above the team's amount, an approval takes an Aadhaar OTP: lower it for this bill, then put it back.
+  const capSettings = (await call('/capital/staff/settings', {token: boss})).data;
+  const {_id: _s, createdAt: _c, updatedAt: _u, __v: _v, ...plainSettings} = capSettings;
+  await call('/capital/staff/settings', {method: 'PUT', token: boss, body: {...plainSettings, aadhaarAbove: 50000}});
+  check(
+    'capital: a big approval refuses the PIN',
+    (await call(`/capital/bills/${bill?._id}/sign`, {method: 'POST', token: cust.token, body: {pin: PIN, dob: DOB}}))
+      .error?.code === 'NEEDS_AADHAAR',
+  );
+  const aCheck = (
+    await call('/capital/approvals/aadhaar', {method: 'POST', token: cust.token, body: {kind: 'bill', id: bill?._id}})
+  ).data;
+  check('capital: an Aadhaar OTP check opens on Digio', /^KID/.test(aCheck?.id ?? ''), aCheck);
+  check(
+    'capital: not passed yet, not signed',
+    (await call(`/capital/bills/${bill?._id}/sign`, {method: 'POST', token: cust.token, body: {}})).error?.code ===
+      'AADHAAR_NOT_PASSED',
+  );
+  await standin(`/__test/kyc/${aCheck?.id}`, {status: 'approved'});
+  check(
+    'capital: signed with the Aadhaar OTP',
+    (await call(`/capital/bills/${bill?._id}/sign`, {method: 'POST', token: cust.token, body: {}})).data?.status ===
+      'signed',
+  );
+  await call('/capital/staff/settings', {method: 'PUT', token: boss, body: plainSettings});
+
+  // Due date: the wallet is short, so it fails and is tried again; after the grace days it is a default.
+  const due = new Date(new Date(bill.dueAt).getTime() + 3_600_000);
+  await capJobs(due);
+  const short = (await call('/capital/me', {token: cust.token})).data?.bills.find((b) => b._id === bill._id);
+  check('capital: a short wallet leaves it unpaid', short?.status === 'signed' && short.tries === 1, short);
+  await capJobs(new Date(new Date(bill.dueAt).getTime() + 8 * 86_400_000));
+  const after = (await call('/capital/me', {token: cust.token})).data;
+  check(
+    'capital: unpaid past the days is a default',
+    after?.bills.find((b) => b._id === bill._id)?.status === 'defaulted',
+  );
+  check('capital: the default forces stage 5', after?.profile.stage === 5 && after.profile.limit === 0, after?.profile);
+  check(
+    'capital: the Bharat ID is suspended',
+    (await call('/identity/me', {token: cust.token})).data?.status === 'suspended',
+  );
+  const seen = (await call(`/capital/shop/customers/${link}/quote`, {method: 'POST', token: shop.token, body: {}}))
+    .data;
+  check('capital: the shop sees the default', /did not repay/.test(seen?.warning ?? ''), seen);
+
+  // Paying it: from the wallet, the shop paid less the fee, the ID restored, the fee invoiced.
+  await call('/wallet/staff/adjust', {
+    method: 'POST',
+    token: boss,
+    body: {userId: cust.id, type: 'credit', amount: 2000, reason: 'Capital test'},
+  });
+  const shopBefore = (await call('/wallet', {token: shop.token})).data.balance;
+  const custBeforePay = (await call('/wallet', {token: cust.token})).data.balance;
+  check(
+    'capital: paying after a default',
+    (await call(`/capital/bills/${bill?._id}/pay`, {method: 'POST', token: cust.token})).data?.result === 'paid',
+  );
+  check(
+    'capital: paid once',
+    (await call(`/capital/bills/${bill?._id}/pay`, {method: 'POST', token: cust.token})).status === 409,
+  );
+  check(
+    'capital: the customer paid the bill',
+    (await call('/wallet', {token: cust.token})).data.balance === custBeforePay - 120000,
+  );
+  check(
+    'capital: the shop got it less the fee',
+    (await call('/wallet', {token: shop.token})).data.balance === shopBefore + 120000 - 1200,
+  );
+  check(
+    'capital: the Bharat ID works again',
+    (await call('/identity/me', {token: cust.token})).data?.status === 'approved',
+  );
+  const later = (await call('/capital/me', {token: cust.token})).data;
+  check(
+    'capital: the limit is given back and the default stays in history',
+    later?.profile.used === 0 && later.profile.lastDefault?.repaidAt,
+    later?.profile,
+  );
+  check(
+    'capital: the fee is invoiced',
+    Boolean(
+      await until(async () =>
+        (await call('/orders/invoices/mine', {token: shop.token})).data?.some?.(
+          (i) => i.ref === `capital-fee-${bill._id}`,
+        ),
+      ),
+    ),
+  );
+
+  // P2P: the customer (now stage 5 after the default, so nobody may lend to them) lends to the shop owner instead.
+  const refused = await call('/capital/p2p/lookup', {
+    method: 'POST',
+    token: shop.token,
+    body: {by: 'bharatId', value: cust.bharatId},
+  });
+  const rv = (
+    await call('/capital/p2p/verify', {
+      method: 'POST',
+      token: shop.token,
+      body: {checkId: refused.data?.checkId, code: refused.data?.devCode},
+    })
+  ).data;
+  check('capital: after a default the profile says so', rv?.profile.stage === 5 && rv.profile.safeUpTo === 0, rv);
+  const pl = (
+    await call('/capital/p2p/lookup', {method: 'POST', token: cust.token, body: {by: 'bharatId', value: shop.bharatId}})
+  ).data;
+  const pv = (
+    await call('/capital/p2p/verify', {
+      method: 'POST',
+      token: cust.token,
+      body: {checkId: pl?.checkId, code: pl?.devCode},
+    })
+  ).data;
+  const offerBody = {
+    checkId: pv?.checkId,
+    amountRupees: 500,
+    dueOn: new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10),
+  };
+  check(
+    'capital: no udhar to someone without an agreement',
+    (await call('/capital/p2p', {method: 'POST', token: cust.token, body: offerBody})).error?.code === 'NO_AGREEMENT',
+  );
+  const shopReady = await getReady(shop);
+  check('capital: the borrower got ready too', shopReady.signed?.signed === true, shopReady);
+  const offer = (
+    await call('/capital/p2p', {
+      method: 'POST',
+      token: cust.token,
+      body: {
+        checkId: pv?.checkId,
+        amountRupees: 500,
+        dueOn: new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10),
+      },
+    })
+  ).data;
+  check('capital: a P2P offer waits', offer?.status === 'offered', offer);
+  const borrowerBefore = (await call('/wallet', {token: shop.token})).data.balance;
+  check(
+    'capital: accepted with the PIN',
+    (
+      await call(`/capital/p2p/${offer?._id}/decide`, {
+        method: 'POST',
+        token: shop.token,
+        body: {decision: 'accept', pin: PIN, dob: DOB},
+      })
+    ).data?.status === 'active',
+  );
+  check(
+    'capital: the money moved to the borrower',
+    (await call('/wallet', {token: shop.token})).data.balance === borrowerBefore + 50000,
+  );
+  const p2pBill = (await call('/capital/me', {token: shop.token})).data?.bills.find((b) => b.kind === 'p2p' && b.mine);
+  await capJobs(new Date(new Date(p2pBill?.dueAt ?? Date.now()).getTime() + 3_600_000));
+  check(
+    'capital: repaid on the date',
+    (await call('/capital/me', {token: cust.token})).data?.loans.find((l) => l._id === offer?._id)?.status === 'paid',
+  );
+  check(
+    'capital: every bill settled',
+    (await call('/capital/me', {token: cust.token})).data?.bills.every((b) => b.status === 'paid'),
+  );
+}
+
 console.log(`${ok} passed, ${bad} failed`);
 process.exitCode = bad ? 1 : 0;

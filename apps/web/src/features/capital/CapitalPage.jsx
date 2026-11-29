@@ -1,133 +1,76 @@
-// Pirento Capital dashboard: EMI calculator and the waitlist.
-import {useRef, useState} from 'react';
+// Pirento Capital dashboard (a person's own): the credit profile, approvals, bills, P2P udhar, shops, insurance and
+// bank auto-pay. Businesses have their own console (business/CapitalBusiness.jsx). One call loads it all.
 import {Link} from 'react-router-dom';
-import {emi} from '@pirento/shared';
-import {PageHero} from '../../components/PageHero';
-import {StatsRow} from '../../components/ui/Blocks';
-import {Button} from '../../components/ui/Button';
-import {Field} from '../../components/ui/Field';
-import {Label, Section} from '../../components/ui/Heading';
-import {api} from '../../lib/api/client';
-import {useSession} from '../../lib/api/session';
-import {inr} from '../../lib/format';
-import {usePageMotion} from '../../lib/motion';
+import {DashSection} from '../../components/ui/DashSection';
+import {appDashboards} from '../../data/site';
+import {useApi} from '../../lib/api/useApi';
 import {usePageMeta} from '../../lib/page';
-import {AiTool} from '../ai/AiTool';
+import {useSignedIn} from '../auth/useSignedIn';
+import {AppFrame} from '../products/AppFrame';
+import {Agreement} from './Agreement';
+import {Approvals} from './Approvals';
+import {AutoPay} from './AutoPay';
+import {Bills} from './Bills';
+import {Insurance} from './Insurance';
+import {Overview} from './Overview';
+import {P2P} from './P2P';
+import {day} from './parts';
 
-export function Capital() {
-  const {user} = useSession();
-  const [form, setForm] = useState({amount: 500000, rate: 12, months: 36});
-  const [need, setNeed] = useState('');
-  const [sent, setSent] = useState(false);
-  const [error, setError] = useState('');
-  const ref = useRef(null);
-  usePageMotion(ref);
-  usePageMeta({
-    title: 'Pirento Capital — EMI calculator',
-    description: 'Work out a loan EMI. Lending is not open yet.',
-  });
+const copy = appDashboards.capital;
 
-  const set = (k) => (e) => setForm((f) => ({...f, [k]: Math.max(0, Number(e.target.value) || 0)}));
-  const monthly = emi(form.amount, form.rate, form.months);
-  const total = monthly * form.months;
-
-  const join = async (e) => {
-    e.preventDefault();
-    setError('');
-    try {
-      await api('/support', {method: 'POST', body: {subject: 'Capital waitlist', message: need}});
-      setSent(true);
-    } catch (err) {
-      setError(err.message);
-    }
-  };
-
+function MyShops({d}) {
   return (
-    <div ref={ref}>
-      <PageHero
-        label="Pirento Capital · Dashboard"
-        title="Plan the loan / before you take it."
-        hl="before you take it."
-        intro="Pirento does not lend money yet. Use the calculator to plan, and join the waitlist to hear when lending opens."
-      />
-      <Section className="pt-0! md:pt-0!">
-        <div className="grid gap-10 lg:grid-cols-12">
-          <form className="space-y-6 lg:col-span-5" onSubmit={(e) => e.preventDefault()} data-reveal>
-            <Label n={1}>EMI calculator</Label>
-            <Field
-              label="Loan amount (₹)"
-              type="number"
-              min="0"
-              step="1000"
-              value={form.amount}
-              onChange={set('amount')}
-            />
-            <Field
-              label="Interest rate (% a year)"
-              type="number"
-              min="0"
-              max="60"
-              step="0.1"
-              value={form.rate}
-              onChange={set('rate')}
-            />
-            <Field label="Term (months)" type="number" min="1" max="360" value={form.months} onChange={set('months')} />
-          </form>
-          <div className="lg:col-span-7" data-reveal>
-            <StatsRow
-              stats={[
-                {value: inr(Math.round(monthly)), label: 'monthly EMI'},
-                {value: inr(Math.round(total - form.amount)), label: 'total interest'},
-                {value: inr(Math.round(total)), label: 'total you repay'},
-              ]}
-            />
-            <p className="mt-4 text-sm text-muted">An estimate on a reducing balance. It is not a loan offer.</p>
-            {user && Number(form.amount) >= 1000 && Number(form.months) >= 1 && (
-              <div className="mt-8">
-                <AiTool
-                  id="emiExplain"
-                  fixed={{
-                    amount: Math.round(Number(form.amount)),
-                    ratePercent: Number(form.rate),
-                    months: Math.round(Number(form.months)),
-                  }}
-                />
-              </div>
-            )}
-          </div>
-        </div>
-      </Section>
-      <Section className="pt-0! md:pt-0!">
-        <div className="max-w-2xl" data-reveal>
-          <Label n={2}>Waitlist</Label>
-          {sent ? (
-            <p className="body mt-6">
-              <strong>You are on the list.</strong> We will reply on your support request when lending opens.
-            </p>
-          ) : user ? (
-            <form onSubmit={join} noValidate className="mt-6 space-y-4">
-              <Field
-                label="What would you use a loan for?"
-                required
-                maxLength={500}
-                value={need}
-                onChange={(e) => setNeed(e.target.value)}
-                error={error}
-              />
-              <Button type="submit" variant="accent">
-                Join the waitlist
-              </Button>
-            </form>
-          ) : (
-            <p className="body mt-6">
-              <Link to="/login?next=/capital/dashboard" className="text-ink underline underline-offset-4">
-                Sign in
-              </Link>{' '}
-              to join the waitlist.
-            </p>
-          )}
-        </div>
-      </Section>
-    </div>
+    <DashSection n={1} id="shops" label={copy.shops.label} title={copy.shops.title}>
+      {d.shops.length === 0 && <p className="body text-muted">{copy.shops.empty}</p>}
+      <ul className="border-t border-rule">
+        {d.shops.map((s) => (
+          <li key={s.linkId} className="flex flex-wrap justify-between gap-3 border-b border-rule py-4">
+            <span className="font-medium">
+              {s.shopName}
+              {s.city && <span className="text-muted"> · {s.city}</span>}
+            </span>
+            <span className="text-sm text-muted">{copy.shops.since(day(s.since))}</span>
+          </li>
+        ))}
+      </ul>
+    </DashSection>
+  );
+}
+
+const SECTIONS = {
+  overview: Overview,
+  approvals: Approvals,
+  bills: Bills,
+  p2p: P2P,
+  shops: MyShops,
+  agreement: Agreement,
+  insurance: Insurance,
+  autopay: AutoPay,
+};
+
+export function Capital({product, section}) {
+  const {redirect, user} = useSignedIn();
+  const me = useApi(user ? '/capital/me' : null);
+  usePageMeta({
+    title: 'Pirento Capital — your credit',
+    description: 'Your Pirento credit score and risk stage, udhar at shops, bills and P2P udhar on your Bharat ID.',
+  });
+  if (redirect) return redirect;
+  const Section = SECTIONS[section] ?? Overview;
+  const words = copy.sections[section] ?? copy.sections.overview;
+  const d = me.data;
+  return (
+    <AppFrame product={product} section={section} ready={!me.loading} title={words.title} intro={words.intro}>
+      {me.error && <p className="body">⚠ {me.error.message}</p>}
+      {d && !d.lendingOn && (
+        <p className="body rounded-[22px] border border-rule p-6">
+          {copy.off}{' '}
+          <Link to="/support?product=capital" className="underline">
+            {copy.offAsk}
+          </Link>
+        </p>
+      )}
+      {d && <Section d={d} reload={me.reload} product={product} />}
+    </AppFrame>
   );
 }

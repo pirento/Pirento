@@ -5,7 +5,7 @@
 //   covers:   the section the widget already is (extra = prices or the product's own list, how), so the page does not repeat it
 import {BoxStrip} from './widgets/BoxStrip';
 import {ChatSample} from './widgets/ChatSample';
-import {EmiWidget} from './widgets/EmiWidget';
+import {RiskQuote} from './widgets/RiskQuote';
 import {ExamFacts} from './widgets/ExamFacts';
 import {RateCard} from './widgets/RateCard';
 import {ReferralFlow} from './widgets/ReferralFlow';
@@ -22,7 +22,7 @@ export const DESIGNS = {
   ai: {hero: 'split', Widget: ChatSample, features: 'cards', how: 'steps', covers: 'extra'},
   vault: {hero: 'editorial', Widget: SpecSheet, features: 'bento', how: 'timeline', covers: 'extra'},
   one: {hero: 'center', Widget: ReferralFlow, features: 'cards', how: 'steps', covers: 'how'},
-  capital: {hero: 'split', Widget: EmiWidget, features: 'rows', how: 'timeline'},
+  capital: {hero: 'split', Widget: RiskQuote, features: 'rows', how: 'timeline'},
   'bharat-id': {hero: 'split-reverse', Widget: SampleIdCard, features: 'bento', how: 'timeline'},
   giftox: {hero: 'center', Widget: BoxStrip, features: 'cards', how: 'steps', covers: 'extra'},
 };

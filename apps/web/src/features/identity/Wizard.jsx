@@ -1,6 +1,6 @@
 // The step list and the current step of the Bharat ID application.
 import {useState} from 'react';
-import {ID_SECTIONS, declarationSigned, kycDone} from '@pirento/shared';
+import {ID_SECTIONS, declarationSigned, identityChecked} from '@pirento/shared';
 import {Label} from '../../components/ui/Heading';
 import {Review} from './ReviewStep';
 import {StepForm} from './StepForm';
@@ -20,7 +20,7 @@ const REVIEW = STEPS.length - 1;
 
 const isDone = (doc, step) =>
   step.id === 'kyc'
-    ? kycDone(doc)
+    ? identityChecked(doc) // the video KYC, or the Aadhaar check at the shop that started it
     : step.id === 'sign'
       ? declarationSigned(doc)
       : step.id === 'pin'

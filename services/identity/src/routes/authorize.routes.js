@@ -12,6 +12,7 @@ import {Identity} from '../models/Identity.js';
 import {sandboxStatus} from '../lib/business.js';
 import {checkPin} from '../lib/pin.js';
 import {providerFor, providerNamed} from '../lib/providers.js';
+import {mismatchOf} from '../lib/aadhaarFacts.js';
 
 export const authorizeRoutes = Router();
 
@@ -158,7 +159,13 @@ authorizeRoutes.post(
         );
       outcome = (await check('email', emailCode)) && (await check('mobile', mobileCode)) ? 'passed' : 'pending';
     } else if (provider && s.provider?.requestId) {
-      outcome = await providerNamed(s.provider.name).outcome(s.provider.requestId);
+      const r = await providerNamed(s.provider.name).check(s.provider.requestId);
+      outcome = r.outcome;
+      // An Aadhaar OTP passes only for the holder's own Aadhaar, linked to the Bharat ID's mobile.
+      if (outcome === 'passed' && s.method === 'aadhaar_otp') {
+        const holder = await Identity.findOne({bharatId: s.bharatId, status: 'approved'}).lean();
+        if (!holder || mismatchOf(r.facts, holder)) outcome = 'failed';
+      }
     }
     if (outcome === 'pending' && !provider && s.attempts >= MAX_TRIES) outcome = 'failed';
     const done = outcome === 'pending' ? s : await settle(s, outcome);

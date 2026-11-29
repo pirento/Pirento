@@ -37,6 +37,8 @@ const schema = new mongoose.Schema(
       kycAttempt: {type: Number, default: 0},
       kycStatus: String, // Digio's status, lower case (requested, approval_pending, approved, rejected…)
       kycActions: [{_id: false, kind: String, status: String, fileId: String}],
+      mobileMatch: Boolean, // the mobile on the Aadhaar is this ID's (null: Digio did not say; staff confirm)
+      kycMismatch: String, // why a finished KYC did not count (another Aadhaar, another mobile)
       docId: String,
       docToken: String,
       docAt: Date,
@@ -63,7 +65,22 @@ const schema = new mongoose.Schema(
     reason: String, // why staff rejected it
     bharatId: {type: String, unique: true, sparse: true},
     issuedAt: Date,
-    suspension: {_id: false, reason: String, at: Date}, // why and when staff suspended the issued ID
+    // Started by a Pirento Capital business at its shop: an Aadhaar OTP check there stands in for the video KYC until
+    // the holder does it later; such an ID is issued Basic and becomes Full after the team checks the video KYC.
+    assisted: {type: Boolean, default: false},
+    // status: pending, passed, failed; mobileMatch as on digio; reason when it failed on a mismatch
+    aadhaarCheck: {
+      _id: false,
+      provider: String,
+      requestId: String,
+      status: String,
+      at: Date,
+      mobileMatch: Boolean,
+      reason: String,
+    },
+    level: {type: String, enum: ['basic', 'full'], default: 'full'},
+    upgradeReason: String, // why the team sent a video KYC back on an upgrade
+    suspension: {_id: false, reason: String, at: Date, by: String}, // by: 'capital' when an unpaid Pirento Capital bill did it // why and when staff suspended the issued ID
   },
   {
     timestamps: true,

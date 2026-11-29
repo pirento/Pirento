@@ -106,6 +106,27 @@ export const ROUTES = [
     Page: page(() => import('../features/business/BusinessDashboard'), 'BusinessDashboard'),
   },
 
+  // Pirento Capital for Business: its public page with the request form, and the console where a business goes live
+  // and gives udhar (apart from a person's Capital)
+  {
+    path: '/capital/business',
+    Page: page(() => import('../features/capital/business/RequestPage'), 'CapitalBusinessRequest'),
+  },
+  {
+    path: '/capital/business/request',
+    Page: page(() => import('../features/capital/business/RequestPage'), 'CapitalBusinessForm'),
+  },
+  {
+    path: '/capital/business/dashboard',
+    layout: 'app',
+    Page: page(() => import('../features/capital/business/CapitalBusiness'), 'CapitalBusiness'),
+  },
+  {
+    path: '/capital/business/dashboard/:section',
+    layout: 'app',
+    Page: page(() => import('../features/capital/business/CapitalBusiness'), 'CapitalBusiness'),
+  },
+
   // The ten product sites: home at /<slug>, app at /<slug>/dashboard, legal pages at /<slug>/terms and so on
   // Pirento Vault's two doors without a sign-in: the check-in reminder's link, and a nominee's release.
   {path: '/vault/alive', Page: page(() => import('../features/vault/AlivePage'), 'Alive')},

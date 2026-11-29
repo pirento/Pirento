@@ -1,5 +1,5 @@
 // A stand-in for the outside APIs in local tests and CI, kept in memory: Digio's KYC and sign endpoints (Bharat ID),
-// Digio's Account Aggregator under /fiu_api (Vault linked accounts), API Setu's death certificates under /apisetu,
+// Digio's eNACH mandates and debits and the insurer under /insurer (Capital), Digio's Account Aggregator under /fiu_api (Vault linked accounts), API Setu's death certificates under /apisetu,
 // Blue Dart's gateway under /bluedart (shipments) and Meta's WhatsApp API under /whatsapp, plus /__test routes to
 // play the person or the courier, and to read what was sent on WhatsApp.
 // Usage: node scripts/providers-standin.mjs (port 4090).
@@ -11,6 +11,10 @@ const consents = new Map(); // Account Aggregator consent requests
 const parcels = new Map(); // Blue Dart waybills
 const waSent = []; // WhatsApp messages Pirento sent
 const docs = new Map();
+const mandates = new Map(); // Digio eNACH mandates
+const debits = new Map(); // debits presented on them
+const quotes = new Map(); // the insurer's quotes (Capital)
+const policies = new Map(); // policies by Pirento's reference
 const byCallback = new Map();
 const id = (p) => p + crypto.randomBytes(8).toString('hex').toUpperCase();
 
@@ -25,7 +29,7 @@ const server = http.createServer(async (req, res) => {
   for await (const c of req) chunks.push(c);
   const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString() || '{}') : {};
   const path = url.pathname;
-  const digio = !/^\/(__test|apisetu|bluedart|whatsapp)/.test(path);
+  const digio = !/^\/(__test|apisetu|bluedart|whatsapp|insurer)/.test(path);
   if (digio && !/^Basic .+/.test(req.headers.authorization ?? '')) {
     return send(res, 401, {code: 'UNAUTHORIZED', message: 'No credentials'});
   }
@@ -46,10 +50,24 @@ const server = http.createServer(async (req, res) => {
     const k = kycs.get(m[1]);
     if (!k) return send(res, 404, {code: 'NOT_FOUND'});
     const done = k.status !== 'requested';
+    // Once done, the Aadhaar facts: by default the mobile the request was made for (masked), as a match.
+    const mobile = k.aadhaarMobile ?? (/^\d{10}$/.test(k.customer_identifier ?? '') ? k.customer_identifier : null);
+    const aadhaar = done &&
+      (mobile || k.aadhaarNumber) && {
+        ...(mobile && {mobile: `XXXXXX${mobile.slice(-4)}`}),
+        ...(k.aadhaarNumber && {id_number: `XXXXXXXX${k.aadhaarNumber.slice(-4)}`}),
+      };
     return send(res, 200, {
       id: k.id,
       status: k.status,
-      actions: [{type: 'video', status: done ? 'success' : 'requested', file_id: done ? k.file : undefined}],
+      actions: [
+        {
+          type: 'video',
+          status: done ? 'success' : 'requested',
+          file_id: done ? k.file : undefined,
+          ...(aadhaar && {details: {aadhaar}}),
+        },
+      ],
     });
   }
   m = path.match(/^\/client\/kyc\/v2\/media\/([^/]+)$/);
@@ -74,6 +92,81 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && m) {
     const d = docs.get(m[1]);
     return d ? send(res, 200, {id: d.id, agreement_status: d.agreement_status}) : send(res, 404, {code: 'NOT_FOUND'});
+  }
+
+  // Pirento Capital's insurance partner: a quote at 1% of the cover, a policy issued once per reference.
+  if (path.startsWith('/insurer/')) {
+    if (req.headers.authorization !== 'Bearer test') return send(res, 401, {code: 'UNAUTHORIZED'});
+    if (req.method === 'POST' && path === '/insurer/quotes') {
+      if (!(body.cover_paise > 0) || !body.holder?.name)
+        return send(res, 400, {code: 'BAD_REQUEST', message: 'Cover and holder'});
+      const q = {
+        quote_id: id('QTE'),
+        cover_paise: body.cover_paise,
+        premium_paise: Math.round(body.cover_paise / 100),
+        valid_till: new Date(Date.now() + 86_400_000).toISOString(),
+      };
+      quotes.set(q.quote_id, q);
+      return send(res, 200, q);
+    }
+    m = path.match(/^\/insurer\/quotes\/([^/]+)$/);
+    if (req.method === 'GET' && m)
+      return quotes.has(m[1]) ? send(res, 200, quotes.get(m[1])) : send(res, 404, {code: 'NOT_FOUND'});
+    if (req.method === 'POST' && path === '/insurer/policies') {
+      if (!quotes.has(body.quote_id)) return send(res, 400, {code: 'NO_QUOTE', message: 'Unknown quote'});
+      const known = policies.get(body.reference);
+      const now = new Date();
+      const p = known ?? {
+        policy_no: id('CI-'),
+        starts_on: now.toISOString(),
+        ends_on: new Date(now.getTime() + 365 * 86_400_000).toISOString(),
+        status: 'active',
+      };
+      policies.set(body.reference, p);
+      return send(res, 200, p);
+    }
+    return send(res, 404, {code: 'NOT_FOUND'});
+  }
+
+  // Digio eNACH (Pirento Capital's bank auto-pay): a mandate waits until /__test/mandate/:id registers it; a debit
+  // waits until /__test/debit/:id settles or fails it.
+  if (req.method === 'POST' && path === '/v3/client/mandate/create_form') {
+    if (!body.corporate_config_id || !body.mandate_data?.maximum_amount) return send(res, 400, {code: 'BAD_REQUEST'});
+    const md = {id: id('ENA'), state: 'auth_pending', umrn: null, max: body.mandate_data.maximum_amount};
+    mandates.set(md.id, md);
+    return send(res, 200, {id: md.id, state: md.state, access_token: {id: id('GWT')}});
+  }
+  m = path.match(/^\/v3\/client\/mandate\/([^/]+)$/);
+  if (req.method === 'GET' && m) {
+    const md = mandates.get(m[1]);
+    return md ? send(res, 200, {id: md.id, state: md.state, umrn: md.umrn}) : send(res, 404, {code: 'NOT_FOUND'});
+  }
+  if (req.method === 'POST' && path === '/v3/client/nach_debit/scheduled_debit') {
+    if (![...mandates.values()].some((x) => x.umrn && x.umrn === body.umrn))
+      return send(res, 400, {code: 'NO_MANDATE'});
+    const known = [...debits.values()].find((x) => x.ref === body.reference_id);
+    const dbt = known ?? {id: id('NDB'), state: 'pending', ref: body.reference_id, amount: body.amount};
+    debits.set(dbt.id, dbt);
+    return send(res, 200, {id: dbt.id, state: dbt.state});
+  }
+  m = path.match(/^\/v3\/client\/nach_debit\/([^/]+)$/);
+  if (req.method === 'GET' && m) {
+    const dbt = debits.get(m[1]);
+    return dbt ? send(res, 200, {id: dbt.id, state: dbt.state}) : send(res, 404, {code: 'NOT_FOUND'});
+  }
+  m = path.match(/^\/__test\/mandate\/([^/]+)$/);
+  if (m) {
+    const md = mandates.get(m[1]);
+    if (!md) return send(res, 404, {code: 'NOT_FOUND'});
+    Object.assign(md, {state: body.state ?? 'register_success', umrn: md.umrn ?? id('UMRN')});
+    return send(res, 200, md);
+  }
+  m = path.match(/^\/__test\/debit\/([^/]+)$/);
+  if (m) {
+    const dbt = debits.get(m[1]);
+    if (!dbt) return send(res, 404, {code: 'NOT_FOUND'});
+    if (body.state) dbt.state = body.state;
+    return send(res, 200, dbt);
   }
 
   // Digio's Account Aggregator (FIU-TSP): a consent waits until /__test/aa/:id approves it, then data is ready at once.
@@ -217,7 +310,11 @@ const server = http.createServer(async (req, res) => {
   // Test controls: the applicant finishes the KYC, or signs.
   m = path.match(/^\/__test\/kyc\/([^/]+)$/);
   if (req.method === 'POST' && m && kycs.has(m[1])) {
-    kycs.get(m[1]).status = body.status;
+    const k = kycs.get(m[1]);
+    k.status = body.status;
+    // Play an Aadhaar whose linked mobile (or number) is not the Bharat ID's.
+    if (body.mobile) k.aadhaarMobile = body.mobile;
+    if (body.aadhaar) k.aadhaarNumber = body.aadhaar;
     return send(res, 200, {ok: true});
   }
   m = path.match(/^\/__test\/doc\/([^/]+)$/);

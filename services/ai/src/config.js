@@ -17,5 +17,6 @@ export const config = {
     bharat_id: url('IDENTITY', 4005),
     intern: url('LEARNING', 4006),
     support: url('SUPPORT', 4008),
+    capital: url('CAPITAL', 4011),
   },
 };
