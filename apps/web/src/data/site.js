@@ -423,6 +423,14 @@ export const capitalBusiness = {
         {title: 'Live', body: 'Once the team approves, find customers, verify them with an OTP and give udhar.'},
       ],
     },
+    // The section on Capital's home page that leads here.
+    home: {
+      label: 'For business',
+      title: 'Run a shop? / Give udhar safely.',
+      intro:
+        'Pirento Capital for Business is the side for shops: see a customer’s risk before you hand over the goods, get paid every month, and start Bharat IDs for your customers.',
+      cta: 'Pirento Capital for Business',
+    },
     gets: {
       label: 'What you get',
       title: 'Udhar, / without the guesswork.',
