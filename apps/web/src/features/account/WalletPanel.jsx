@@ -11,6 +11,38 @@ import {Withdraw} from './Withdraw';
 import {loadRazorpay} from '../orders/razorpay';
 import {useSession} from '../../lib/api/session';
 
+/**
+ * Adds `rupees` to the wallet: by card or UPI through Razorpay when it is set up (the server fixes the amount and the
+ * wallet is credited only once it has checked Razorpay's signature, or its webhook arrives), else test money off
+ * production. `config` is /wallet/topup/config. Resolves once paid, or when the person closes the checkout.
+ */
+export async function addMoney(rupees, user, config) {
+  if (!config?.razorpayKeyId) {
+    await api('/wallet/topup', {method: 'POST', body: {amount: rupees}});
+    return;
+  }
+  const [Razorpay, p] = await Promise.all([
+    loadRazorpay(),
+    api('/wallet/topup/razorpay', {method: 'POST', body: {amount: rupees}}),
+  ]);
+  await new Promise((resolve, reject) => {
+    const rzp = new Razorpay({
+      key: p.keyId,
+      order_id: p.razorpayOrderId,
+      amount: p.amount,
+      currency: 'INR',
+      name: 'Pirento',
+      description: 'Add money to wallet',
+      prefill: {email: user?.email, contact: user?.phone},
+      theme: {color: getComputedStyle(document.documentElement).getPropertyValue('--inverse').trim()},
+      handler: (res) => api('/wallet/topup/razorpay/verify', {method: 'POST', body: res}).then(resolve, reject),
+      modal: {ondismiss: () => resolve()},
+    });
+    rzp.on('payment.failed', (r) => reject(new Error(r.error?.description ?? 'Payment failed')));
+    rzp.open();
+  });
+}
+
 export function WalletPanel({n, full = false}) {
   const wallet = useApi('/wallet');
   const options = useApi('/wallet/topup/config');
@@ -21,38 +53,12 @@ export function WalletPanel({n, full = false}) {
   const card = options.data?.razorpayKeyId;
   const test = !card && options.data?.testTopup;
 
-  // Card/UPI: the server fixes the amount and opens a Razorpay order; the wallet is credited only once the
-  // server has checked Razorpay's signature (or its webhook arrives).
-  const payByCard = async () => {
-    const [Razorpay, p] = await Promise.all([
-      loadRazorpay(),
-      api('/wallet/topup/razorpay', {method: 'POST', body: {amount: Number(amount)}}),
-    ]);
-    await new Promise((resolve, reject) => {
-      const rzp = new Razorpay({
-        key: p.keyId,
-        order_id: p.razorpayOrderId,
-        amount: p.amount,
-        currency: 'INR',
-        name: 'Pirento',
-        description: 'Add money to wallet',
-        prefill: {email: user?.email, contact: user?.phone},
-        theme: {color: getComputedStyle(document.documentElement).getPropertyValue('--inverse').trim()},
-        handler: (res) => api('/wallet/topup/razorpay/verify', {method: 'POST', body: res}).then(resolve, reject),
-        modal: {ondismiss: () => resolve()},
-      });
-      rzp.on('payment.failed', (r) => reject(new Error(r.error?.description ?? 'Payment failed')));
-      rzp.open();
-    });
-  };
-
   const topUp = async (e) => {
     e.preventDefault();
     setError('');
     setBusy(true);
     try {
-      if (card) await payByCard();
-      else await api('/wallet/topup', {method: 'POST', body: {amount: Number(amount)}});
+      await addMoney(Number(amount), user, options.data);
       wallet.reload();
     } catch (err) {
       setError(err.message);

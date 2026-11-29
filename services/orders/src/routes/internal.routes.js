@@ -6,6 +6,9 @@ import {GREEN_DONATION} from '@pirento/shared';
 import {dropFiles, isId, notFound, requireInternal, validate} from '@pirento/shared/server';
 import {orderFacts} from '../lib/facts.js';
 import {issueSaleInvoice} from '../lib/invoices.js';
+import {ConsultSlot} from '../models/ConsultSlot.js';
+import {CourtCase} from '../models/CourtCase.js';
+import {DiyDoc} from '../models/DiyDoc.js';
 import {Order} from '../models/Order.js';
 import {Shipment} from '../models/Shipment.js';
 import {Invoice} from '../models/Invoice.js';
@@ -61,6 +64,12 @@ internalRoutes.post('/internal/forget', validate(z.object({userId: z.string().mi
     // A parcel's address and mobile are theirs; the parcel stays as a record of what was sent.
     Shipment.updateMany({userId}, {$set: {'to.name': 'Deleted account'}, $unset: {'to.address': 1, 'to.mobile': 1}}),
     Partner.deleteMany({userId}),
+    // Pirento Legal: their court cases and own documents go; a booked slot forgets who booked it; a rating keeps
+    // only its stars.
+    CourtCase.deleteMany({userId}),
+    DiyDoc.deleteMany({userId}),
+    ConsultSlot.updateMany({userId}, {$unset: {userId: 1}}),
+    Order.updateMany({userId, 'rating.comment': {$exists: true}}, {$unset: {'rating.comment': 1}}),
     // Commission not yet in their wallet is dropped: the account is going, and a credit would reopen its wallet.
     Order.updateMany({'commission.userId': userId, 'commission.paid': {$ne: true}}, {$unset: {commission: 1}}),
   ]);

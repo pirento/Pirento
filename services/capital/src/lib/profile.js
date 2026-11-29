@@ -37,11 +37,20 @@ export async function refresh(userId) {
     settings(),
   ]);
   const p = creditScore({id, wallet, history, insured: cover}, s);
-  const doc = await Profile.findOneAndUpdate(
+  let doc = await Profile.findOneAndUpdate(
     {userId},
     {$set: {...p, refreshedAt: new Date()}},
     {upsert: true, new: true, setDefaultsOnInsert: true},
   ).lean();
+  // A point in the history only when the score or stage moved (two copies at once may add one twice; harmless).
+  const last = doc.history?.at(-1);
+  if (!last || last.score !== p.score || last.stage !== p.stage) {
+    doc = await Profile.findOneAndUpdate(
+      {userId},
+      {$push: {history: {$each: [{at: new Date(), score: p.score, stage: p.stage}], $slice: -30}}},
+      {new: true},
+    ).lean();
+  }
   return {...doc, id, history};
 }
 

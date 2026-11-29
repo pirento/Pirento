@@ -17,12 +17,13 @@ import {
 import {config} from '../config.js';
 import {collectOne} from '../lib/collect.js';
 import {tokenized} from '../lib/lookup.js';
-import {merchantDecided} from '../lib/notices.js';
+import {businessAccess, merchantDecided} from '../lib/notices.js';
 import {Bill} from '../models/Bill.js';
 import {Agreement} from '../models/Agreement.js';
 import {Insurance} from '../models/Insurance.js';
 import {Loan} from '../models/Loan.js';
 import {Merchant} from '../models/Merchant.js';
+import {MerchantMember} from '../models/MerchantMember.js';
 import {Profile} from '../models/Profile.js';
 import {Settings, settings} from '../models/Settings.js';
 
@@ -66,7 +67,19 @@ staffRoutes.get('/staff/merchants', async (req, res) => {
       })),
     }),
   };
-  res.json({data: await Merchant.find(filter).sort({createdAt: -1}).limit(200).lean()});
+  const shops = await Merchant.find(filter).sort({createdAt: -1}).limit(200).lean();
+  // Each shop's risk: how many of its bills ended in a default, so a shop whose customers keep defaulting shows.
+  const counts = await Bill.aggregate([
+    {$match: {merchantId: {$in: shops.map((m) => String(m._id))}, status: {$in: ['paid', 'defaulted']}}},
+    {$group: {_id: '$merchantId', bills: {$sum: 1}, defaults: {$sum: {$cond: [{$ne: ['$defaultedAt', null]}, 1, 0]}}}},
+  ]);
+  const by = Object.fromEntries(counts.map((c) => [c._id, c]));
+  res.json({
+    data: shops.map((m) => {
+      const c = by[String(m._id)] ?? {bills: 0, defaults: 0};
+      return {...m, risk: {bills: c.bills, defaults: c.defaults, rate: c.bills ? c.defaults / c.bills : 0}};
+    }),
+  });
 });
 
 // Each action moves a business one step from where it stands: approving a request invites the owner, approving a
@@ -87,7 +100,7 @@ async function invite(m) {
     phone: `+91${m.phone}`,
     brand: 'Pirento Capital for Business',
     label: m.legalName.slice(0, 80),
-    note: 'Your request is approved. Sign in, add your Bharat ID and check your details to go live.',
+    note: 'Your request is approved. Use this link to open your business dashboard, add your Bharat ID and go live. The dashboard link and your details come in a separate email.',
     next: '/capital/business/dashboard',
   });
   return {userId, sent};
@@ -108,7 +121,10 @@ staffRoutes.patch(
     if (to === 'invited') {
       // An account that already runs another business cannot take this one.
       const r = await invite(current);
-      if (!current.userId && (await Merchant.exists({userId: r.userId})))
+      if (
+        !current.userId &&
+        ((await Merchant.exists({userId: r.userId})) || (await MerchantMember.exists({userId: r.userId})))
+      )
         throw conflict('ACCOUNT_HAS_BUSINESS', 'The account with this email already runs a business on Capital');
       extra = {userId: r.userId, invitedAt: new Date()};
       sent = r.sent;
@@ -121,7 +137,9 @@ staffRoutes.patch(
     if (!m) throw conflict('CHANGED', 'This business was just changed. Look again.');
     audit(req, `capital.merchant.${action}`, m._id, `${current.status} → ${to}${reason ? `: ${reason}` : ''}`);
     clearStaffNotices(`capital-merchant-${m._id}`);
-    if (to !== 'invited') merchantDecided(m);
+    if (to === 'invited') businessAccess(m, 'invited');
+    else if (to === 'approved' && current.status === 'live_review') businessAccess(m, 'live');
+    else merchantDecided(m);
     // Off production the sign-in link comes back, so tests and the team can follow it.
     res.json({data: {...m.toObject(), ...(sent?.devLink && {devLink: sent.devLink})}});
   },
@@ -162,6 +180,78 @@ staffRoutes.post('/staff/bills/:id/collect', async (req, res) => {
 });
 
 /** Policies bought through Capital, newest first: pending ones are the insurer not having answered yet. */
+// ── Collections ────────────────────────────────────────────────────────────
+const DAY = 86_400_000;
+
+/** Bills to chase: due within 3 days, overdue or defaulted, oldest due first, with who to call and the notes so far. */
+staffRoutes.get('/staff/collections', async (_req, res) => {
+  const bills = await Bill.find({
+    $or: [
+      {status: {$in: ['open', 'signed', 'collecting']}, dueAt: {$lte: new Date(Date.now() + 3 * DAY)}},
+      {status: 'defaulted'},
+    ],
+  })
+    .sort({dueAt: 1})
+    .limit(100)
+    .lean();
+  const people = Object.fromEntries(
+    await Promise.all(
+      [...new Set(bills.map((b) => b.customerId))].map(async (userId) => {
+        const p = await callService(config.identityUrl, '/internal/capital-profile', {userId}).catch(() => ({}));
+        return [userId, {name: p.name ?? '', mobile: p.mobile ?? '', bharatId: p.bharatId ?? ''}];
+      }),
+    ),
+  );
+  res.json({data: bills.map((b) => ({...b, customer: people[b.customerId]}))});
+});
+
+/** A note from a collection call (what was said, a promised date). */
+staffRoutes.post(
+  '/staff/bills/:id/notes',
+  validate(z.object({text: z.string().trim().min(2).max(500)})),
+  async (req, res) => {
+    if (!isId(req.params.id)) throw notFound('Bill not found');
+    const bill = await Bill.findByIdAndUpdate(
+      req.params.id,
+      {$push: {notes: {by: req.user.email, text: req.body.text, at: new Date()}}},
+      {new: true},
+    ).lean();
+    if (!bill) throw notFound('Bill not found');
+    audit(req, 'capital.bill.note', bill.no);
+    res.json({data: bill.notes});
+  },
+);
+
+/**
+ * The last 12 months: what was billed, collected and defaulted, the fees, and the rates. A shop bill counts in its
+ * month; a P2P repayment in the month it was due (India time).
+ */
+staffRoutes.get('/staff/monthly', async (_req, res) => {
+  const since = new Date(Date.now() - 366 * DAY);
+  const rows = await Bill.aggregate([
+    {$match: {dueAt: {$gte: since}}},
+    {
+      $group: {
+        _id: {$ifNull: ['$month', {$dateToString: {format: '%Y-%m', date: '$dueAt', timezone: 'Asia/Kolkata'}}]},
+        billed: {$sum: '$total'},
+        collected: {$sum: {$cond: [{$eq: ['$status', 'paid']}, '$total', 0]}},
+        defaulted: {$sum: {$cond: [{$ne: [{$ifNull: ['$defaultedAt', null]}, null]}, '$total', 0]}},
+        fees: {$sum: {$cond: [{$eq: ['$status', 'paid']}, '$fee', 0]}},
+        bills: {$sum: 1},
+      },
+    },
+    {$sort: {_id: -1}},
+  ]);
+  res.json({
+    data: rows.map((r) => ({
+      month: r._id,
+      ...r,
+      collectionRate: r.billed ? r.collected / r.billed : 0,
+      defaultRate: r.billed ? r.defaulted / r.billed : 0,
+    })),
+  });
+});
+
 staffRoutes.get('/staff/insurance', async (req, res) => {
   const status = ['pending', 'active', 'failed'].includes(req.query.status) ? req.query.status : 'active';
   res.json({data: await Insurance.find({status}).sort({createdAt: -1}).limit(200).lean()});
@@ -188,6 +278,8 @@ staffRoutes.put(
       agreementFee: paise,
       aadhaarAbove: paise,
       basicLimit: paise,
+      maxEntriesPerDay: z.number().int().min(1).max(200),
+      maxShopsPerDay: z.number().int().min(1).max(50),
       defaultAfterDays: z.number().int().min(1).max(90),
       maxLimit: paise,
       stageLimits: z.array(paise).length(5),

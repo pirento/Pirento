@@ -22,6 +22,8 @@ export const CAPITAL_DEFAULTS = {
   agreementFee: 0, // charged from the wallet when the yearly agreement is sent for eSign (the e-stamp and Digio's cost)
   defaultAfterDays: 7, // unpaid this many days after the due date: a default
   maxLimit: 50000000, // ₹5,00,000
+  maxEntriesPerDay: 10, // entries one customer may take in an India day, across shops
+  maxShopsPerDay: 3, // different shops one customer may take udhar at in a day
   basicLimit: 500000, // ₹5,000: the most for a Basic Bharat ID (started at a shop, video KYC not done yet)
   // The starting limit for each stage, before history adds to it.
   stageLimits: [2500000, 1500000, 700000, 200000, 0],
@@ -52,6 +54,8 @@ export function creditScore(
       stage: 5,
       limit: 0,
       factors: [{good: false, text: id.status === 'suspended' ? 'Bharat ID is suspended' : 'No issued Bharat ID yet'}],
+      next: null,
+      tips: [id.status === 'suspended' ? 'Ask our team why your Bharat ID is suspended' : 'Get your Bharat ID'],
     };
   }
   let score = 450;
@@ -81,7 +85,7 @@ export function creditScore(
 
   if (history.defaults) {
     factors.unshift({good: false, text: 'An unpaid default'});
-    return {score: 300, stage: 5, limit: 0, factors};
+    return {score: 300, stage: 5, limit: 0, factors, next: null, tips: ['Pay the unpaid bill to open Capital again']};
   }
   const stage = RISK_STAGES.find((s) => score >= s.min).stage;
   const basic = id.level === 'basic';
@@ -92,7 +96,17 @@ export function creditScore(
   const grown = base ? Math.min(settings.maxLimit, Math.round(base * Math.min(2, 1 + onTime * 0.1) + in90 / 5)) : 0;
   // A Basic Bharat ID (no video KYC yet) never goes above the team's Basic limit.
   const limit = basic ? Math.min(grown, settings.basicLimit) : grown;
-  return {score, stage, limit, factors};
+  // What would move the score most, in the order it would help.
+  const tips = [
+    basic && 'Do the video KYC on your phone for a Full Bharat ID (+60, and your full limit)',
+    !basic && !id.kycDone && 'Do the video KYC on Digio (+60)',
+    !insured && 'Keep credit insurance active (+30)',
+    onTime < 12 && 'Pay each bill on time (+15 each, and your limit grows 10%)',
+    walletMonths < 6 && 'Keep using your Pirento wallet (+2 a month)',
+    in90 < 5_000_000 && 'Add money to your wallet regularly (up to +50)',
+  ].filter(Boolean);
+  const up = RISK_STAGES.find((s) => s.stage === stage - 1);
+  return {score, stage, limit, factors, next: up ? {stage: up.stage, points: up.min - score} : null, tips};
 }
 
 /**

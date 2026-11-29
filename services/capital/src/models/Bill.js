@@ -3,7 +3,7 @@ import mongoose from 'mongoose';
 
 /**
  * open: made, waiting for the customer's signature · signed · collecting: a bank (eNACH) debit is under way ·
- * paid · defaulted: unpaid past the grace, the person's Bharat ID is suspended until it is paid.
+ * paid · defaulted: unpaid past the grace; Capital stops for the person until it is paid.
  */
 export const BILL_STATUSES = ['open', 'signed', 'collecting', 'paid', 'defaulted'];
 
@@ -37,6 +37,8 @@ const schema = new mongoose.Schema(
     paidAt: Date,
     defaultedAt: Date,
     payeePaid: {type: Boolean, default: false}, // the payee's share has landed (a bank debit pays them later)
+    // The team's notes from collection calls, oldest first.
+    notes: [{_id: false, by: String, text: String, at: Date}],
   },
   {timestamps: true},
 );

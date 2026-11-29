@@ -7,15 +7,16 @@ import {config} from '../config.js';
 import {VaultFile, WITHOUT_BYTES} from '../models/VaultFile.js';
 import {findOwned} from './owned.js';
 import {giveRoom, takeRoom} from '../lib/quota.js';
+import {limitsOf} from '../lib/limits.js';
 import {logAction} from '../lib/log.js';
-import {requireUnlock} from '../lib/unlock.js';
+import {requireFresh, requireUnlock} from '../lib/unlock.js';
 
 export const fileRoutes = Router();
 
 fileRoutes.get('/files', async (req, res) => {
   const files = await VaultFile.find({userId: req.user.sub}, WITHOUT_BYTES).sort({createdAt: -1});
   const used = files.reduce((sum, f) => sum + f.size, 0);
-  res.json({data: {files, used, quota: config.quotaBytes}});
+  res.json({data: {files, used, quota: (await limitsOf(req.user.sub)).quotaBytes}});
 });
 
 // The browser always sends application/octet-stream, so a .json upload is
@@ -35,7 +36,7 @@ fileRoutes.post(
     }
     if (!name || !Buffer.isBuffer(req.body) || !req.body.length) throw badInput('Choose a file to upload');
 
-    if (!(await takeRoom(req.user.sub, req.body.length, config.quotaBytes))) {
+    if (!(await takeRoom(req.user.sub, req.body.length, (await limitsOf(req.user.sub)).quotaBytes))) {
       throw new ApiError(413, 'QUOTA_FULL', 'Your vault is full. Delete a file first.');
     }
     let file;
@@ -57,7 +58,7 @@ fileRoutes.post(
   },
 );
 
-fileRoutes.get('/files/:id', requireUnlock, async (req, res) => {
+fileRoutes.get('/files/:id', requireFresh, async (req, res) => {
   const file = await findOwned(VaultFile, req);
   await logAction(req.user.sub, 'file.open', {target: file.name, pin: true});
   res.set({

@@ -6,11 +6,14 @@ import {Button} from '../../components/ui/Button';
 import {DashSection} from '../../components/ui/DashSection';
 import {appDashboards} from '../../data/site';
 import {api} from '../../lib/api/client';
+import {useSession} from '../../lib/api/session';
+import {addMoney} from '../account/WalletPanel';
 import {BharatIdApprove, Note, StatusTag, day, money, useDigio} from './parts';
 
 const copy = appDashboards.capital.bills;
 
 function BillRow({bill, d, reload}) {
+  const {user} = useSession();
   const [lines, setLines] = useState(null);
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
@@ -27,6 +30,18 @@ function BillRow({bill, d, reload}) {
   };
   const show = act(async () => setLines(lines ? null : (await api(`/capital/bills/${bill._id}`)).lines));
   const pay = act(async () => {
+    const r = await api(`/capital/bills/${bill._id}/pay`, {method: 'POST'});
+    setNote(r.result === 'paid' ? copy.paidNow : copy.collecting);
+  });
+  // By UPI: only what the wallet is short goes through Razorpay into the wallet, then the bill is paid from it.
+  const payByUpi = act(async () => {
+    const [w, cfg] = await Promise.all([api('/wallet'), api('/wallet/topup/config')]);
+    const short = Math.ceil(Math.max(0, bill.total - w.balance) / 100);
+    if (short > 0) {
+      if (!cfg.razorpayKeyId && !cfg.testTopup) throw new Error(copy.noUpi);
+      await addMoney(short, user, cfg);
+      if ((await api('/wallet')).balance < bill.total) return setNote(copy.upiClosed);
+    }
     const r = await api(`/capital/bills/${bill._id}/pay`, {method: 'POST'});
     setNote(r.result === 'paid' ? copy.paidNow : copy.collecting);
   });
@@ -76,9 +91,14 @@ function BillRow({bill, d, reload}) {
             />
           ))}
         {owe && open && (
-          <Button variant={bill.status === 'defaulted' ? 'accent' : 'outline'} onClick={pay}>
-            {copy.pay}
-          </Button>
+          <>
+            <Button variant={bill.status === 'defaulted' ? 'accent' : 'outline'} onClick={payByUpi}>
+              {copy.payUpi}
+            </Button>
+            <Button variant="outline" onClick={pay}>
+              {copy.pay}
+            </Button>
+          </>
         )}
       </div>
       {/balance/i.test(error) && (

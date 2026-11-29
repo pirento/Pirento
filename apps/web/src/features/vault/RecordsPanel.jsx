@@ -2,7 +2,7 @@
 // goes away only after the Bharat ID unlock, and each one says whether it goes to the nominee. `only` narrows the
 // panel to some kinds (Linked accounts reuses it for investments and insurance).
 import {useState} from 'react';
-import {Eye, EyeOff, Pencil, Plus, Trash2} from 'lucide-react';
+import {Eye, EyeOff, Pencil, Plus, ScanLine, Trash2} from 'lucide-react';
 import {VAULT_KINDS, vaultKind} from '@pirento/shared';
 import {Button} from '../../components/ui/Button';
 import {Field} from '../../components/ui/Field';
@@ -33,7 +33,7 @@ function RecordForm({start, kinds, onSaved, onCancel}) {
     const body = {kind, title, fields: Object.fromEntries(Object.entries(fields).filter(([, v]) => v)), release};
     try {
       await guard((headers) =>
-        start
+        start?._id
           ? api(`/vault/records/${start._id}`, {method: 'PUT', body, headers})
           : api('/vault/records', {method: 'POST', body, headers}),
       );
@@ -44,7 +44,7 @@ function RecordForm({start, kinds, onSaved, onCancel}) {
   };
   return (
     <form onSubmit={save} noValidate className="grid gap-4 rounded-[18px] border border-rule p-5 sm:grid-cols-2">
-      {!start && choices.length > 1 && (
+      {!start?._id && choices.length > 1 && (
         <label className="block sm:col-span-2">
           <span className="text-sm font-medium">{copy.kind}</span>
           <select
@@ -115,11 +115,104 @@ function RecordForm({start, kinds, onSaved, onCancel}) {
   );
 }
 
+/** Reads a photo or PDF into base64 for Pirento AI; null when it is too big. */
+const asBase64 = (file) =>
+  new Promise((resolve, reject) => {
+    if (file.size > 5 * 1024 * 1024) return resolve(null);
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(',')[1]);
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(file);
+  });
+
+/** "Fill from a photo or PDF": Pirento AI suggests the record; the form opens with it to check and save. */
+function Scan({onRead}) {
+  const guard = useUnlock();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const pick = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setError('');
+    const data = await asBase64(file);
+    if (!data) return setError(vaultCopy.scan.tooBig);
+    setBusy(true);
+    try {
+      onRead(
+        await guard((headers) => api('/vault/records/scan', {method: 'POST', headers, body: {type: file.type, data}})),
+      );
+    } catch (err) {
+      setError(shown(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <span className="inline-flex flex-col gap-1">
+      <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-rule px-5 py-3 text-sm hover:border-ink">
+        <ScanLine aria-hidden className="size-4" />
+        {busy ? vaultCopy.scan.reading : vaultCopy.scan.button}
+        <input
+          type="file"
+          accept="application/pdf,image/jpeg,image/png,image/webp"
+          className="sr-only"
+          disabled={busy}
+          onChange={pick}
+        />
+      </label>
+      {error && (
+        <span role="alert" className="text-xs">
+          ⚠ {error}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** Which accounts and policies have no nominee written down (checked on the server after the unlock). */
+function NomineeGaps() {
+  const guard = useUnlock();
+  const [out, setOut] = useState(null);
+  const [error, setError] = useState('');
+  const g = vaultCopy.gaps;
+  const check = async () => {
+    setError('');
+    try {
+      setOut(await guard((headers) => api('/vault/checks', {headers})));
+    } catch (err) {
+      setError(shown(err));
+    }
+  };
+  return (
+    <div className="mb-6 rounded-[18px] bg-stone p-5 text-sm">
+      {!out ? (
+        <button onClick={check} className="underline underline-offset-4">
+          {g.check}
+        </button>
+      ) : out.gaps.length === 0 ? (
+        <p>{g.none(out.checked)}</p>
+      ) : (
+        <>
+          <p className="font-medium">{g.found(out.gaps.length)}</p>
+          <ul className="mt-2 list-disc pl-5">
+            {out.gaps.map((r) => (
+              <li key={r._id}>{r.title}</li>
+            ))}
+          </ul>
+          <p className="mt-3 text-muted">{g.why}</p>
+        </>
+      )}
+      {error && <p role="alert">⚠ {error}</p>}
+    </div>
+  );
+}
+
 export function Records({only}) {
   const list = useApi('/vault/records');
   const guard = useUnlock();
   const [group, setGroup] = useState(null);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(false); // true, or a record Pirento AI read from a scan
   const [open, setOpen] = useState({}); // id → opened record
   const [editing, setEditing] = useState(null);
   const [error, setError] = useState('');
@@ -156,6 +249,7 @@ export function Records({only}) {
 
   return (
     <div className="rounded-[22px] border border-rule p-6 md:p-8" data-reveal>
+      {!only && <NomineeGaps />}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap gap-2" role="group" aria-label="Show records">
           {[null, ...groups].map((g) => (
@@ -171,14 +265,23 @@ export function Records({only}) {
           ))}
         </div>
         {!adding && (
-          <Button variant="accent" icon={Plus} onClick={() => setAdding(true)}>
-            {copy.add}
-          </Button>
+          <span className="flex flex-wrap items-start gap-3">
+            <Scan onRead={setAdding} />
+            <Button variant="accent" icon={Plus} onClick={() => setAdding(true)}>
+              {copy.add}
+            </Button>
+          </span>
         )}
       </div>
       {adding && (
         <div className="mt-6">
-          <RecordForm kinds={only} onSaved={done} onCancel={() => setAdding(false)} />
+          {adding !== true && <p className="mb-3 text-sm text-muted">{vaultCopy.scan.note}</p>}
+          <RecordForm
+            start={adding === true ? undefined : adding}
+            kinds={only}
+            onSaved={done}
+            onCancel={() => setAdding(false)}
+          />
         </div>
       )}
       {error && (

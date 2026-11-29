@@ -124,11 +124,50 @@ function CertificateForm({id, run}) {
   );
 }
 
+/** The release: every nominee gets their own link; tick anyone unreachable, and their backup takes their items. */
+function ReleaseBox({id, run, onLinks}) {
+  const nominees = useApi(`/vault/staff/cases/${id}/nominees`);
+  const [skip, setSkip] = useState([]);
+  const nameOf = (nid) => nominees.data?.find((n) => n._id === nid)?.name;
+  return (
+    <div className="space-y-3">
+      <ul className="space-y-2 text-sm">
+        {nominees.data?.map((n) => (
+          <li key={n._id}>
+            <label className="flex items-center gap-3">
+              <input
+                type="checkbox"
+                className="size-4"
+                checked={skip.includes(n._id)}
+                onChange={(e) => setSkip((x) => (e.target.checked ? [...x, n._id] : x.filter((y) => y !== n._id)))}
+              />
+              Skip {n.name || 'nominee'} ({n.relation}){n.bharatId && ' · Bharat ID nominee'}
+              {n.backupFor && <span className="text-muted"> · backup for {nameOf(n.backupFor)}</span>}
+            </label>
+          </li>
+        ))}
+      </ul>
+      <p className="text-xs text-muted">Skip only a nominee you could not reach or who has died.</p>
+      <Button
+        variant="accent"
+        icon={null}
+        onClick={() =>
+          run(async () =>
+            onLinks((await api(`/vault/staff/cases/${id}/release`, {method: 'POST', body: {skip}})).links),
+          )
+        }
+      >
+        Release to the nominees
+      </Button>
+    </div>
+  );
+}
+
 function CaseDetail({id, onChange}) {
   const {user} = useSession();
   const one = useApi(`/vault/staff/cases/${id}`);
   const [note, setNote] = useState('');
-  const [link, setLink] = useState('');
+  const [link, setLink] = useState([]);
   const [error, setError] = useState('');
   const c = one.data;
   const run = async (fn) => {
@@ -194,20 +233,21 @@ function CaseDetail({id, onChange}) {
               {c.certificate.method === 'api-setu' ? 'checked through API Setu' : 'checked by hand'}{' '}
               {formatDate(c.certificate.verifiedAt)}
               {c.certificate.read?.name && `; Pirento AI read the name "${c.certificate.read.name}"`}. Releasing texts
-              the nominee a link that works for 30 days.
+              each nominee who receives something a link that works for 30 days.
             </p>
-            <Button
-              variant="accent"
-              icon={null}
-              onClick={() =>
-                run(async () => setLink((await api(`/vault/staff/cases/${id}/release`, {method: 'POST'})).link))
-              }
-            >
-              Release to the nominee
-            </Button>
+            <ReleaseBox id={id} run={run} onLinks={setLink} />
           </div>
         )}
-        {link && <p className="text-sm break-all">Link (share it on the call if the text does not arrive): {link}</p>}
+        {link?.length > 0 && (
+          <ul className="space-y-1 text-sm break-all">
+            <li className="text-muted">Links (share on the call if a text does not arrive):</li>
+            {link.map((l) => (
+              <li key={l.link}>
+                {l.name} ({l.relation}): {l.link}
+              </li>
+            ))}
+          </ul>
+        )}
         {c.release?.at && (
           <p className="text-sm text-muted">
             Released {formatDate(c.release.at)} ·{' '}
@@ -269,7 +309,88 @@ function CaseDetail({id, onChange}) {
   );
 }
 
+const EMPTY_PLAN = {name: '', price: '', months: '12', storageMb: '5120', nominees: '5', family: '5'};
+
+/** Superadmins: the paid Vault plans on offer (price in rupees here, paise on the server). */
+function Plans() {
+  const plans = useApi('/vault/staff/plans');
+  const [f, setF] = useState(EMPTY_PLAN);
+  const [error, setError] = useState('');
+  const set = (k) => (e) => setF((x) => ({...x, [k]: e.target.value}));
+  const body = (x) => ({
+    name: x.name,
+    price: Math.round(Number(x.price) * 100),
+    months: Number(x.months),
+    storageMb: Number(x.storageMb),
+    nominees: Number(x.nominees),
+    family: Number(x.family),
+    active: x.active ?? true,
+  });
+  const save = async (e) => {
+    e.preventDefault();
+    setError('');
+    try {
+      await api('/vault/staff/plans', {method: 'POST', body: body(f)});
+      setF(EMPTY_PLAN);
+      plans.reload();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+  const flip = async (p) => {
+    await api(`/vault/staff/plans/${p._id}`, {
+      method: 'PUT',
+      body: body({...p, price: p.price / 100, active: !p.active}),
+    }).catch((err) => setError(err.message));
+    plans.reload();
+  };
+  return (
+    <section className="mt-16 space-y-6">
+      <h2 className="text-2xl">Vault plans</h2>
+      <p className="text-sm text-muted">
+        Bought from the wallet and invoiced. A change applies to plans bought after it.
+      </p>
+      <ul className="border-t border-rule text-sm">
+        {plans.data?.map((p) => (
+          <li key={p._id} className="flex flex-wrap items-center justify-between gap-3 border-b border-rule py-3">
+            <span>
+              <span className="font-medium">{p.name}</span> · ₹{p.price / 100} · {p.months} months · {p.storageMb} MB ·{' '}
+              {p.nominees} nominees · {p.family} family
+            </span>
+            <button onClick={() => flip(p)} className="underline">
+              {p.active ? 'Take off sale' : 'Put on sale'}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <form onSubmit={save} className="grid gap-4 sm:grid-cols-3">
+        {[
+          ['name', 'Name'],
+          ['price', 'Price (₹)'],
+          ['months', 'Months'],
+          ['storageMb', 'Room (MB)'],
+          ['nominees', 'Nominees'],
+          ['family', 'Family members'],
+        ].map(([k, label]) => (
+          <Field key={k} label={label} required value={f[k]} onChange={set(k)} />
+        ))}
+        <div className="sm:col-span-3">
+          <Button type="submit" icon={null}>
+            Add plan
+          </Button>
+          {error && (
+            <p role="alert" className="mt-3 text-sm">
+              ⚠ {error}
+            </p>
+          )}
+        </div>
+      </form>
+    </section>
+  );
+}
+
 export function VaultCases() {
+  const {user} = useSession();
   const [stage, setStage] = useState('');
   const cases = useApi(`/vault/staff/cases${stage ? `?stage=${stage}` : ''}`);
   const counts = cases.data?.counts ?? {};
@@ -308,6 +429,7 @@ export function VaultCases() {
           </details>
         ))}
       </div>
+      {user?.role === 'superadmin' && <Plans />}
     </>
   );
 }

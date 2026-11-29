@@ -21,6 +21,7 @@ import {
   Megaphone,
   ScrollText,
   ReceiptText,
+  Scale,
   BellRing,
   Truck,
   SlidersHorizontal,
@@ -74,6 +75,15 @@ export const ADMIN_SECTIONS = [
     icon: ShoppingBag,
     roles: ['staff', 'finance', 'superadmin'],
     intro: 'Paid and in-progress orders, oldest first. Take one, move it along, or send the customer a note.',
+  },
+  {
+    id: 'legal-desk',
+    group: 'Work',
+    label: 'Legal desk',
+    icon: Scale,
+    roles: ['staff', 'finance', 'superadmin'], // ACCESS.orders
+    intro:
+      'Pirento Legal: free times for consultations with your call link, the expert profiles customers see on their orders, and ratings after completed orders.',
   },
   {
     id: 'green',

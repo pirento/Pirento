@@ -66,7 +66,7 @@ export function renderNoticeEmail({brand = 'Pirento', label = '', big = '', note
     <div style="border:1px solid ${C.rule};border-radius:22px;padding:32px;background:#ffffff">
       <p style="margin:0 0 8px;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:${C.muted}">${escape(label)}</p>
       <p style="margin:0 0 16px;font-size:28px;line-height:1.25;font-weight:600">${escape(big)}</p>
-      <p style="margin:0;font-size:15px;line-height:1.7;color:${C.muted}">${escape(note)}</p>
+      <p style="margin:0;font-size:15px;line-height:1.7;color:${C.muted}">${escape(note).replace(/\n/g, '<br>')}</p>
       ${url ? `<p style="margin:24px 0 0"><a href="${escape(url)}" style="display:inline-block;background:${C.ink};color:#ffffff;text-decoration:none;border-radius:999px;padding:12px 22px;font-size:14px">Open</a></p>` : ''}
     </div>
     <p style="margin:24px 0 0;font-size:12px;color:${C.muted}">Venturecore Solutions Private Limited · <a href="${escape(site)}/notifications" style="color:${C.muted}">Change which notices you get</a></p>

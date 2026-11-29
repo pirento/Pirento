@@ -8,6 +8,7 @@ import {PlansSection} from '../partner/PlansSection';
 import {AiEverywhere, AiPlans} from '../ai/AiHomeSections';
 import {ProgrammesSection} from '../learning/ProgrammesSection';
 import {BusinessSection} from '../business/BusinessSection';
+import {CapitalBusinessSection} from '../capital/business/HomeSection';
 import {AuthSection, WaysSection} from '../identity/HomeSections';
 import {useApi} from '../../lib/api/useApi';
 import {Faq} from '../../components/ui/Blocks';
@@ -70,6 +71,7 @@ export function ProductHome() {
     slug === 'bharat-id' && ((n) => <WaysSection key="w" n={n} />),
     slug === 'bharat-id' && ((n) => <AuthSection key="au" n={n} />),
     slug === 'bharat-id' && ((n) => <BusinessSection key="b" n={n} />),
+    slug === 'capital' && ((n) => <CapitalBusinessSection key="cb" n={n} />),
     design.covers !== 'how' && ((n) => <How key="h" product={product} variant={design.how} n={n} />),
     (n) => <Questions key="q" product={product} n={n} />,
     (n) => <Related key="r" product={product} n={n} />,

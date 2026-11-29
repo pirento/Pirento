@@ -8,6 +8,7 @@ const schema = new mongoose.Schema(
     customerId: {type: String, required: true, index: true},
     verifiedAt: {type: Date, required: true},
     status: {type: String, enum: ['active', 'closed'], default: 'active'},
+    via: {type: String, enum: ['otp', 'qr'], default: 'otp'}, // the code read out at the shop, or the shop's QR
   },
   {timestamps: true},
 );

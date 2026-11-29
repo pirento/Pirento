@@ -231,3 +231,60 @@ export const morningDigest = (day, d) =>
 
 /** Blue Dart or Razorpay is failing: once an hour to the superadmins. */
 export const providerDown = (source, message) => alertTeam(source, message);
+
+// ── Pirento Legal's desk ──
+
+const when = (at) =>
+  new Date(at).toLocaleString('en-IN', {timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short'});
+
+/** A quote was sent (the first part to pay) or its next part opened. */
+export const quoteReady = (order, total) =>
+  toCustomer(
+    order,
+    'legal.quote',
+    total ? `Quote ready · ${rupees(total)}` : `Next part open · ${rupees(order.amount)}`,
+    `Part ${order.quote.part} of ${order.quote.of}: ${order.quote.title}. Pay for it from your dashboard.`,
+  );
+
+export const consultBooked = (order) =>
+  toCustomer(order, 'legal.consult', 'Call booked', `${order.serviceName} on ${when(order.consult.at)}.`);
+
+/** 24 hours and 1 hour before the call, each sent once. */
+export const consultSoon = (order, hours) =>
+  toCustomer(
+    order,
+    'legal.consult',
+    hours === 1 ? 'Call in 1 hour' : 'Call tomorrow',
+    `${order.serviceName} on ${when(order.consult.at)}. Join from your order.`,
+    {once: `consult-${order._id}-${+order.consult.at}-${hours}`},
+  );
+
+export const hearingSoon = (c, days) =>
+  notify(c.userId, {
+    event: 'legal.hearing',
+    brand: 'Pirento Legal',
+    label: c.title,
+    big: `Hearing in ${days} day${days === 1 ? '' : 's'}`,
+    note: `${c.court || 'Court'} on ${when(c.nextHearing)}${c.cnr ? ` · CNR ${c.cnr}` : ''}.`,
+    link: '/legal/dashboard/cases',
+    once: `hearing-${c._id}-${+c.nextHearing}-${days}`,
+  });
+
+export const renewalSoon = (order, days) =>
+  toCustomer(
+    order,
+    'legal.renewal',
+    `Renews in ${days} days`,
+    `${order.serviceName} is due again on ${when(order.renewsAt).split(',')[0]}. Order it again from its page.`,
+    {link: `/legal/services/${order.serviceSlug}`, once: `renew-${order._id}-${+order.renewsAt}-${days}`},
+  );
+
+export const diyNews = (doc, big, note) =>
+  notify(doc.userId, {
+    event: 'legal.diy',
+    brand: 'Pirento Legal',
+    label: `Document #${doc.no}`,
+    big,
+    note,
+    link: '/legal/dashboard/make',
+  });

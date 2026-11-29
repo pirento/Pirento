@@ -27,9 +27,9 @@ export const uploadFile = (path, file) =>
     body: file,
   });
 
-/** Downloads a file the server sends as an attachment and saves it under `name`. */
-export async function saveFile(path, name) {
-  const url = URL.createObjectURL(await (await raw(path)).blob());
+/** Downloads a file the server sends as an attachment and saves it under `name` (`init` adds headers). */
+export async function saveFile(path, name, init = {}) {
+  const url = URL.createObjectURL(await (await raw(path, init)).blob());
   const a = Object.assign(document.createElement('a'), {href: url, download: name});
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);

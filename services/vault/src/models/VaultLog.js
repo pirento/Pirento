@@ -7,7 +7,7 @@ export const VaultLog = mongoose.model(
   new mongoose.Schema({
     userId: {type: String, required: true},
     at: {type: Date, required: true},
-    by: {type: String, enum: ['owner', 'nominee', 'staff', 'system'], required: true},
+    by: {type: String, enum: ['owner', 'nominee', 'staff', 'system', 'trusted', 'family'], required: true},
     action: {type: String, required: true, maxlength: 40},
     target: {type: String, maxlength: 120},
     pin: {type: Boolean, default: false},

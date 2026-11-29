@@ -289,7 +289,7 @@ const SITE = {
       },
       {
         q: 'What if I do not pay?',
-        a: 'After the grace days the bill is a default: your Bharat ID is suspended and anyone who checks you sees it, until you pay.',
+        a: 'After the grace days the bill is a default: Capital closes to you and anyone who checks you sees it, until you pay.',
       },
       {q: 'Is there interest?', a: 'No. Pirento takes a small fee from the shop or lender when a bill is paid.'},
       {

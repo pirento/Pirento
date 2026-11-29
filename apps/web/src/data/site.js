@@ -340,6 +340,8 @@ export const productDashboards = {
   legal: ORDER_SECTIONS('My requests', 'Areas of law', [
     DOCUMENTS,
     {id: 'consultations', label: 'Consultations', icon: 'consultations'},
+    {id: 'make', label: 'Make a document', icon: 'make'},
+    {id: 'cases', label: 'Court cases', icon: 'cases'},
   ]),
   black: ORDER_SECTIONS('My filings', 'Services', [DOCUMENTS]),
   green: ORDER_SECTIONS('My sponsorships', 'Plantation drives', [
@@ -369,6 +371,10 @@ export const productDashboards = {
     {id: 'networth', label: 'Net worth', icon: 'networth'},
     {id: 'will', label: 'Will', icon: 'will'},
     {id: 'legacy', label: 'Nominee and legacy', icon: 'legacy'},
+    {id: 'calendar', label: 'Calendar', icon: 'calendar'},
+    {id: 'family', label: 'Family', icon: 'family'},
+    {id: 'plans', label: 'Plans', icon: 'plans'},
+    {id: 'security', label: 'Security', icon: 'security'},
   ),
   ai: [
     {id: 'overview', label: 'Chat', icon: 'chat'},
@@ -406,7 +412,18 @@ export const capitalBusiness = {
     intro:
       'For shops and businesses: see a customer’s risk before you hand over the goods, they approve every entry, and Pirento collects each month’s bill for you.',
     ask: 'Request access',
-    signIn: 'Business sign-in',
+    signIn: 'Business dashboard login',
+    // The closing block of /capital/business: one door for each.
+    doors: {
+      login: {
+        title: 'Approved already?',
+        body: 'Log in to your business dashboard with the email your business joined with. The link also came by email when our team approved you.',
+      },
+      request: {
+        title: 'New here?',
+        body: 'Send your company, GSTIN, PAN, address and contact. No sign-in needed; our team checks it and writes to you.',
+      },
+    },
     how: {
       label: 'How it works',
       title: 'From request / to live.',
@@ -422,6 +439,17 @@ export const capitalBusiness = {
         },
         {title: 'Live', body: 'Once the team approves, find customers, verify them with an OTP and give udhar.'},
       ],
+    },
+    // The card on Capital's home page that leads here, drawn like Pirento Foundation's panel.
+    panel: {
+      side: ['For shops and businesses', 'Approved by Pirento'],
+      title: ['See the risk.', 'Give udhar.', 'Get paid.'],
+      link: 'Open Pirento Capital for Business',
+      note: 'A business joins with a request; Pirento’s team approves it. The business then works in its own dashboard, apart from the owner’s own Capital.',
+    },
+    home: {
+      intro:
+        'Pirento Capital for Business is the side for shops: see a customer’s risk before you hand over the goods, get paid every month, and start Bharat IDs for your customers.',
     },
     gets: {
       label: 'What you get',
@@ -455,9 +483,11 @@ export const capitalBusiness = {
       {id: 'overview', label: 'Overview', icon: 'overview', group: 'Console'},
       {id: 'customers', label: 'Customers', icon: 'customers', group: 'Console'},
       {id: 'ledger', label: 'Ledger', icon: 'ledger', group: 'Console'},
-      {id: 'settlements', label: 'Settlements', icon: 'settlements', group: 'Console'},
-      {id: 'enrol', label: 'Customer Bharat ID', icon: 'apply', group: 'Console'},
-      {id: 'company', label: 'Company', icon: 'company', group: 'Account'},
+      // need: the least role that may open it (cashier < manager < owner); the service checks the same.
+      {id: 'settlements', label: 'Settlements', icon: 'settlements', group: 'Console', need: 'manager'},
+      {id: 'enrol', label: 'Customer Bharat ID', icon: 'apply', group: 'Console', need: 'manager'},
+      {id: 'company', label: 'Company', icon: 'company', group: 'Account', need: 'owner'},
+      {id: 'team', label: 'Team', icon: 'team', group: 'Account', need: 'owner'},
       {id: 'wallet', label: 'Wallet', icon: 'wallet', group: 'Account', to: '/capital/dashboard/wallet'},
       {id: 'support', label: 'Support', icon: 'support', group: 'Account', to: '/support?product=capital'},
     ],
@@ -469,6 +499,7 @@ export const capitalBusiness = {
     settlements:
       'On the 1st, each customer’s approved entries become one bill. Paid to your wallet less Pirento’s fee.',
     company: 'The details your business joined with.',
+    team: 'Managers and cashiers who work for your business. Money always comes to your wallet.',
     enrol:
       'Start a Bharat ID for a customer at your shop: they read out a code from their mobile, you fill their details with them and run an Aadhaar OTP check. They sign and set their PIN on their own phone; Pirento’s team issues a Basic Bharat ID, Full once they do the video KYC.',
   },
@@ -519,6 +550,43 @@ export const capitalBusiness = {
     ledger: 'Open the ledger',
   },
   needsApproval: 'This opens once your business is approved.',
+  notYours: (need) => `Only ${need === 'owner' ? 'the owner' : 'the owner or a manager'} opens this.`,
+  teamNotOpen: 'The business you work for is not open on Capital yet. The owner hears when it is.',
+  qr: {
+    label: 'Your shop’s QR',
+    title: 'Customers / join by scanning.',
+    body: 'A customer scans it, signs in to Pirento and joins your shop themselves: no code to read out. Each udhar is still theirs to approve.',
+    copy: 'Copy the link',
+    copied: 'Copied',
+    print: 'Print',
+  },
+  remind: {button: 'Remind', sent: 'Reminder sent (once a day at most).'},
+  report: {label: 'Report', title: 'A month / as CSV.', month: 'Month', download: 'Download CSV'},
+  teamPage: {
+    label: 'Team',
+    title: 'Who works / for you.',
+    empty: 'Only you so far.',
+    email: 'Their email',
+    mobile: 'Their mobile (optional, for the link by SMS)',
+    role: 'Role',
+    roles: {
+      manager: 'Manager: customers, udhar, settlements, reminders, reports, customer Bharat IDs',
+      cashier: 'Cashier: customers and udhar',
+    },
+    add: 'Add to the team',
+    added: 'Added. They get a link by email to open your business dashboard.',
+    remove: 'Remove',
+  },
+  join: {
+    label: 'Join a shop',
+    title: 'Join / {shop}.',
+    intro: 'Join this shop on Pirento Capital. You approve every udhar it adds, with your Bharat ID.',
+    signIn: 'Sign in to join',
+    button: 'Join this shop',
+    joined: 'You have joined. The shop can now add udhar for you to approve.',
+    open: 'Open my Capital',
+    notFound: 'This QR is not for an open shop.',
+  },
   company: {label: 'Company', title: 'As you / joined.', owner: 'Owner', status: 'Status', since: 'Approved on'},
 };
 
@@ -943,7 +1011,7 @@ export const appDashboards = {
         ],
         open: 'Do it',
       },
-      suspended: 'Your Bharat ID is suspended. Pay the unpaid bill in Bills to bring it back.',
+      suspended: 'Your Bharat ID is suspended by our team. Capital opens again once it is restored.',
       toId: 'Open Bharat ID',
       credit: {
         label: 'Credit',
@@ -961,6 +1029,9 @@ export const appDashboards = {
         title: 'What moves / your score.',
         bureau: 'CIBIL and other credit bureau reports',
         note: 'The score is Pirento’s own, worked out from your Bharat ID, wallet and Capital history. It is not a bureau score.',
+        next: (stage, name, points) => `${points} points more for stage ${stage}: ${name}.`,
+        history: 'Your score over time',
+        historyLabel: (h) => `Your score went from ${h[0].score} to ${h.at(-1).score}.`,
       },
       next: {
         label: 'Next',
@@ -1027,6 +1098,9 @@ export const appDashboards = {
       sign: 'Sign',
       esign: 'Sign with Aadhaar eSign',
       pay: 'Pay now from wallet',
+      payUpi: 'Pay by UPI',
+      noUpi: 'Paying by UPI is not set up yet. Add money to your wallet another way.',
+      upiClosed: 'The UPI payment was not finished, so the bill is not paid yet.',
       paidNow: 'Paid. Thank you.',
       collecting: 'Your wallet was short, so your bank is being asked to pay.',
       notSigned: 'The eSign is not finished yet.',
@@ -1318,7 +1392,7 @@ export const vaultCopy = {
       ],
       [
         'We check in',
-        'Any visit to your vault tells us you are well. After three quiet months we remind you in the 4th, 5th and 6th month by email and SMS.',
+        'Any visit to your vault tells us you are well. After three quiet months we remind you in the 4th, 5th and 6th month by email, SMS and WhatsApp (if you opted in), and ask your trusted contacts too.',
       ],
       ['We call', 'If no reminder is answered, our team calls your nominee, and your emergency contact if needed.'],
       [
@@ -1327,7 +1401,7 @@ export const vaultCopy = {
       ],
       [
         'We release',
-        'Your nominee gets a link on their mobile, proves it with a code, and sees only what you chose, to save as a PDF.',
+        'Each nominee gets a link on their mobile, proves it with a code, and sees only what you chose for them, with their share, your messages and how to claim.',
       ],
       ['We help claim', 'Our team helps your nominee claim each insurance policy you released.'],
     ],
@@ -1378,6 +1452,117 @@ export const vaultCopy = {
     failed: 'This link has been used or is no longer needed. Open your vault to check your plan.',
     checking: 'Telling your vault you are here…',
   },
+  vouch: {
+    title: 'Thank you. / We will tell them.',
+    body: 'Their vault plan is active again and nothing has been released. They will see that you answered.',
+    failed: 'This link has been used or is no longer needed.',
+    checking: 'Telling the vault they are well…',
+  },
+  scan: {
+    button: 'Fill from a photo or PDF',
+    reading: 'Pirento AI is reading it…',
+    note: 'Pirento AI reads it once to fill the form; the file is not kept. Check every field before you save.',
+    tooBig: 'Choose a photo or PDF under 5 MB.',
+  },
+  gaps: {
+    check: 'Check nominees with banks and insurers',
+    none: (n) => `All ${n} accounts and policies checked have a nominee written down.`,
+    found: (n) => `${n} ${n === 1 ? 'account or policy has' : 'accounts and policies have'} no nominee written down:`,
+    why: 'Without a nominee with the bank, insurer or fund, your family may need a succession certificate to claim. Ask them to add one, then note it in the record.',
+  },
+  split: {
+    open: 'Split between nominees',
+    title: 'Who gets it',
+    bharat: (name) => `${name || 'Bharat ID nominee'} (Bharat ID)`,
+    total: (n) => `${n} of 100`,
+    save: 'Save split',
+    clear: 'All to my Bharat ID nominee',
+    none: 'Add nominees under Nominee and legacy to split items.',
+  },
+  people: {
+    label: 'Nominees and trusted contacts',
+    intro:
+      'Add more nominees beyond your Bharat ID one, with a backup for each, and trusted contacts we ask whether you are well if you stop answering reminders.',
+    add: 'Add a person',
+    role: {nominee: 'Nominee', trusted: 'Trusted contact'},
+    name: 'Full name (English letters)',
+    relation: 'Relation',
+    mobile: 'Mobile',
+    backup: 'Backup for (takes their items if they cannot)',
+    noBackup: 'Not a backup',
+    save: 'Save',
+    remove: 'Remove',
+    inform: 'Tell them by SMS',
+    informed: (d) => `Told on ${d}`,
+    limit: (n, t) => `Up to ${n} nominees and ${t} trusted contact on your plan.`,
+  },
+  messages: {
+    label: 'Messages for your nominees',
+    intro:
+      'A letter, or a video or voice note already in your Documents, opened only by the nominee you choose and only after release. It is not a will.',
+    to: 'For',
+    all: 'Every nominee',
+    title: 'Title',
+    body: 'Message',
+    file: 'Attach a file from your vault (optional)',
+    noFile: 'No file',
+    add: 'Save message',
+    open: 'Read',
+    remove: 'Delete',
+    empty: 'No messages yet.',
+  },
+  calendar: {
+    title: 'Dates that / matter.',
+    intro:
+      'Renewals, dues and expiries from your records and documents. We remind you 30 and 7 days before, by email and WhatsApp if you opted in.',
+    empty: 'No dates ahead. Add a renewal or due date to a record, or an expiry to a document.',
+    open: 'Open',
+  },
+  family: {
+    title: 'Share with / family now.',
+    intro:
+      'Let a family member read chosen records and documents in their own vault, with their own Bharat ID PIN. No passwords are shared this way, and you can stop it any time.',
+    bharatId: 'Their Bharat ID number',
+    item: 'What to share',
+    share: 'Share',
+    mine: 'What you share',
+    withMe: 'Shared with you',
+    show: 'Show what is shared with me',
+    from: (n) => `From ${n}`,
+    stop: 'Stop sharing',
+    empty: 'Nothing shared.',
+    download: 'Download',
+  },
+  plans: {
+    title: 'More room, / more people.',
+    intro: 'Paid from your Pirento wallet. A plan adds room, nominees and family members for its months.',
+    current: 'Your vault now',
+    free: 'Free',
+    until: (d) => `Until ${d}`,
+    room: (mb) => `${mb >= 1024 ? `${Math.round(mb / 1024)} GB` : `${mb} MB`} of room`,
+    people: (n, f) => `${n} nominees · ${f} family members`,
+    months: (n) => `${n} month${n === 1 ? '' : 's'}`,
+    buy: (price) => `Buy for ${price}`,
+    none: 'No plans on offer yet.',
+  },
+  security: {
+    title: 'Keep it / yours.',
+    intro:
+      'Showing a password, downloading a document and changing who gets what ask for your PIN again. Lock everywhere ends every open unlock at once.',
+    kit: 'Emergency kit',
+    kitBody: 'A printable page for your family: what you keep where and who to call. No numbers or passwords.',
+    kitButton: 'Download emergency kit',
+    devices: 'Browsers that opened your vault',
+    since: (d) => `First seen ${d}`,
+    lock: 'Lock everywhere',
+    locked: 'Done. Every browser needs your PIN again.',
+  },
+  help: {
+    will: 'Want a lawyer to draft or check it? Book Drafting on Pirento Legal.',
+    willLink: 'Open Drafting',
+    claim: 'Stuck with a claim? A lawyer on Pirento Legal can help.',
+    claimLink: 'Talk to a lawyer',
+  },
   release: {
     title: 'What was / left for you.',
     intro:
@@ -1393,6 +1578,11 @@ export const vaultCopy = {
     files: 'Documents',
     download: 'Download',
     note: 'This page shows only what the owner chose to give you. Pirento verified the death certificate before releasing it. Keep these details private.',
+    share: (n) => `Your share: ${n}%`,
+    messages: 'Messages for you',
+    guide: 'How to claim',
+    papers: 'Papers usually asked for',
+    guideNote: 'Every provider has its own form; ask them for it. This is general guidance, not legal advice.',
   },
 };
 
@@ -1758,7 +1948,7 @@ export const orderDashboard = {
   consultations: {
     label: 'Consultations',
     title: 'Talk to / an expert.',
-    intro: 'Book a paid consultation with a lawyer, CA or CS, then agree a time with the team in its messages.',
+    intro: 'Book a paid consultation with a lawyer, CA or CS, then pick a time for the call on its order.',
     mine: 'Your consultations',
     // The catalogue's consultation area; the first four are the quick calls.
     area: 'Consultation & Support',
@@ -1768,6 +1958,109 @@ export const orderDashboard = {
     title: 'One wallet, / every product.',
     intro: 'The same Pirento wallet and balance in every product. Add money once, pay anywhere.',
     paid: 'Paid from your wallet here',
+  },
+};
+
+// Pirento Legal's desk: quotes in parts, the call's time, the expert, renewals, ratings, court cases and the
+// documents a person makes themselves (features/legal/desk/).
+export const legalDesk = {
+  quote: {
+    label: (part, of) => `Quote · part ${part} of ${of}`,
+    from: (no) => `Sent after order #${no}`,
+    held: 'Opens for payment when our team reaches this part.',
+    decline: 'Decline this quote',
+    confirmDecline: 'Decline the quote? Every unpaid part of it is cancelled.',
+  },
+  consult: {
+    label: 'Your call',
+    pick: 'Pick a time for your call',
+    none: 'No free times right now. Write to the team in Messages and they will add one.',
+    booked: (when, minutes) => `${when} · ${minutes} minutes`,
+    with: (name) => `With ${name}`,
+    join: 'Join the call',
+    move: 'Choose another time',
+    moveNote: 'You can change the time up to two hours before the call.',
+  },
+  expert: {
+    label: 'Working on this',
+    years: (n) => `${n} year${n === 1 ? '' : 's'} in practice`,
+    note: 'Shown only to you, on your order.',
+  },
+  renewal: (day) => `Due again on ${day}. We will remind you 60, 30 and 7 days before.`,
+  renewAgain: 'Order it again',
+  rating: {
+    label: 'How did we do?',
+    comment: 'Anything to tell us (optional)',
+    send: 'Send rating',
+    thanks: (n) => `You rated this ${n} out of 5. Thank you.`,
+    note: 'Ratings go to our team only.',
+  },
+  make: {
+    label: 'Make a document',
+    title: 'Fill it in, / sign with Aadhaar.',
+    intro:
+      'Simple documents you make yourself: fill in the details, pay from your wallet, and every party signs with Aadhaar eSign on their own phone, on an e-stamp where it is set up. A lawyer does not check these; for anything unusual, book a reviewed service.',
+    pay: (price) => `Pay ${price} and send for signing`,
+    mine: 'Your documents',
+    empty: 'No documents made yet.',
+    status: {signing: 'Out for signing', signed: 'Signed', failed: 'Not sent, refunded', paying: 'Paying'},
+    check: 'Check signatures',
+    download: 'Download signed PDF',
+    sent: 'Sent. Each party gets a link by SMS to sign with Aadhaar.',
+  },
+  cases: {
+    label: 'Court cases',
+    title: 'Every hearing, / on time.',
+    intro:
+      'Keep each case with its CNR number, court and next hearing date; we remind you 3 days and 1 day before. Cases our team handles for you show here too. Looking a case up on eCourts by its CNR is Expected.',
+    add: 'Add a case',
+    fields: {title: 'What the case is about', cnr: 'CNR number (optional)', court: 'Court', next: 'Next hearing'},
+    note: 'What happened at the last hearing (optional)',
+    save: 'Save',
+    close: 'Mark closed',
+    reopen: 'Reopen',
+    remove: 'Remove',
+    empty: 'No cases yet.',
+    next: (day) => `Next hearing ${day}`,
+    noDate: 'No hearing date set',
+    closed: 'Closed',
+    byTeam: 'Tracked by our team',
+  },
+  staff: {
+    quote: 'Send a quote',
+    quoteIntro: 'One to six parts. The first is payable at once; the others wait until you open them.',
+    part: (i) => `Part ${i}`,
+    addPart: 'Add a part',
+    service: 'Service (leave empty for this one)',
+    quoteNote: 'Note for the customer (optional)',
+    send: 'Send quote',
+    rated: (n) => `Rated ${n} of 5.`,
+    quoted: 'A quote was sent from this order.',
+    release: 'Open this part for payment',
+    renewal: 'Renews on (for the reminders)',
+    clear: 'Clear',
+    cases: 'Court cases',
+    addCase: 'Track a case',
+  },
+  admin: {
+    slots: {label: 'Time slots', intro: 'Free times customers can book for a paid consultation, with your call link.'},
+    date: 'Date',
+    times: 'Times (comma separated, e.g. 10:00, 10:30)',
+    minutes: 'Minutes',
+    link: 'Meet or Zoom link',
+    add: 'Add times',
+    free: 'Free',
+    booked: (no) => `Booked · order #${no}`,
+    remove: 'Remove',
+    experts: {
+      label: 'Expert profiles',
+      intro:
+        'What a customer sees about whoever works their order: name, title, qualification and registration. Never shown on public pages.',
+    },
+    me: 'Your profile',
+    save: 'Save profile',
+    ratings: {label: 'Ratings', intro: 'What customers said after a Legal order was completed. Only the team sees it.'},
+    average: (n) => `Average ${n.toFixed(1)} of 5`,
   },
 };
 

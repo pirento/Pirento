@@ -14,9 +14,12 @@ export const Settings = mongoose.model(
   new mongoose.Schema({_id: {type: String, default: 'settings'}, ...fields}, {timestamps: true}),
 );
 
-export const settings = () =>
-  Settings.findOneAndUpdate(
+// Laid over the defaults: a row saved before a setting existed (lean reads skip schema defaults) still has every one.
+export const settings = async () => ({
+  ...CAPITAL_DEFAULTS,
+  ...(await Settings.findOneAndUpdate(
     {_id: 'settings'},
     {$setOnInsert: {}},
     {upsert: true, new: true, setDefaultsOnInsert: true},
-  ).lean();
+  ).lean()),
+});

@@ -1,5 +1,6 @@
-// Pirento Capital for Business, its own pages apart from Capital's home: the introduction (on a dark band, so it
-// reads as the business side) and, on a page of its own, the request form sent without signing in.
+// Pirento Capital for Business, its own pages apart from Capital's home: the introduction (what a business gets on a
+// dark band, so it reads as the business side) and, on a page of its own, the request form sent without signing in.
+// The hero stays on paper: the site header sits over it and is drawn for a light page.
 import {useRef, useState} from 'react';
 import {BadgeCheck, Gauge, ReceiptIndianRupee} from 'lucide-react';
 import {PageHero} from '../../../components/PageHero';
@@ -21,20 +22,19 @@ export function CapitalBusinessRequest() {
   usePageMeta({title: capitalBusiness.dashboard.title, description: copy.intro});
   return (
     <div ref={ref}>
-      <div className="inverse bg-paper">
-        <PageHero label={capitalBusiness.dashboard.title} title={copy.title} hl={copy.hl} intro={copy.intro}>
-          <div className="mt-10 flex flex-wrap gap-3" data-hero-fade>
-            <Button to="/capital/business/request" variant="accent">
-              {copy.ask}
-            </Button>
-            <Button to={signIn} variant="outline">
-              {copy.signIn}
-            </Button>
-          </div>
-        </PageHero>
-      </div>
+      <PageHero label={capitalBusiness.dashboard.title} title={copy.title} hl={copy.hl} intro={copy.intro}>
+        <div className="mt-10 flex flex-wrap gap-3" data-hero-fade>
+          <Button to="/capital/business/request" variant="accent">
+            {copy.ask}
+          </Button>
+          <Button to={signIn} variant="outline">
+            {copy.signIn}
+          </Button>
+        </div>
+      </PageHero>
 
-      <Section>
+      {/* A dark band right after the hero, so the business side reads apart from Capital's home. */}
+      <Section inverse>
         <SectionHeader n={1} label={copy.gets.label} title={copy.gets.title} />
         <ul className="mt-16 grid gap-4 md:grid-cols-3">
           {copy.gets.items.map((g, i) => {
@@ -63,10 +63,24 @@ export function CapitalBusinessRequest() {
             </li>
           ))}
         </ol>
-        <div className="mt-12" data-reveal>
-          <Button to="/capital/business/request" variant="accent">
-            {copy.ask}
-          </Button>
+      </Section>
+
+      <Section>
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="rounded-[22px] border border-rule p-8" data-reveal>
+            <h2 className="text-2xl">{copy.doors.login.title}</h2>
+            <p className="body mt-3">{copy.doors.login.body}</p>
+            <Button to={signIn} variant="accent" className="mt-8">
+              {copy.signIn}
+            </Button>
+          </div>
+          <div className="rounded-[22px] border border-rule p-8" data-reveal>
+            <h2 className="text-2xl">{copy.doors.request.title}</h2>
+            <p className="body mt-3">{copy.doors.request.body}</p>
+            <Button to="/capital/business/request" variant="outline" className="mt-8">
+              {copy.ask}
+            </Button>
+          </div>
         </div>
       </Section>
     </div>

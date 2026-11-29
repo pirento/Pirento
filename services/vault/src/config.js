@@ -15,6 +15,7 @@ export const config = {
   quotaBytes: VAULT_LIMITS.totalMb * 1024 * 1024,
   identityUrl: env('IDENTITY_URL', 'http://127.0.0.1:4005'),
   authUrl: env('AUTH_URL', 'http://127.0.0.1:4001'),
+  walletUrl: env('WALLET_URL', 'http://127.0.0.1:4002'), // Vault plans are paid from the wallet
   /** Where links in reminders and release messages point. */
   siteUrl: env('SITE_URL', 'http://localhost:5173'),
   aiUrl: env('AI_URL', 'http://127.0.0.1:4009'), // reads a death certificate to match it to the owner

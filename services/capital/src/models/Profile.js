@@ -11,6 +11,10 @@ export const Profile = mongoose.model(
       limit: {type: Number, default: 0}, // paise
       used: {type: Number, default: 0, min: 0}, // paise: approved udhar and borrowed loans not yet repaid
       factors: [{_id: false, good: Boolean, text: String}],
+      next: {_id: false, stage: Number, points: Number}, // the next stage up and the points it needs
+      tips: [String], // what would move the score most
+      // The score as it changed, newest last (up to 30), for the person's own chart.
+      history: [{_id: false, at: Date, score: Number, stage: Number}],
       // The last default, kept after it is repaid so the history shows it.
       lastDefault: {_id: false, billNo: Number, amount: Number, at: Date, repaidAt: Date},
       refreshedAt: Date,

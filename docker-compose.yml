@@ -95,6 +95,11 @@ services:
       RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
       RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
       RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+      # Pirento Legal's do-it-yourself documents: Aadhaar eSign on an e-stamp
+      DIGIO_ENV: ${DIGIO_ENV:-sandbox}
+      DIGIO_CLIENT_ID: ${DIGIO_CLIENT_ID:-}
+      DIGIO_CLIENT_SECRET: ${DIGIO_CLIENT_SECRET:-}
+      DIGIO_ESTAMP_TAG: ${DIGIO_ESTAMP_TAG:-}
     depends_on: [mongo, wallet]
 
   identity:
@@ -139,6 +144,8 @@ services:
       <<: *env
       SERVICE: vault
       MONGO_URI: mongodb://mongo:27017/pirento_vault
+      WALLET_URL: http://wallet:4002 # Vault plans
+      AI_URL: http://ai:4009 # reads a death certificate, and a scanned policy into a record
       VAULT_ENCRYPTION_KEY: ${VAULT_ENCRYPTION_KEY:?set VAULT_ENCRYPTION_KEY in .env}
     depends_on: [mongo]
 

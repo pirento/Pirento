@@ -7,7 +7,7 @@ import {Credential} from '../models/Credential.js';
 import {findOwned} from './owned.js';
 import {healthOf} from '../lib/health.js';
 import {logAction} from '../lib/log.js';
-import {requireUnlock} from '../lib/unlock.js';
+import {requireFresh, requireUnlock} from '../lib/unlock.js';
 
 export const credentialRoutes = Router();
 
@@ -47,7 +47,7 @@ credentialRoutes.get('/credentials/health', async (req, res) => {
   });
 });
 
-credentialRoutes.get('/credentials/:id/secret', requireUnlock, async (req, res) => {
+credentialRoutes.get('/credentials/:id/secret', requireFresh, async (req, res) => {
   const credential = await findOwned(Credential, req);
   await logAction(req.user.sub, 'password.open', {target: credential.label, pin: true});
   res.set('cache-control', 'no-store').json({data: {password: decrypt(config.key, credential.secret).toString()}});

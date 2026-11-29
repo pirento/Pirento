@@ -19,6 +19,8 @@ export const paymentRoutes = Router();
 paymentRoutes.use('/:id/pay', requireAuth);
 
 const notPayable = () => conflict('NOT_PAYABLE', 'This order is already settled');
+// A later part of a Legal quote waits until the team opens it.
+const notOpenYet = () => conflict('HELD', 'This part of the quote opens when our team reaches it');
 const codeUsedUp = () =>
   conflict('CODE_USED_UP', 'This discount code has been used up. Cancel this order and place it again without it.');
 
@@ -29,6 +31,7 @@ paymentRoutes.post('/:id/pay/wallet', async (req, res) => {
     return res.json({data: order});
   }
   if (order.status !== 'pending_payment') throw notPayable();
+  if (order.held) throw notOpenYet();
 
   // A limited code is checked and taken in one step before any money moves; if it ran out while the
   // order sat unpaid, nothing is charged.
@@ -60,6 +63,7 @@ paymentRoutes.post('/:id/pay/razorpay', async (req, res) => {
   if (!cfg) throw new ApiError(503, 'PAYMENTS_UNAVAILABLE', 'Card and UPI payments are not switched on yet');
   let order = await findOwn(req);
   if (order.status !== 'pending_payment') throw notPayable();
+  if (order.held) throw notOpenYet();
   // shortcut: a card payment cannot be stopped once it starts, so a code's last use is only checked here, not
   // reserved; two card payments at the same moment can take it one past its limit. Reserve it if that matters.
   if (!(await codeHasRoom(order))) throw codeUsedUp();

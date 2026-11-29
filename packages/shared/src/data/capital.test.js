@@ -86,3 +86,12 @@ test('a Basic Bharat ID is capped until the video KYC', () => {
   assert.equal(basic.limit, CAPITAL_DEFAULTS.basicLimit);
   assert.match(basic.factors.at(-1).text, /video KYC/);
 });
+
+test('advice names the next stage and what would help', () => {
+  const p = creditScore({id: {...live, kycDone: false}}, CAPITAL_DEFAULTS, now);
+  assert.equal(p.next.stage, p.stage - 1);
+  assert.ok(p.next.points > 0);
+  assert.ok(p.tips.some((t) => /video KYC/.test(t)) && p.tips.some((t) => /insurance/.test(t)));
+  assert.match(creditScore({id: live, history: {defaults: 1}}, CAPITAL_DEFAULTS, now).tips[0], /unpaid bill/);
+  assert.equal(creditScore({id: {status: 'draft'}}, CAPITAL_DEFAULTS, now).tips[0], 'Get your Bharat ID');
+});

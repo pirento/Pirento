@@ -16,6 +16,7 @@ import {shipmentRoutes} from './routes/shipment.routes.js';
 import {startShipmentTracker} from './lib/shipments.js';
 import {startInvoiceSweep} from './lib/invoices.js';
 import {invoiceRoutes} from './routes/invoice.routes.js';
+import {legalRoutes} from './routes/legal.routes.js';
 import {startNoticeJobs} from './lib/noticeJobs.js';
 
 const app = createApp('orders');
@@ -26,6 +27,7 @@ app.use(
   greenRoutes, // before staffRoutes, so /staff/green is not read as an order id
   shipmentRoutes, // likewise /staff/shipments
   invoiceRoutes, // and /staff/invoices
+  legalRoutes, // /staff/legal/… and /legal/…, before /staff/:id and /:id
   publicRoutes,
   partnerRoutes,
   couponRoutes,

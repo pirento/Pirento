@@ -28,6 +28,7 @@ export const VAULT_KINDS = [
       f('ifsc', 'IFSC'),
       f('branch', 'Branch'),
       f('balance', 'Balance (₹)', 'number'),
+      f('nominee', 'Nominee with the bank'),
       f('note', 'Note', 'long'),
     ],
   },
@@ -39,6 +40,7 @@ export const VAULT_KINDS = [
       f('provider', 'Where it is held'),
       f('accountNo', 'Account or folio number', 'secret'),
       f('value', 'Value (₹)', 'number'),
+      f('nominee', 'Nominee with them'),
       f('note', 'Note', 'long'),
     ],
   },
@@ -52,6 +54,7 @@ export const VAULT_KINDS = [
       f('folio', 'Folio number', 'secret'),
       f('units', 'Units', 'number'),
       f('value', 'Value (₹)', 'number'),
+      f('nominee', 'Nominee on the folio'),
       f('note', 'Note', 'long'),
     ],
   },
@@ -65,6 +68,7 @@ export const VAULT_KINDS = [
       f('demat', 'Demat account', 'secret'),
       f('holdings', 'Holdings', 'long'),
       f('value', 'Value (₹)', 'number'),
+      f('nominee', 'Nominee on the demat account'),
     ],
   },
   {
@@ -214,8 +218,8 @@ export function validateRecord(kindId, title, fields = {}) {
 
 /**
  * The check-in that starts a release. A person is "seen" each time they use the vault or answer a reminder. After
- * `quietMonths` with no sign of them, a reminder goes in each of `reminderMonths` (email and SMS; WhatsApp is
- * Expected); if none is answered, the team calls the nominee. Nothing is released until the team has verified a death
+ * `quietMonths` with no sign of them, a reminder goes in each of `reminderMonths` (email, SMS, and WhatsApp for
+ * those who opted in); if none is answered, the team calls the nominee. Nothing is released until the team has verified a death
  * certificate.
  */
 export const LEGACY = {

@@ -1,6 +1,7 @@
 // The vault's Bharat ID unlock in the browser: `useUnlock()` gives `guard(fn)`, which asks for the PIN when there is no
 // live unlock, then runs `fn(headers)` with the x-vault-unlock header. The unlock lives in memory only (never in
-// storage) and lasts the ten minutes the server gives it; a "locked" answer clears it and asks once more.
+// storage) and lasts the ten minutes the server gives it; a "locked" answer clears it and asks once more, and so
+// does a "step-up" answer for the actions that want the PIN typed in the last two minutes.
 import {createContext, useCallback, useContext, useEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {Lock} from 'lucide-react';
@@ -24,7 +25,8 @@ export function UnlockProvider({children}) {
       try {
         return await fn({'x-vault-unlock': current.unlock});
       } catch (err) {
-        if (err.code !== 'VAULT_LOCKED') throw err;
+        // Locked: the unlock ran out or was ended everywhere. Step-up: this action wants the PIN typed just now.
+        if (err.code !== 'VAULT_LOCKED' && err.code !== 'VAULT_STEP_UP') throw err;
         current = await ask();
         return fn({'x-vault-unlock': current.unlock});
       }

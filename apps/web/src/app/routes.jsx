@@ -112,6 +112,8 @@ export const ROUTES = [
     path: '/capital/business',
     Page: page(() => import('../features/capital/business/RequestPage'), 'CapitalBusinessRequest'),
   },
+  // Where a shop's QR leads: the customer joins the shop themselves
+  {path: '/capital/join/:code', Page: page(() => import('../features/capital/business/JoinPage'), 'CapitalJoin')},
   {
     path: '/capital/business/request',
     Page: page(() => import('../features/capital/business/RequestPage'), 'CapitalBusinessForm'),
@@ -130,6 +132,7 @@ export const ROUTES = [
   // The ten product sites: home at /<slug>, app at /<slug>/dashboard, legal pages at /<slug>/terms and so on
   // Pirento Vault's two doors without a sign-in: the check-in reminder's link, and a nominee's release.
   {path: '/vault/alive', Page: page(() => import('../features/vault/AlivePage'), 'Alive')},
+  {path: '/vault/vouch', Page: page(() => import('../features/vault/AlivePage'), 'Vouch')},
   {path: '/vault/release/:token', Page: page(() => import('../features/vault/ReleasePage'), 'Release')},
   {path: '/:slug', Page: page(() => import('../features/products/ProductHomePage'), 'ProductHome')},
   {

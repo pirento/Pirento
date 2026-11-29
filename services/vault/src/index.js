@@ -12,11 +12,16 @@ import {recordRoutes} from './routes/record.routes.js';
 import {legacyRoutes} from './routes/legacy.routes.js';
 import {linkRoutes} from './routes/link.routes.js';
 import {webhookRoutes} from './routes/webhook.routes.js';
+import {careRoutes} from './routes/care.routes.js';
+import {peopleRoutes} from './routes/people.routes.js';
+import {messageRoutes} from './routes/message.routes.js';
+import {accountRoutes} from './routes/account.routes.js';
 import {startLinkRefresh} from './lib/aa.js';
 import {startExpiryReminders} from './lib/expiry.js';
 import {markSeen, startCheckins} from './lib/checkin.js';
 
-const app = createApp('vault');
+// 8 MB bodies: a scanned policy for Pirento AI travels as base64 JSON (files themselves come as raw bytes).
+const app = createApp('vault', {jsonLimit: '8mb'});
 // Internal routes carry the service key, public ones a link's token, staff ones a staff role, the webhook Digio's
 // signature: none needs a Bharat ID.
 app.use(internalRoutes, publicRoutes, staffRoutes, webhookRoutes);
@@ -26,7 +31,17 @@ app.use((req, _res, next) => {
   markSeen(req.user.sub).catch((err) => console.error('vault seen', err.message));
   next();
 });
-app.use(fileRoutes, credentialRoutes, recordRoutes, legacyRoutes, linkRoutes);
+app.use(
+  fileRoutes,
+  credentialRoutes,
+  careRoutes, // before recordRoutes, so /records/scan is not read as a record id
+  recordRoutes,
+  legacyRoutes,
+  linkRoutes,
+  peopleRoutes,
+  messageRoutes,
+  accountRoutes,
+);
 
 start(finish(app), {name: 'vault', port: config.port, mongoUri: config.mongoUri});
 startExpiryReminders(); // an email 30 days before a stored document expires
