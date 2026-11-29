@@ -17,6 +17,7 @@ const money = (paise) => inr((paise ?? 0) / 100);
 const TABS = [
   ['overview', 'Overview'],
   ['shops', 'Businesses'],
+  ['collections', 'Collections'],
   ['bills', 'Bills and defaults'],
   ['insurance', 'Insurance and agreements'],
   ['settings', 'Settings'],
@@ -44,6 +45,140 @@ function Overview() {
           {value: String(d.activeLoans), label: 'active P2P'},
         ]}
       />
+      <Monthly />
+    </div>
+  );
+}
+
+const pct = (x) => `${Math.round(x * 100)}%`;
+
+/** Month by month: billed, collected, defaulted, fees and the two rates. */
+function Monthly() {
+  const m = useApi('/capital/staff/monthly');
+  return (
+    <div className="space-y-3 pt-6">
+      <h2 className="text-2xl">Month by month</h2>
+      <DataTable
+        error={m.error}
+        rows={m.data}
+        rowKey={(r) => r.month}
+        empty="No bills yet."
+        columns={[
+          {label: 'Month', cell: (r) => r.month},
+          {label: 'Bills', right: true, cell: (r) => String(r.bills)},
+          {label: 'Billed', right: true, cell: (r) => money(r.billed)},
+          {label: 'Collected', right: true, cell: (r) => money(r.collected)},
+          {label: 'Collection rate', right: true, cell: (r) => pct(r.collectionRate)},
+          {label: 'Defaulted', right: true, cell: (r) => money(r.defaulted)},
+          {label: 'Default rate', right: true, cell: (r) => pct(r.defaultRate)},
+          {label: 'Fees', right: true, cell: (r) => money(r.fees)},
+        ]}
+      />
+    </div>
+  );
+}
+
+/** One bill to chase: who to call, the notes so far, a new note, and a try now. */
+function Chase({b, onChange}) {
+  const [text, setText] = useState('');
+  const [note, setNote] = useState('');
+  const save = async (e) => {
+    e.preventDefault();
+    setNote('');
+    try {
+      await api(`/capital/staff/bills/${b._id}/notes`, {method: 'POST', body: {text}});
+      setText('');
+      onChange();
+    } catch (err) {
+      setNote(`⚠ ${err.message}`);
+    }
+  };
+  const collect = async () => {
+    setNote('');
+    try {
+      setNote(`Try: ${(await api(`/capital/staff/bills/${b._id}/collect`, {method: 'POST'})).result}`);
+      onChange();
+    } catch (err) {
+      setNote(`⚠ ${err.message}`);
+    }
+  };
+  return (
+    <li className="space-y-3 border-b border-rule py-5">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <span>
+          <span className="block font-medium">
+            {b.customer?.name || '—'} · Bharat ID {b.customer?.bharatId || '—'}
+          </span>
+          <span className="text-sm text-muted">
+            Bill #{b.no} · {b.kind === 'p2p' ? 'P2P' : b.month} · due {formatDate(b.dueAt)} · {b.status}
+          </span>
+        </span>
+        <span className="flex items-center gap-3">
+          {b.customer?.mobile && (
+            <a href={`tel:${b.customer.mobile}`} className="underline">
+              {b.customer.mobile}
+            </a>
+          )}
+          <span className="num text-xl">{money(b.total)}</span>
+        </span>
+      </div>
+      {b.notes?.length > 0 && (
+        <ul className="space-y-1 text-sm">
+          {b.notes.map((n) => (
+            <li key={String(n.at)}>
+              <span className="text-muted">
+                {formatDate(n.at)} · {n.by}:
+              </span>{' '}
+              {n.text}
+            </li>
+          ))}
+        </ul>
+      )}
+      <form onSubmit={save} className="flex flex-wrap items-end gap-3">
+        <div className="min-w-0 flex-1">
+          <Field
+            label="Note from the call"
+            required
+            minLength={2}
+            maxLength={500}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+        </div>
+        <button type="submit" className={chip(false)}>
+          Save note
+        </button>
+        {b.status !== 'collecting' && (
+          <button type="button" onClick={collect} className={chip(false)}>
+            Try now
+          </button>
+        )}
+      </form>
+      {note && (
+        <p role="status" className="text-sm">
+          {note}
+        </p>
+      )}
+    </li>
+  );
+}
+
+/** Bills to chase: due within 3 days, overdue or defaulted, oldest first. */
+function Collections() {
+  const list = useApi('/capital/staff/collections');
+  if (list.error) return <p className="body">⚠ {list.error.message}</p>;
+  if (!list.data) return null;
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-muted">
+        Call politely, never threaten, and only the customer. Note what was said and any date they promise.
+      </p>
+      {list.data.length === 0 && <p className="body">Nothing to chase.</p>}
+      <ul className="border-t border-rule">
+        {list.data.map((b) => (
+          <Chase key={b._id} b={b} onChange={list.reload} />
+        ))}
+      </ul>
     </div>
   );
 }
@@ -150,6 +285,18 @@ function Shops() {
           {label: 'Address', cell: (m) => small([m.address, [m.city, m.state, m.pincode].filter(Boolean).join(', ')])},
           {label: 'Contact', cell: (m) => small([m.contactName, m.phone, m.email, m.website])},
           {label: 'Owner', cell: (m) => small([m.owner?.name, m.owner?.bharatId && `Bharat ID ${m.owner.bharatId}`])},
+          {
+            label: 'Risk',
+            cell: (m) =>
+              m.risk?.bills ? (
+                <span className={m.risk.rate >= 0.2 ? 'font-medium' : 'text-muted'}>
+                  {m.risk.rate >= 0.2 && '⚠ '}
+                  {m.risk.defaults} of {m.risk.bills} bills defaulted ({Math.round(m.risk.rate * 100)}%)
+                </span>
+              ) : (
+                '—'
+              ),
+          },
           {
             label: 'Action',
             cell: (m) => (
@@ -331,6 +478,8 @@ function Settings() {
     feePct: s.data.feeBps / 100,
     graceDays: s.data.graceDays,
     defaultAfterDays: s.data.defaultAfterDays,
+    maxEntriesPerDay: s.data.maxEntriesPerDay,
+    maxShopsPerDay: s.data.maxShopsPerDay,
     stageLimits: s.data.stageLimits.map((v) => v / 100),
   };
   const set = (k) => (e) => setForm({...f, [k]: e.target.value});
@@ -345,6 +494,8 @@ function Settings() {
           feeBps: Math.round(Number(f.feePct) * 100),
           graceDays: Number(f.graceDays),
           defaultAfterDays: Number(f.defaultAfterDays),
+          maxEntriesPerDay: Number(f.maxEntriesPerDay),
+          maxShopsPerDay: Number(f.maxShopsPerDay),
           stageLimits: f.stageLimits.map((v) => Math.round(Number(v) * 100)),
         },
       });
@@ -386,6 +537,22 @@ function Settings() {
           value={f.defaultAfterDays}
           onChange={set('defaultAfterDays')}
         />
+        <Field
+          label="Most udhar entries one customer may take in a day"
+          type="number"
+          min="1"
+          max="200"
+          value={f.maxEntriesPerDay}
+          onChange={set('maxEntriesPerDay')}
+        />
+        <Field
+          label="Most shops one customer may take udhar at in a day"
+          type="number"
+          min="1"
+          max="50"
+          value={f.maxShopsPerDay}
+          onChange={set('maxShopsPerDay')}
+        />
         {f.stageLimits.map((v, i) => (
           <Field
             key={i}
@@ -419,7 +586,14 @@ function Settings() {
   );
 }
 
-const PANES = {overview: Overview, shops: Shops, bills: Bills, insurance: Insurance, settings: Settings};
+const PANES = {
+  overview: Overview,
+  shops: Shops,
+  collections: Collections,
+  bills: Bills,
+  insurance: Insurance,
+  settings: Settings,
+};
 
 export function CapitalAdmin() {
   const [params, setParams] = useSearchParams();

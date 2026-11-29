@@ -80,7 +80,7 @@ const schema = new mongoose.Schema(
     },
     level: {type: String, enum: ['basic', 'full'], default: 'full'},
     upgradeReason: String, // why the team sent a video KYC back on an upgrade
-    suspension: {_id: false, reason: String, at: Date, by: String}, // by: 'capital' when an unpaid Pirento Capital bill did it // why and when staff suspended the issued ID
+    suspension: {_id: false, reason: String, at: Date}, // why and when staff suspended the issued ID
   },
   {
     timestamps: true,

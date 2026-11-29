@@ -1,6 +1,7 @@
 // Capital → Overview: the person's Pirento credit score, risk stage, limit and what is in use, the reasons behind
 // them, any default, the next bill, and where CIBIL will come in.
 import {Link} from 'react-router-dom';
+import {stageName} from '@pirento/shared';
 import {StatsRow} from '../../components/ui/Blocks';
 import {DashSection} from '../../components/ui/DashSection';
 import {Tag} from '../../components/ui/Tag';
@@ -98,6 +99,36 @@ export function Overview({d}) {
           </li>
         </ul>
         <p className="mt-4 text-sm text-muted">{copy.why.note}</p>
+        {(p.next || p.tips?.length > 0) && (
+          <div className="mt-8 rounded-[22px] border border-rule p-6" data-reveal>
+            {p.next && (
+              <p className="font-medium">{copy.why.next(p.next.stage, stageName(p.next.stage), p.next.points)}</p>
+            )}
+            {p.tips?.length > 0 && (
+              <ul className="mt-3 list-disc space-y-1 pl-5 text-sm">
+                {p.tips.map((t) => (
+                  <li key={t}>{t}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+        {p.history?.length > 1 && (
+          <figure className="mt-8" data-reveal>
+            <figcaption className="eyebrow">{copy.why.history}</figcaption>
+            {/* One bar per change of score, 300 at the floor and 900 at the top. */}
+            <div className="mt-4 flex h-28 items-end gap-1.5" role="img" aria-label={copy.why.historyLabel(p.history)}>
+              {p.history.map((h) => (
+                <span
+                  key={String(h.at)}
+                  title={`${day(h.at)}: ${h.score}`}
+                  className="flex-1 rounded-t-[4px] bg-ink/70"
+                  style={{height: `${Math.max(4, ((h.score - 300) / 600) * 100)}%`}}
+                />
+              ))}
+            </div>
+          </figure>
+        )}
       </DashSection>
       <DashSection n={3} id="next" label={copy.next.label} title={copy.next.title}>
         {waiting > 0 && (

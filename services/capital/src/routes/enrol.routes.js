@@ -6,17 +6,15 @@
 import {Router} from 'express';
 import {z} from 'zod';
 import {toPhone} from '@pirento/shared';
-import {ApiError, badInput, callService, validate} from '@pirento/shared/server';
+import {badInput, callService, validate} from '@pirento/shared/server';
 import {config} from '../config.js';
-import {Merchant} from '../models/Merchant.js';
+import {myShop} from '../lib/team.js';
 
 export const enrolRoutes = Router();
 
 /** Only an approved business, and only its own applications. */
 enrolRoutes.use('/shop/enrol', async (req, _res, next) => {
-  const m = await Merchant.findOne({userId: req.user.sub}).lean();
-  if (m?.status !== 'approved') throw new ApiError(403, 'NOT_A_SHOP', 'Only approved businesses can do this');
-  req.merchant = m;
+  req.merchant = await myShop(req, 'manager');
   next();
 });
 const ask = (path, req, body = {}) =>

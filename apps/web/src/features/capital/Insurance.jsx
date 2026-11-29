@@ -8,7 +8,7 @@ import {Field} from '../../components/ui/Field';
 import {Tag} from '../../components/ui/Tag';
 import {appDashboards} from '../../data/site';
 import {api} from '../../lib/api/client';
-import {Note, PinForm, day, money} from './parts';
+import {BharatIdApprove, Note, day, money} from './parts';
 
 const copy = appDashboards.capital.insurance;
 
@@ -58,7 +58,7 @@ export function Insurance({d, reload}) {
               </div>
             </dl>
             <p className="text-sm text-muted">{copy.buy.terms}</p>
-            <PinForm label={copy.buy.pay} onSubmit={buy} />
+            <BharatIdApprove label={copy.buy.pay} amount={0} d={d} kind="insurance" id="buy" onSubmit={buy} />
             <Button variant="outline" onClick={() => setQuote(null)}>
               {copy.buy.other}
             </Button>

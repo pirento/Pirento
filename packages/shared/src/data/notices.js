@@ -456,7 +456,7 @@ export const NOTICE_EVENTS = [
       brand: 'Pirento Capital',
       label: 'Bill #10000012',
       big: 'Unpaid',
-      note: 'Your Bharat ID is suspended until you pay it.',
+      note: 'Pirento Capital is closed to you until you pay it.',
     },
   },
   {

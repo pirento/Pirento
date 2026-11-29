@@ -112,6 +112,8 @@ export const ROUTES = [
     path: '/capital/business',
     Page: page(() => import('../features/capital/business/RequestPage'), 'CapitalBusinessRequest'),
   },
+  // Where a shop's QR leads: the customer joins the shop themselves
+  {path: '/capital/join/:code', Page: page(() => import('../features/capital/business/JoinPage'), 'CapitalJoin')},
   {
     path: '/capital/business/request',
     Page: page(() => import('../features/capital/business/RequestPage'), 'CapitalBusinessForm'),

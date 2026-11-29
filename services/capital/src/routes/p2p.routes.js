@@ -146,7 +146,7 @@ p2pRoutes.post(
     const s = await settings();
     if (loan.amount > s.esignAbove)
       throw new ApiError(400, 'NEEDS_ESIGN', 'Udhar this big is accepted with Aadhaar eSign');
-    const how = await confirm(req.user.sub, req.body, loan.amount, `p2p-${loan._id}`);
+    const how = await confirm(req.user.sub, {...req.body, ua: req.get('user-agent')}, loan.amount, `p2p-${loan._id}`);
     await activate(loan, {method: how});
     res.json({data: {status: 'active'}});
   },

@@ -100,7 +100,7 @@ meRoutes.post(
       await Entry.updateOne({_id: entry._id, status: 'pending'}, {$set: {status: 'declined'}});
       return res.json({data: {status: 'declined'}});
     }
-    await confirm(userId, req.body, entry.amount, `entry-${entry._id}`);
+    await confirm(userId, {...req.body, ua: req.get('user-agent')}, entry.amount, `entry-${entry._id}`);
     // Claimed first, so two taps never take the limit twice; the limit failing puts it back.
     const claimed = await Entry.updateOne(
       {_id: entry._id, status: 'pending'},
@@ -134,7 +134,7 @@ meRoutes.get('/bills/:id', async (req, res) => {
 });
 
 meRoutes.post('/bills/:id/sign', validate(z.object(proof)), async (req, res) => {
-  await signWithPin(await ownBill(req), req.user.sub, req.body);
+  await signWithPin(await ownBill(req), req.user.sub, {...req.body, ua: req.get('user-agent')});
   res.json({data: {status: 'signed'}});
 });
 
@@ -205,7 +205,7 @@ meRoutes.get('/insurance/quote', async (req, res) => {
 
 /** Buys the quoted cover: the premium from the wallet, confirmed with the Bharat ID PIN. */
 meRoutes.post('/insurance', validate(z.object({quoteId: z.string().min(1).max(80), pin, dob})), async (req, res) => {
-  await confirm(req.user.sub, req.body, 0, 'insurance');
+  await confirm(req.user.sub, {...req.body, ua: req.get('user-agent')}, 0, 'insurance-buy');
   const policy = await buy(req.user.sub, req.body.quoteId);
   res.status(policy.status === 'active' ? 201 : 202).json({data: policy});
 });
@@ -239,10 +239,10 @@ meRoutes.post('/agreement/check', async (req, res) => {
   res.json({data: {signed: Boolean(await checkAgreement(req.user.sub))}});
 });
 
-/** Opens the Aadhaar OTP for one big approval: an entry, a P2P offer, or a bill, of the person's own. */
+/** Opens the Aadhaar OTP for one approval of the person's own (an entry, a P2P offer, a bill, buying cover). */
 meRoutes.post(
   '/approvals/aadhaar',
-  validate(z.object({kind: z.enum(['entry', 'p2p', 'bill']), id: z.string().max(40)})),
+  validate(z.object({kind: z.enum(['entry', 'p2p', 'bill', 'insurance']), id: z.string().max(40)})),
   async (req, res) => {
     const userId = req.user.sub;
     const {kind, id} = req.body;
@@ -250,10 +250,12 @@ meRoutes.post(
       entry: () => Entry.findOne({_id: id, customerId: userId, status: 'pending'}).lean(),
       p2p: () => Loan.findOne({_id: id, borrowerId: userId, status: 'offered'}).lean(),
       bill: () => Bill.findOne({_id: id, customerId: userId, status: 'open'}).lean(),
+      // Buying cover has no record yet: it needs the Aadhaar OTP only from a new phone or browser.
+      insurance: async () => (id === 'buy' ? {amount: 0} : null),
     }[kind];
     const thing = await find().catch(() => null);
     if (!thing) throw notFound('Nothing of yours waits for approval with this id');
-    if (!(await needsAadhaar(thing.amount ?? thing.total)))
+    if (!(await needsAadhaar(thing.amount ?? thing.total, userId, req.get('user-agent'))))
       throw badInput('This is approved with your PIN and date of birth');
     res.json({data: await startAadhaar(userId, `${kind}-${id}`)});
   },

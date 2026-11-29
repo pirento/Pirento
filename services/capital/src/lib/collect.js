@@ -1,8 +1,8 @@
 // Collecting due bills: wallet first, the bank through the eNACH mandate when the wallet is short, the payee paid
-// minus Pirento's fee, and a default (with the Bharat ID suspended) when it stays unpaid past the team's days.
+// minus Pirento's fee, and a default (Capital stops for the person, their Bharat ID does not) when it stays unpaid past
+// the team's days.
 // Every step is claimed by a conditional update, since every copy of the service runs these jobs.
-import {callService} from '@pirento/shared/server';
-import {config, mandateOn} from '../config.js';
+import {mandateOn} from '../config.js';
 import {Bill} from '../models/Bill.js';
 import {Loan} from '../models/Loan.js';
 import {Mandate} from '../models/Mandate.js';
@@ -44,13 +44,6 @@ async function settle(bill, via) {
       {userId: won.customerId, 'lastDefault.billNo': won.no},
       {$set: {'lastDefault.repaidAt': new Date()}},
     );
-    if (!(await Bill.exists({customerId: won.customerId, status: 'defaulted'}))) {
-      await callService(config.identityUrl, '/internal/capital-hold', {
-        userId: won.customerId,
-        action: 'restore',
-        reason: `Pirento Capital bill #${won.no} paid`,
-      }).catch((err) => console.error('capital restore', won.no, err.message));
-    }
   }
   refresh(won.customerId).catch(() => {});
   billPaid(won);
@@ -116,7 +109,10 @@ async function followDebit(bill, now) {
   }
 }
 
-/** Unpaid past the team's days: a default. The Bharat ID is suspended and the profile shows it until it is paid. */
+/**
+ * Unpaid past the team's days: a default. Capital stops (stage 5, no limit) and the profile shows it until it is paid;
+ * the Bharat ID itself keeps working everywhere else.
+ */
 async function markDefault(bill, now) {
   const won = await Bill.findOneAndUpdate(
     {_id: bill._id, status: {$in: UNPAID}},
@@ -130,11 +126,6 @@ async function markDefault(bill, now) {
     {upsert: true},
   );
   if (won.loanId) await Loan.updateOne({_id: won.loanId}, {$set: {status: 'defaulted'}});
-  await callService(config.identityUrl, '/internal/capital-hold', {
-    userId: won.customerId,
-    action: 'suspend',
-    reason: `Pirento Capital bill #${won.no} unpaid`,
-  }).catch((err) => console.error('capital hold', won.no, err.message));
   refresh(won.customerId).catch(() => {});
   defaulted(won);
   payeeDefault(won);

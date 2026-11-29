@@ -4,7 +4,8 @@ import {useState} from 'react';
 import {Button} from '../../../components/ui/Button';
 import {DashSection} from '../../../components/ui/DashSection';
 import {Field} from '../../../components/ui/Field';
-import {appDashboards} from '../../../data/site';
+import {QRCodeSVG} from 'qrcode.react';
+import {appDashboards, capitalBusiness} from '../../../data/site';
 import {api} from '../../../lib/api/client';
 import {FindPerson} from '../FindPerson';
 import {ProfileView} from '../ProfileView';
@@ -58,12 +59,46 @@ function Customer({c, onAdded}) {
   );
 }
 
+/** The shop's QR to its join page: customers scan it and join themselves. */
+function ShopQr({code}) {
+  const [copied, setCopied] = useState(false);
+  const url = `${window.location.origin}/capital/join/${code}`;
+  const copyLink = async () => {
+    await navigator.clipboard?.writeText(url).catch(() => {});
+    setCopied(true);
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-6 rounded-[22px] border border-rule p-6" data-reveal>
+      <div className="rounded-[14px] bg-white p-3">
+        <QRCodeSVG value={url} size={132} level="M" marginSize={0} title={capitalBusiness.qr.label} />
+      </div>
+      <div className="min-w-0 max-w-md space-y-3">
+        <p className="body">{capitalBusiness.qr.body}</p>
+        <p className="text-sm break-all text-muted">{url}</p>
+        <div className="flex flex-wrap gap-3">
+          <Button variant="outline" icon={null} onClick={copyLink}>
+            {copied ? capitalBusiness.qr.copied : capitalBusiness.qr.copy}
+          </Button>
+          <Button variant="outline" icon={null} onClick={() => window.print()}>
+            {capitalBusiness.qr.print}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function Customers({data, reload}) {
   const [pick, setPick] = useState(null);
   const current = pick && data.customers.find((c) => String(c.linkId) === String(pick));
   return (
     <>
-      <DashSection n={1} id="find" label={copy.find.label} title={copy.find.title}>
+      {data.merchant?.code && (
+        <DashSection n={1} id="qr" label={capitalBusiness.qr.label} title={capitalBusiness.qr.title}>
+          <ShopQr code={data.merchant.code} />
+        </DashSection>
+      )}
+      <DashSection n={2} id="find" label={copy.find.label} title={copy.find.title}>
         <FindPerson
           base="/capital/shop"
           onVerified={(r) => {
@@ -72,7 +107,7 @@ export function Customers({data, reload}) {
           }}
         />
       </DashSection>
-      <DashSection n={2} id="customers" label={copy.customers.label} title={copy.customers.title}>
+      <DashSection n={3} id="customers" label={copy.customers.label} title={copy.customers.title}>
         {data.customers.length === 0 && <p className="body text-muted">{copy.customers.empty}</p>}
         <div className="no-scrollbar mb-6 flex gap-2 overflow-x-auto">
           {data.customers.map((c) => (

@@ -5394,14 +5394,14 @@ check('AI needs sign-in', (await call('/ai/status')).status === 401);
   );
   check('capital: the default forces stage 5', after?.profile.stage === 5 && after.profile.limit === 0, after?.profile);
   check(
-    'capital: the Bharat ID is suspended',
-    (await call('/identity/me', {token: cust.token})).data?.status === 'suspended',
+    'capital: a default closes Capital, not the Bharat ID',
+    (await call('/identity/me', {token: cust.token})).data?.status === 'approved',
   );
   const seen = (await call(`/capital/shop/customers/${link}/quote`, {method: 'POST', token: shop.token, body: {}}))
     .data;
   check('capital: the shop sees the default', /did not repay/.test(seen?.warning ?? ''), seen);
 
-  // Paying it: from the wallet, the shop paid less the fee, the ID restored, the fee invoiced.
+  // Paying it: from the wallet, the shop paid less the fee, the fee invoiced.
   await call('/wallet/staff/adjust', {
     method: 'POST',
     token: boss,
@@ -5424,10 +5424,6 @@ check('AI needs sign-in', (await call('/ai/status')).status === 401);
   check(
     'capital: the shop got it less the fee',
     (await call('/wallet', {token: shop.token})).data.balance === shopBefore + 120000 - 1200,
-  );
-  check(
-    'capital: the Bharat ID works again',
-    (await call('/identity/me', {token: cust.token})).data?.status === 'approved',
   );
   const later = (await call('/capital/me', {token: cust.token})).data;
   check(

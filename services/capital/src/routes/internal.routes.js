@@ -13,7 +13,9 @@ import {Agreement} from '../models/Agreement.js';
 import {Link} from '../models/Link.js';
 import {Loan} from '../models/Loan.js';
 import {Mandate} from '../models/Mandate.js';
+import {CapitalDevice} from '../models/CapitalDevice.js';
 import {Merchant} from '../models/Merchant.js';
+import {MerchantMember} from '../models/MerchantMember.js';
 import {Profile} from '../models/Profile.js';
 
 export const internalRoutes = Router();
@@ -33,6 +35,7 @@ internalRoutes.post('/internal/forget', user, async (req, res) => {
     // Policies and agreements stay as records (the insurer's and the signed contract), ended where still running.
     Agreement.updateMany({userId, status: 'requested'}, {$set: {status: 'cancelled'}}),
     Mandate.deleteMany({userId}),
+    CapitalDevice.deleteMany({userId}),
     Profile.deleteMany({userId}),
     Check.deleteMany({$or: [{byUserId: userId}, {targetId: userId}]}),
     Link.deleteMany({$or: [{customerId: userId}, ...(shop ? [{merchantId: String(shop._id)}] : [])]}),
@@ -42,6 +45,8 @@ internalRoutes.post('/internal/forget', user, async (req, res) => {
       {$set: {status: 'cancelled'}},
     ),
     Merchant.deleteMany({userId}),
+    // Their place on a business's team, and a deleted owner's whole team.
+    MerchantMember.deleteMany({$or: [{userId}, ...(shop ? [{merchantId: String(shop._id)}] : [])]}),
   ]);
   res.json({data: {forgotten: true}});
 });

@@ -10,7 +10,11 @@ import {Bill} from '../models/Bill.js';
 import {Entry} from '../models/Entry.js';
 import {Link} from '../models/Link.js';
 import {Merchant} from '../models/Merchant.js';
+import {MerchantMember} from '../models/MerchantMember.js';
 import {lendingOpen} from './me.routes.js';
+import {takeDaySlot} from '../lib/velocity.js';
+import {settings} from '../models/Settings.js';
+import {atLeast, joinCode, myShop, shopOf} from '../lib/team.js';
 import {detailsOf, detailsProblem, gstinFree} from './business.routes.js';
 
 export const shopRoutes = Router();
@@ -25,6 +29,8 @@ shopRoutes.post('/shop/apply', validate(z.object({consent: z.literal(true)}).pas
   const problem = detailsProblem(req.body);
   if (problem) throw new ApiError(400, 'BAD_DETAILS', problem);
   const details = detailsOf(req.body);
+  if (await MerchantMember.exists({userId}))
+    throw conflict('ON_A_TEAM', 'You work for a business on Capital; leave its team before starting your own');
   const existing = await Merchant.findOne({userId}).lean();
   if (['approved', 'paused'].includes(existing?.status))
     throw conflict('ALREADY_JOINED', 'Your business is already approved. Write to support to change its details.');
@@ -57,13 +63,6 @@ shopRoutes.post('/shop/apply', validate(z.object({consent: z.literal(true)}).pas
   res.status(201).json({data: m});
 });
 
-/** The signed-in person's approved shop, or a refusal. */
-async function myShop(req) {
-  const m = await Merchant.findOne({userId: req.user.sub}).lean();
-  if (m?.status !== 'approved') throw new ApiError(403, 'NOT_A_SHOP', 'Only approved shops can do this');
-  return m;
-}
-
 const find = z.object({by: z.enum(['mobile', 'email', 'bharatId']), value: z.string().trim().min(3).max(120)});
 
 /** Step 1: find the customer and send them a code. */
@@ -82,7 +81,8 @@ shopRoutes.post(
     const check = await finishCheck(req.user.sub, req.body.checkId, req.body.code);
     const link = await Link.findOneAndUpdate(
       {merchantId: String(shop._id), customerId: check.targetId},
-      {$set: {verifiedAt: new Date(), status: 'active', merchantUserId: req.user.sub}},
+      // The owner is always the one paid, whoever on the team verified the customer.
+      {$set: {verifiedAt: new Date(), status: 'active', merchantUserId: shop.userId}},
       {upsert: true, new: true},
     );
     res.json({data: {linkId: link._id, profile: await tokenized(check.targetId)}});
@@ -122,12 +122,14 @@ shopRoutes.post(
     if (!view.agreementUntil)
       throw conflict('NO_AGREEMENT', 'This customer has not signed a Pirento Capital agreement yet');
     if (!view.quote.ok) throw conflict('OVER_LIMIT', `Safe up to ${view.safeUpTo / 100} rupees just now`);
+    await takeDaySlot(link.customerId, String(shop._id), await settings());
     const entry = await Entry.create({
       linkId: String(link._id),
       merchantId: String(shop._id),
       customerId: link.customerId,
       amount,
       note: req.body.note,
+      addedBy: req.user.sub,
     });
     entryToApprove(entry, shop.shopName);
     res.status(201).json({data: entry});
@@ -138,13 +140,14 @@ shopRoutes.post(
 /** The business console in one call: the owner's Bharat ID, the company, and once approved its customers and money. */
 shopRoutes.get('/shop', async (req, res) => {
   const userId = req.user.sub;
-  const [m, id] = await Promise.all([
-    Merchant.findOne({userId}).lean(),
+  const [{merchant: m, role}, id] = await Promise.all([
+    shopOf(userId),
     callService(config.identityUrl, '/internal/capital-profile', {userId}),
   ]);
   const owner = {idStatus: id.status, name: id.name, bharatId: id.bharatId};
   const digio = {sdk: config.digio.sdk, environment: config.digio.environment}; // the video KYC at the shop
-  if (m?.status !== 'approved') return res.json({data: {owner, merchant: m, digio}});
+  // A manager or cashier of a business not live yet sees only that it is not open.
+  if (m?.status !== 'approved') return res.json({data: {owner, merchant: role === 'owner' ? m : null, role, digio}});
   const merchantId = String(m._id);
   const [links, entries, bills] = await Promise.all([
     Link.find({merchantId, status: 'active'}).sort({updatedAt: -1}).limit(200).lean(),
@@ -168,7 +171,21 @@ shopRoutes.get('/shop', async (req, res) => {
     received: bills.filter((b) => b.status === 'paid').reduce((n, b) => n + b.total - b.fee, 0),
     fees: bills.filter((b) => b.status === 'paid').reduce((n, b) => n + b.fee, 0),
   };
-  res.json({data: {owner, merchant: m, customers, entries, bills, stats, digio}});
+  const code = m.code ?? (await joinCode(m));
+  // A cashier works with customers and entries; the money is for the owner and managers.
+  const money = atLeast(role, 'manager');
+  res.json({
+    data: {
+      owner,
+      role,
+      merchant: {...m, code},
+      customers,
+      entries,
+      bills: money ? bills : [],
+      stats: money ? stats : {...stats, toReceive: null, received: null, defaulted: null, fees: null},
+      digio,
+    },
+  });
 });
 
 /** Takes back an entry the customer has not decided yet. */

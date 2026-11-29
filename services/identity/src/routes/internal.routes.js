@@ -3,7 +3,7 @@ import {Router} from 'express';
 import {kycDone} from '@pirento/shared';
 import {nextStep} from '../lib/reminders.js';
 import {z} from 'zod';
-import {conflict, notFound, requireInternal, validate} from '@pirento/shared/server';
+import {notFound, requireInternal, validate} from '@pirento/shared/server';
 import {Identity} from '../models/Identity.js';
 import {checkOwnPin, checkPin} from '../lib/pin.js';
 import {KycVideo} from '../models/KycVideo.js';
@@ -159,36 +159,6 @@ internalRoutes.post(
   },
 );
 
-/**
- * Pirento Capital: suspends an issued ID over an unpaid bill, and restores it once paid. A restore only lifts a
- * suspension Capital itself made, never one the team made.
- */
-internalRoutes.post(
-  '/internal/capital-hold',
-  validate(
-    z.object({userId: z.string().min(1).max(40), action: z.enum(['suspend', 'restore']), reason: z.string().max(300)}),
-  ),
-  async (req, res) => {
-    const {userId, action, reason} = req.body;
-    const doc =
-      action === 'suspend'
-        ? await Identity.findOneAndUpdate(
-            {userId, status: 'approved'},
-            {$set: {status: 'suspended', suspension: {reason, at: new Date(), by: 'capital'}}},
-            {new: true},
-          )
-        : await Identity.findOneAndUpdate(
-            {userId, status: 'suspended', 'suspension.by': 'capital'},
-            {$set: {status: 'approved'}, $unset: {suspension: 1}},
-            {new: true},
-          );
-    if (!doc)
-      throw conflict('CHANGED', action === 'suspend' ? 'No live Bharat ID to suspend' : 'Not suspended by Capital');
-    res.json({data: {status: doc.status, bharatId: doc.bharatId}});
-  },
-);
-
-/** Pirento AI's look at a person's own Bharat ID: where the application stands and what is next. No details. */
 internalRoutes.post(
   '/internal/assistant',
   validate(z.object({userId: z.string().min(1).max(40)})),

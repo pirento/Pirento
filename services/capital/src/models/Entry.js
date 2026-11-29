@@ -13,6 +13,7 @@ export const Entry = mongoose.model(
       status: {type: String, enum: ['pending', 'approved', 'declined', 'cancelled'], default: 'pending', index: true},
       approvedAt: {type: Date, index: true},
       billId: {type: String, index: true}, // set once the month's bill takes it
+      addedBy: String, // who on the business's team added it
     },
     {timestamps: true},
   ),

@@ -133,7 +133,18 @@ export function PinForm({label = 'Approve', onSubmit, busyLabel = 'Checking…'}
 export function BharatIdApprove({label, amount, d, kind, id, onSubmit}) {
   const digio = useDigio(d.digio);
   const [error, setError] = useState('');
-  if (amount <= d.settings.aadhaarAbove) return <PinForm label={label} onSubmit={onSubmit} />;
+  // A new phone or browser needs the Aadhaar OTP once, whatever the amount: the server says so.
+  const [newDevice, setNewDevice] = useState(false);
+  const withPin = async (proof) => {
+    try {
+      await onSubmit(proof);
+    } catch (err) {
+      if (err.code !== 'NEEDS_AADHAAR') throw err;
+      setNewDevice(true);
+      setError(err.message);
+    }
+  };
+  if (amount <= d.settings.aadhaarAbove && !newDevice) return <PinForm label={label} onSubmit={withPin} />;
   const aadhaar = async () => {
     setError('');
     try {

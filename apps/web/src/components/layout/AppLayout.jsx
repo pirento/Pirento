@@ -53,6 +53,7 @@ import {
   Store,
   Users,
   FileSignature,
+  UserCog,
 } from 'lucide-react';
 import {PirentoLogo, SiteLogo, hasLogo} from './PirentoLogo';
 import {CommandPalette, openCommandPalette} from './CommandPalette';
@@ -112,6 +113,7 @@ const SECTION_ICONS = {
   shop: Store,
   customers: Users,
   agreement: FileSignature,
+  team: UserCog,
   ledger: BookOpen,
   settlements: ReceiptIndianRupee,
   support: LifeBuoy,

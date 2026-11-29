@@ -14,6 +14,7 @@ import {StatusTag, day, money} from '../parts';
 import {Ledger, Settlements} from './Books';
 import {Customers} from './Customers';
 import {Onboarding} from './Onboarding';
+import {Team} from './Team';
 import {EnrolQueue} from '../../identity/EnrolQueue';
 
 const product = getProduct('capital');
@@ -28,9 +29,14 @@ function Overview({data}) {
           {value: String(s.customers), label: copy.overview.stats.customers},
           {value: String(s.pending), label: copy.overview.stats.pending},
           {value: money(s.unbilled), label: copy.overview.stats.unbilled},
-          {value: money(s.toReceive), label: copy.overview.stats.toReceive},
-          {value: money(s.received), label: copy.overview.stats.received},
-          {value: money(s.defaulted), label: copy.overview.stats.defaulted},
+          // A cashier is not shown the money (null from the service).
+          ...(s.toReceive == null
+            ? []
+            : [
+                {value: money(s.toReceive), label: copy.overview.stats.toReceive},
+                {value: money(s.received), label: copy.overview.stats.received},
+                {value: money(s.defaulted), label: copy.overview.stats.defaulted},
+              ]),
         ]}
       />
       <DashSection n={1} id="next" label={copy.overview.next.label} title={copy.overview.next.title}>
@@ -78,7 +84,9 @@ const SECTIONS = {
   settlements: Settlements,
   enrol: Enrol,
   company: Company,
+  team: Team,
 };
+const RANK = {cashier: 1, manager: 2, owner: 3};
 
 export function CapitalBusiness() {
   const {section = 'overview'} = useParams();
@@ -113,6 +121,14 @@ export function CapitalBusiness() {
     );
   }
   if (!d) return <AppFrame {...frame} title={current.label} />;
+  // A manager or cashier of a business not open yet has nothing to do here until it is.
+  if (onboarding && d.role && d.role !== 'owner') {
+    return (
+      <AppFrame {...frame} title={copy.dashboard.title}>
+        <p className="body">{copy.teamNotOpen}</p>
+      </AppFrame>
+    );
+  }
   // Until approved, the console is onboarding; the company page shows what was sent once it is approved.
   if (onboarding && section !== 'overview') return <Navigate to="/capital/business/dashboard" replace />;
   if (onboarding) {
@@ -123,9 +139,10 @@ export function CapitalBusiness() {
     );
   }
   const Section = SECTIONS[section];
+  const allowed = !current.need || RANK[d.role] >= RANK[current.need];
   return (
     <AppFrame {...frame} title={current.label} intro={copy.intro[section]}>
-      <Section data={d} reload={shop.reload} />
+      {allowed ? <Section data={d} reload={shop.reload} /> : <p className="body">{copy.notYours(current.need)}</p>}
     </AppFrame>
   );
 }

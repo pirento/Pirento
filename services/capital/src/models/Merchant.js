@@ -36,6 +36,7 @@ export const Merchant = mongoose.model(
       submittedAt: Date,
       invitedAt: Date, // the request was approved; the next step is the live review
       decidedAt: Date,
+      code: {type: String, unique: true, sparse: true}, // the shop's QR: customers scan it to join (lib/team.js)
       status: {type: String, enum: MERCHANT_STATUSES, default: 'requested', index: true},
       reason: {type: String, default: ''}, // why the team rejected or paused it
     },

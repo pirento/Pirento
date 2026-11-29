@@ -1,6 +1,6 @@
 // Capital → Approvals: every udhar a shop added and every P2P offer, waiting for the person's yes (Bharat ID PIN,
 // or Aadhaar eSign for big P2P amounts) or no.
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import {Button} from '../../components/ui/Button';
 import {DashSection} from '../../components/ui/DashSection';
 import {appDashboards} from '../../data/site';
@@ -9,9 +9,9 @@ import {BharatIdApprove, Note, StatusTag, day, money, useDigio} from './parts';
 
 const copy = appDashboards.capital.approvals;
 
-function Row({title, sub, amount, children}) {
+function Row({id, title, sub, amount, children}) {
   return (
-    <li className="space-y-4 border-b border-rule py-5">
+    <li id={id} className="scroll-mt-28 space-y-4 border-b border-rule py-5 target:bg-stone">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <span className="min-w-0">
           <span className="block font-medium">{title}</span>
@@ -25,6 +25,10 @@ function Row({title, sub, amount, children}) {
 }
 
 export function Approvals({d, reload}) {
+  // Opened from a WhatsApp or email link to one entry: bring it into view once the list is drawn.
+  useEffect(() => {
+    document.getElementById(window.location.hash.slice(1))?.scrollIntoView({block: 'center'});
+  }, []);
   const [error, setError] = useState('');
   const digio = useDigio(d.digio);
   const entries = d.entries.filter((e) => e.status === 'pending');
@@ -64,6 +68,7 @@ export function Approvals({d, reload}) {
           {entries.map((e) => (
             <Row
               key={e._id}
+              id={`entry-${e._id}`}
               title={e.shopName}
               sub={`${e.note || copy.noNote} · ${day(e.createdAt)}`}
               amount={e.amount}
@@ -91,6 +96,7 @@ export function Approvals({d, reload}) {
           {offers.map((l) => (
             <Row
               key={l._id}
+              id={`p2p-${l._id}`}
               title={`P2P #${l.no}`}
               sub={`${l.note || copy.noNote} · ${copy.p2p.repay(day(l.dueAt))}`}
               amount={l.amount}
