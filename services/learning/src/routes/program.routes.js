@@ -64,10 +64,11 @@ me.post(
         .number()
         .int()
         .refine((m) => PROGRAM_MONTHS.includes(m), 'Choose 3, 6, 9 or 12'),
+      referral: z.string().trim().toUpperCase().max(12).default(''), // a friend's code, if they gave one
     }),
   ),
   async (req, res) => {
-    res.status(201).json({data: await buyPlace(req.user, req.body.months)});
+    res.status(201).json({data: await buyPlace(req.user, req.body.months, new Date(), req.body.referral)});
   },
 );
 

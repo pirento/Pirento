@@ -8,7 +8,9 @@ import {Certificate} from '../models/Certificate.js';
 import {Enrolment} from '../models/Enrolment.js';
 import {Lesson} from '../models/Lesson.js';
 import {LiveClass} from '../models/LiveClass.js';
+import {referralPaid} from './notices.js';
 import {Program} from '../models/Program.js';
+import {RefCode, Referral} from '../models/Referral.js';
 import {Progress} from '../models/Progress.js';
 import {Work} from '../models/Work.js';
 import {ask} from './ai.js';
@@ -68,7 +70,36 @@ export async function eligibility(userId, enrolment) {
  * Buys a place from the wallet. The ref is per person, place number, length and day: a double click pays and
  * enrols once, and a later place (after one finished) gets a new ref.
  */
-export async function buyPlace(user, months, now = new Date()) {
+/**
+ * A friend's first paid place: both get the length's referral credit. The unique referee makes it once.
+ * shortcut: a credit that fails stays `paid: false` with no button to send it again; add one if it ever happens.
+ */
+async function payReferral(refereeId, code, enrolment, amount) {
+  const owner = await RefCode.findById(code).lean();
+  if (!owner || owner.userId === refereeId) return;
+  if ((await Enrolment.countDocuments({userId: refereeId})) > 1) return; // only a first place counts
+  let r;
+  try {
+    r = await Referral.create({referrerId: owner.userId, refereeId, enrolmentId: String(enrolment._id), amount});
+  } catch (err) {
+    if (err.code === 11000) return;
+    throw err;
+  }
+  const credit = (userId, side) =>
+    callService(WALLET_URL, '/internal/credit', {
+      userId,
+      amount,
+      ref: `intern-ref-${r._id}-${side}`,
+      note: 'Pirento Intern · referral credit',
+    });
+  await credit(owner.userId, 'a');
+  await credit(refereeId, 'b');
+  await Referral.updateOne({_id: r._id}, {$set: {paid: true}});
+  referralPaid(owner.userId, amount, true);
+  referralPaid(refereeId, amount, false);
+}
+
+export async function buyPlace(user, months, now = new Date(), refCode = '') {
   const program = await Program.findOne({months, active: true}).lean();
   if (!program) throw notFound('This programme is not on sale yet');
   if (await running(user.sub)) throw conflict('ENROLLED', 'You are already on a programme');
@@ -85,14 +116,21 @@ export async function buyPlace(user, months, now = new Date()) {
     });
   }
   try {
-    return await Enrolment.create({
+    const made = await Enrolment.create({
       userId: user.sub,
       email: user.email,
       months,
       paid: program.price,
       ref,
       endsAt: new Date(now.getTime() + months * 30 * DAY),
+      ...(refCode && {referredBy: refCode}),
     });
+    if (refCode && program.price && program.referral) {
+      await payReferral(user.sub, refCode, made, program.referral).catch((err) =>
+        console.error('intern referral', err.message),
+      );
+    }
+    return made;
   } catch (err) {
     if (err.code !== 11000) throw err;
     // The same ref (a retry): the money moved once, so this is the place it bought.

@@ -8,9 +8,12 @@ import {Usage} from '../models/Usage.js';
 import {Feedback} from '../models/Feedback.js';
 import {Subscription} from '../models/Subscription.js';
 import {Memory} from '../models/Memory.js';
+import {Weekly} from '../models/Weekly.js';
 import {AiLog} from '../models/AiLog.js';
 import {Lesson} from '../models/Lesson.js';
 import {JOBS, runJob} from '../lib/jobs.js';
+import {allowanceOf} from '../lib/plans.js';
+import {giveBack, takeOne} from '../lib/usage.js';
 import {streamReply} from '../lib/claude.js';
 import {knowledgeText} from '../lib/knowledge.js';
 
@@ -25,6 +28,7 @@ internalRoutes.post('/internal/forget', validate(z.object({userId: z.string().mi
     Feedback.deleteMany({userId}),
     Subscription.deleteMany({userId}),
     Memory.deleteMany({userId}),
+    Weekly.deleteMany({userId}),
     AiLog.deleteMany({userId}),
     Lesson.deleteMany({userId}),
   ]);
@@ -39,6 +43,8 @@ internalRoutes.post(
     z.object({
       input: z.record(z.string(), z.unknown()),
       attachments: z.array(z.record(z.string(), z.unknown())).max(5).default([]),
+      // A job a person asked for themselves (asking their vault) counts against their daily allowance.
+      userId: z.string().max(40).optional(),
     }),
   ),
   async (req, res) => {
@@ -46,8 +52,18 @@ internalRoutes.post(
     if (!config.enabled) throw new ApiError(503, 'AI_OFF', 'The AI is not set up');
     // Keep the input bounded: the learning service sends summaries, never whole histories.
     if (JSON.stringify(req.body.input).length > 40_000) throw new ApiError(400, 'TOO_LARGE', 'Input too large');
-    const out = await runJob(req.params.kind, req.body.input, '', req.body.attachments);
-    if (!out) throw new ApiError(502, 'AI_NO_ANSWER', 'The AI gave no usable answer');
+    const {userId} = req.body;
+    if (userId && !(await takeOne(userId, (await allowanceOf(userId)).limit))) {
+      throw new ApiError(429, 'DAILY_LIMIT', 'Your Pirento AI answers for today are used up');
+    }
+    const out = await runJob(req.params.kind, req.body.input, '', req.body.attachments).catch(async (err) => {
+      if (userId) await giveBack(userId);
+      throw err;
+    });
+    if (!out) {
+      if (userId) await giveBack(userId);
+      throw new ApiError(502, 'AI_NO_ANSWER', 'The AI gave no usable answer');
+    }
     res.json({data: out});
   },
 );

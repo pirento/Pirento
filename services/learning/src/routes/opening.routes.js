@@ -1,6 +1,7 @@
 // Openings and companies, team side: staff post openings, approve companies and review what companies post;
 // an approved company posts its own openings and runs its applicants through the same pipeline.
 import {Router} from 'express';
+import {ask} from '../lib/ai.js';
 import {z} from 'zod';
 import {httpUrl} from '../lib/urls.js';
 import {
@@ -108,6 +109,31 @@ employerStaff.get('/', async (req, res) => {
   res.json({data: await Employer.find(filter).sort({status: 1, createdAt: -1}).limit(300)});
 });
 
+/** Pirento AI's checklist on a company asking to post internships (what to look at; staff decide). */
+employerStaff.post('/:id/ai-check', async (req, res) => {
+  const e = isId(req.params.id) && (await Employer.findById(req.params.id).lean());
+  if (!e) throw notFound('Company not found');
+  const openings = await Opening.find({employerId: String(e._id)}, {title: 1, description: 1, stipend: 1, mode: 1})
+    .limit(10)
+    .lean();
+  const out = await ask('companyCheck', {
+    company: e.company,
+    website: e.website,
+    about: e.about,
+    contactName: e.contactName,
+    emailDomain: e.email.split('@')[1],
+    openings: openings.map(({title, description, stipend, mode}) => ({
+      title,
+      description: description.slice(0, 600),
+      stipend,
+      mode,
+    })),
+  });
+  if (!out) throw new ApiError(503, 'AI_OFF', 'Pirento AI is not switched on');
+  audit(req, 'intern.company.ai-check', e.company);
+  res.json({data: out});
+});
+
 employerStaff.patch(
   '/:id',
   validate(
@@ -161,7 +187,7 @@ openingRoutes.post('/employers', requireAuth, validate(employerBody), async (req
 });
 
 /** Lets a request through only for an approved company's own account; puts it on req.employer. */
-async function requireEmployer(req, _res, next) {
+export async function requireEmployer(req, _res, next) {
   req.employer = await Employer.findOne({userId: req.user.sub, status: 'approved'});
   next(req.employer ? undefined : new ApiError(403, 'FORBIDDEN', 'Your company is not approved yet'));
 }

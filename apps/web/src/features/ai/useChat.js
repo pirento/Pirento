@@ -38,13 +38,17 @@ export function useChat({product = '', onSent} = {}) {
         body: JSON.stringify({content, product, ...(file && {file})}),
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error?.message ?? 'Something went wrong');
-      if (!chatId) setChatId(res.headers.get('x-chat-id'));
+      const id = chatId ?? res.headers.get('x-chat-id');
+      if (!chatId) setChatId(id);
       const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
       for (;;) {
         const {value, done} = await reader.read();
         if (done) break;
         setMessages((m) => [...m.slice(0, -1), {role: 'assistant', content: m.at(-1).content + value}]);
       }
+      // The saved answer carries any action cards Pirento AI offered; read it back once the text is in.
+      const saved = await api(`/ai/chats/${id}`).catch(() => null);
+      if (saved?.messages?.length) setMessages(saved.messages);
       onSent?.();
       return true;
     } catch (err) {

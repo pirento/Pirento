@@ -5,7 +5,8 @@ import {Link} from 'react-router-dom';
 import {ShieldAlert, ShieldCheck} from 'lucide-react';
 import {StatsRow} from '../../components/ui/Blocks';
 import {DashSection} from '../../components/ui/DashSection';
-import {appDashboards, vaultCopy} from '../../data/site';
+import {aiActions, appDashboards, vaultCopy} from '../../data/site';
+import {AskVault} from './AskVault';
 import {useSignedIn} from '../auth/useSignedIn';
 import {AppFrame} from '../products/AppFrame';
 import {Files} from './FilesPanel';
@@ -112,7 +113,11 @@ function Overview({product, section}) {
         </p>
       </DashSection>
 
-      <DashSection n={2} id="health" label={copy.health.label} title={copy.health.title}>
+      <DashSection n={2} id="ask" label={aiActions.vault.title} title={aiActions.vault.title}>
+        <AskVault />
+      </DashSection>
+
+      <DashSection n={3} id="health" label={copy.health.label} title={copy.health.title}>
         {h && flagged.length === 0 && (
           <p className="flex items-center gap-3">
             <ShieldCheck aria-hidden className="size-5" /> {copy.health.good}

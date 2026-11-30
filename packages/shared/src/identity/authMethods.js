@@ -8,7 +8,7 @@ export const AUTH_METHODS = [
   {id: 'otp', label: 'Codes to the mobile and email on the account', level: 2},
   {id: 'aadhaar_otp', label: 'Aadhaar OTP (through Digio)', level: 3, provider: true},
   {id: 'face', label: 'Face check with liveness (through Digio)', level: 3, provider: true},
-  {id: 'app_qr', label: 'Bharat ID app: scan the QR, approve with the PIN', level: 3, expected: true},
+  {id: 'app_qr', label: 'Scan the QR on a phone signed in to Pirento, approve with the PIN', level: 3},
   {id: 'fingerprint', label: 'Aadhaar fingerprint (UIDAI-certified device)', level: 4, expected: true},
   {id: 'iris', label: 'Aadhaar iris scan (UIDAI-certified device)', level: 4, expected: true},
 ];

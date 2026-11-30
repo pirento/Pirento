@@ -4,6 +4,7 @@ import {Router} from 'express';
 import {z} from 'zod';
 import {conflict, requireInternal, validate} from '@pirento/shared/server';
 import {makeMonthBills} from '../lib/bills.js';
+import {overview} from './staff.routes.js';
 import {runCollection} from '../lib/collect.js';
 import {remindAgreements} from '../lib/agreement.js';
 import {Bill} from '../models/Bill.js';
@@ -78,3 +79,6 @@ internalRoutes.post('/internal/run-jobs', validate(z.object({at: z.coerce.date()
   await remindAgreements(req.body.at);
   res.json({data: {made}});
 });
+
+/** Pirento AI's admin answers: the Capital desk's numbers (counts and totals; no people). */
+internalRoutes.post('/internal/staff-summary', async (_req, res) => res.json({data: await overview()}));

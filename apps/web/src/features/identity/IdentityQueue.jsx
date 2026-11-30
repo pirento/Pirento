@@ -13,6 +13,7 @@ import {KycVideoPlayer} from './KycVideoPlayer';
 import {api} from '../../lib/api/client';
 import {formatDate} from '../../lib/format';
 import {chip} from '../../components/ui/chip';
+import {StaffAi} from '../admin/StaffAi';
 
 function Application({doc, onChange}) {
   const [reason, setReason] = useState('');
@@ -53,17 +54,30 @@ function Application({doc, onChange}) {
           <span className="block font-medium">{doc.fullName ?? doc.email}</span>
           <span className="text-sm text-muted">
             {doc.email} · {formatDate(doc.submittedAt ?? doc.createdAt)}
+            {doc.status === 'submitted' && ` · waiting ${waited(doc.submittedAt)}`}
+            {doc.reviewer && ` · with ${doc.reviewer.email}`}
           </span>
         </span>
         <span className="flex flex-wrap gap-2">
           {doc.status === 'suspended' && <Tag tone="accent">Suspended</Tag>}
+          {doc.status === 'frozen' && <Tag tone="rule">Frozen by holder</Tag>}
           <Tag tone={doc.status === 'submitted' ? 'accent' : 'rule'}>
             {doc.bharatId ? formatBharatId(doc.bharatId) : doc.status}
           </Tag>
         </span>
       </summary>
       <div className="space-y-6 pb-8">
+        {doc.status === 'submitted' && (
+          <button
+            type="button"
+            onClick={() => send('/take', {take: !doc.reviewer})}
+            className="text-sm underline underline-offset-4"
+          >
+            {doc.reviewer ? 'Give it back' : 'Take it to review'}
+          </button>
+        )}
         <Flags id={doc._id} />
+        {doc.status === 'submitted' && <StaffAi path={`/identity/staff/${doc._id}/ai-review`} />}
         <SectionSummary doc={doc} email={doc.email} declarationPath={`/api/identity/staff/${doc._id}/declaration`} />
         {legacy ? (
           doc.status === 'submitted' && <KycVideoPlayer doc={doc} />
@@ -177,14 +191,22 @@ function Application({doc, onChange}) {
   );
 }
 
+/** How long an application has waited for review, in hours or days. */
+const waited = (at) => {
+  const h = Math.max(0, Math.round((Date.now() - new Date(at)) / 3_600_000));
+  return h < 48 ? `${h} h` : `${Math.round(h / 24)} days`;
+};
+
 export const IdentityQueue = () => (
   <StaffQueue
     path="/identity/staff/queue"
     filters={[
       {label: 'To review', value: 'submitted'},
+      {label: 'Mine', value: 'status=submitted&mine=1'},
       {label: 'Approved', value: 'approved'},
       {label: 'Rejected', value: 'rejected'},
       {label: 'Suspended', value: 'suspended'},
+      {label: 'Frozen by holder', value: 'frozen'},
     ]}
     render={(d, reload) => <Application key={d._id} doc={d} onChange={reload} />}
   />

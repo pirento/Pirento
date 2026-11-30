@@ -23,6 +23,8 @@ export const Business = mongoose.model(
       approvedAt: Date,
       liveRequestedAt: Date,
       liveAt: Date,
+      // Where we tell the business's server about consents and checks (lib/webhooks.js); `version` changes the secret.
+      webhook: {_id: false, url: String, version: {type: Number, default: 0}},
     },
     {timestamps: true},
   ),

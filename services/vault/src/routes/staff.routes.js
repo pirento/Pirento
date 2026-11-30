@@ -11,6 +11,7 @@ import {
   ACCESS,
   ApiError,
   audit,
+  callService,
   conflict,
   isId,
   notFound,
@@ -249,6 +250,41 @@ staffRoutes.get('/staff/cases/:id/nominees', async (req, res) => {
       ...people.map((p) => ({_id: p._id, name: p.name, relation: p.relation, backupFor: p.backupFor})),
     ],
   });
+});
+
+/** Pirento AI's summary of a case for the team (stage, calls, certificate, release, claims; never vault contents). */
+staffRoutes.post('/staff/cases/:id/ai-summary', async (req, res) => {
+  const plan = await caseOf(req);
+  const out = await callService(
+    config.aiUrl,
+    '/internal/jobs/vaultCaseSummary',
+    {
+      input: {
+        stage: plan.stage,
+        lastSeenAt: plan.lastSeenAt,
+        reminders: plan.reminders,
+        calls: plan.calls.map(({at, outcome, note}) => ({at, outcome, note})),
+        certificate: plan.certificate?.verifiedAt
+          ? {
+              method: plan.certificate.method,
+              issuedBy: plan.certificate.issuedBy,
+              nameMatched: plan.certificate.read?.match ?? null,
+            }
+          : null,
+        release: plan.release?.at
+          ? {
+              at: plan.release.at,
+              nominees: plan.releases?.length ?? 1,
+              opened: plan.releases?.filter((r) => r.openedAt).length ?? 0,
+            }
+          : null,
+        claims: plan.claims.map(({title, status, note}) => ({title, status, note})),
+      },
+    },
+    {timeoutMs: 90_000},
+  );
+  await audit(req, 'vault.ai-summary', String(plan._id));
+  res.json({data: out});
 });
 
 /** Insurance claims the team helps the nominee with, one per released policy. */

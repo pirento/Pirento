@@ -1,14 +1,14 @@
 // Pirento AI dashboard: saved chats and a streaming conversation that can read your own account across Pirento,
 // and the plans for more messages a day.
-import {useState} from 'react';
-import {Link} from 'react-router-dom';
+import {useEffect, useRef, useState} from 'react';
+import {Link, useSearchParams} from 'react-router-dom';
 import {MessageSquarePlus, Trash2} from 'lucide-react';
 import {StatsRow} from '../../components/ui/Blocks';
 import {Button} from '../../components/ui/Button';
 import {Field} from '../../components/ui/Field';
 import {DashSection} from '../../components/ui/DashSection';
 import {Tag} from '../../components/ui/Tag';
-import {appDashboards} from '../../data/site';
+import {aiActions, appDashboards} from '../../data/site';
 import {useSignedIn} from '../auth/useSignedIn';
 import {AppFrame} from '../products/AppFrame';
 import {api} from '../../lib/api/client';
@@ -172,6 +172,50 @@ function Plans({usage}) {
   );
 }
 
+/** The weekly note from Pirento AI: on or off, and its language. */
+function WeeklyNote() {
+  const w = useApi('/ai/me/weekly');
+  const [error, setError] = useState('');
+  const save = async (next) => {
+    setError('');
+    try {
+      await api('/ai/me/weekly', {method: 'PUT', body: {...w.data, ...next}});
+      w.reload();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+  if (!w.data) return null;
+  const c = aiActions.weekly;
+  return (
+    <section className="mt-12 max-w-2xl rounded-[22px] border border-rule p-6 md:p-8">
+      <h2 className="text-2xl">{c.title}</h2>
+      <p className="body mt-3">{c.body}</p>
+      <label className="mt-5 flex items-center gap-3">
+        <input type="checkbox" className="size-4" checked={w.data.on} onChange={(e) => save({on: e.target.checked})} />
+        {c.on}
+      </label>
+      <label className="mt-4 flex items-center gap-3 text-sm">
+        {c.language}
+        <select
+          value={w.data.language}
+          onChange={(e) => save({language: e.target.value})}
+          className="rounded-full border border-rule bg-paper px-3 py-2"
+        >
+          {['English', 'Hindi', 'Hinglish'].map((l) => (
+            <option key={l}>{l}</option>
+          ))}
+        </select>
+      </label>
+      {error && (
+        <p role="alert" className="mt-3 text-sm">
+          ⚠ {error}
+        </p>
+      )}
+    </section>
+  );
+}
+
 export function Ai({product, section}) {
   const {redirect, user} = useSignedIn();
   const status = useApi(user ? '/ai/status' : null);
@@ -184,12 +228,23 @@ export function Ai({product, section}) {
     },
   });
   usePageMeta({title: 'Pirento AI', description: 'Ask about Pirento, or about your own account.'});
+  // A question sent from the command palette (?ask=…) is asked once, as soon as the chat is ready.
+  const [params, setParams] = useSearchParams();
+  const asked = useRef(false);
+  useEffect(() => {
+    const q = params.get('ask');
+    if (!q || !user || asked.current || section !== 'overview') return;
+    asked.current = true;
+    setParams({}, {replace: true});
+    chat.send(q.slice(0, 2000));
+  }, [params, user, section, chat, setParams]);
   if (redirect) return redirect;
 
   if (section === 'memory') {
     return (
       <AppFrame product={product} section={section} title={copy.memory.page}>
         <Memory />
+        <WeeklyNote />
       </AppFrame>
     );
   }

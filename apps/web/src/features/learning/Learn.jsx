@@ -1,5 +1,6 @@
 // Intern → Learn: each track's lessons in order, read one, answer its practice questions. A lesson counts as done
 // once every practice answer is right; the right answer and why are shown after each check.
+import {LessonQuestions} from './LessonQuestions';
 import {useState} from 'react';
 import {useSearchParams} from 'react-router-dom';
 import {Check} from 'lucide-react';
@@ -103,6 +104,7 @@ function Lesson({id, done, onDone, onBack}) {
           {result?.done && <p className="text-sm">All right. This lesson is done.</p>}
         </form>
       )}
+      <LessonQuestions lessonId={l._id} />
     </article>
   );
 }

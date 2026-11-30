@@ -1,7 +1,7 @@
 // Tests for tools.js.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {runTool} from './tools.js';
+import {actionCard, runTool} from './tools.js';
 
 test('reads only the signed-in person, from the area asked', async () => {
   const calls = [];
@@ -39,4 +39,29 @@ test('a ticket is opened for the signed-in person only', async () => {
     product: 'legal',
   });
   assert.match(out.content, /10000001/);
+});
+
+test('an action card is checked before it is shown, and never on WhatsApp', async () => {
+  const actions = [];
+  const ok = await runTool(
+    'propose_action',
+    {type: 'book_service', slug: 'gst-registration', track: '', mode: '', keyword: ''},
+    {userId: 'u1', actions},
+  );
+  assert.equal(ok.is_error, undefined);
+  assert.equal(actions[0].slug, 'gst-registration');
+  assert.ok(actions[0].price > 0);
+  const bad = await runTool(
+    'propose_action',
+    {type: 'book_service', slug: 'nope', track: '', mode: '', keyword: ''},
+    {userId: 'u1', actions},
+  );
+  assert.equal(bad.is_error, true);
+  const wa = await runTool(
+    'propose_action',
+    {type: 'freeze_bharat_id', slug: '', track: '', mode: '', keyword: ''},
+    {userId: 'u1'},
+  );
+  assert.equal(wa.is_error, true);
+  assert.equal(actionCard({type: 'job_alert', track: '', mode: 'beach', keyword: ''}), null);
 });

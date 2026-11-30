@@ -190,3 +190,82 @@ export const openingToReview = (doc) =>
 
 /** Decided: out of every reviewer's bell. */
 export const reviewed = (key) => clearStaffNotices(key);
+
+// ── Mentors, alerts, invites, answers, referrals and internship extras ──
+
+export const checkInSet = (c) =>
+  toPerson(c.userId, '/programme', {
+    event: 'intern.mentor',
+    label: 'Your mentor',
+    big: `Check-in ${when(c.at)}`,
+    note: `${c.mentorName ?? 'Your mentor'} will meet you${c.link ? ` at ${c.link}` : ''}.`,
+  });
+
+export const checkInNotes = (c) =>
+  toPerson(c.userId, '/programme', {
+    event: 'intern.mentor',
+    label: 'Your mentor',
+    big: 'Notes from your check-in',
+    note: c.notes.slice(0, 280),
+  });
+
+export const jobAlert = (alert, opening) =>
+  toPerson(alert.userId, '/openings', {
+    event: 'intern.alert',
+    label: 'Job alert',
+    big: opening.title.slice(0, 80),
+    note: [opening.company, opening.mode, opening.location, opening.stipend].filter(Boolean).join(' · '),
+    once: `alert-${alert._id}-${opening._id}`,
+  });
+
+export const invitedToApply = (userId, employer, opening) =>
+  toPerson(userId, '/openings', {
+    event: 'intern.invite',
+    label: employer.company,
+    big: 'Invited to apply',
+    note: `${employer.company} saw your profile and invites you to apply for ${opening.title}.`,
+    once: `invite-${userId}-${opening._id}`,
+  });
+
+export const lessonAnswered = (q, lessonTitle) =>
+  toPerson(q.userId, '/learn', {
+    event: 'intern.answer',
+    label: lessonTitle.slice(0, 80),
+    big: 'Answered',
+    note: q.answer.slice(0, 280),
+  });
+
+export const referralPaid = (userId, amount, friend) =>
+  toPerson(userId, '/programme', {
+    event: 'intern.referral',
+    label: 'Referral',
+    big: `${rupees(amount)} added`,
+    note: friend ? 'Your friend joined the programme. Thank you.' : 'Welcome credit for joining with a friend’s code.',
+  });
+
+/** Weekly reports, ratings, stipend and letters on an internship, to the intern. */
+export const internshipNews = (doc, big, note) =>
+  toPerson(doc.userId, '/internships', {event: 'intern.report', label: 'Your internship', big, note});
+
+export const stipendPaid = (doc, amount, month) =>
+  internshipNews(doc, `Stipend paid · ${rupees(amount)}`, `For ${month}, into your Pirento wallet.`);
+
+export const questionToAnswer = (q, lessonTitle) =>
+  notifyStaff('learning', {
+    event: 'staff.intern-review',
+    label: 'Lesson question',
+    big: lessonTitle.slice(0, 80),
+    note: q.text.slice(0, 280),
+    link: '/admin/courses',
+    key: `lesson-q-${q._id}`,
+  });
+
+export const collegeToReview = (c) =>
+  notifyStaff('openings', {
+    event: 'staff.intern-review',
+    label: 'College',
+    big: c.name.slice(0, 80),
+    note: `${c.city} · wants to follow its students on Pirento Intern.`,
+    link: '/admin/companies',
+    key: `college-${c._id}`,
+  });

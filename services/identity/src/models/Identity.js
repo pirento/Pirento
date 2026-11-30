@@ -1,12 +1,13 @@
 // A Bharat ID application, from first draft to an issued ID.
 import mongoose from 'mongoose';
 
-export const STATUSES = ['draft', 'submitted', 'approved', 'rejected', 'suspended'];
+export const STATUSES = ['draft', 'submitted', 'approved', 'rejected', 'suspended', 'frozen'];
 
 /**
  * One Bharat ID application per account.
  * draft → submitted → approved | rejected; a rejected one is edited and submitted again.
- * Staff can suspend an issued ID (approved ⇄ suspended); every check that wants a live ID asks for 'approved'.
+ * Staff can suspend an issued ID (approved ⇄ suspended), and the holder can freeze their own (approved ⇄ frozen, opened
+ * again with an Aadhaar OTP); every check that wants a live ID asks for 'approved'.
  */
 const schema = new mongoose.Schema(
   {
@@ -81,6 +82,9 @@ const schema = new mongoose.Schema(
     level: {type: String, enum: ['basic', 'full'], default: 'full'},
     upgradeReason: String, // why the team sent a video KYC back on an upgrade
     suspension: {_id: false, reason: String, at: Date}, // why and when staff suspended the issued ID
+    frozenAt: Date, // when the holder froze it
+    // The reviewer who took a submitted application, so two do not review the same one.
+    reviewer: {_id: false, id: String, email: String, at: Date},
   },
   {
     timestamps: true,
@@ -104,5 +108,6 @@ const schema = new mongoose.Schema(
 schema.index({'sections.documents.pan': 1}, {sparse: true});
 schema.index({'sections.contact.mobile': 1}, {sparse: true});
 schema.index({'sections.documents.aadhaar': 1}, {sparse: true});
+schema.index({'sections.personal.dob': 1}, {sparse: true});
 
 export const Identity = mongoose.model('Identity', schema);

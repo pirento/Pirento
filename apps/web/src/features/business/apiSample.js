@@ -12,6 +12,14 @@ export const CALLS = [
     answer: `{"data": {"bharatId": "${TEST_BHARAT_IDS.approves}", "issued": true, "name": "Asha T.", "state": "Delhi", "mode": "test"}}`,
   },
   {
+    title: 'Verify many Bharat IDs at once (up to 500)',
+    method: 'POST',
+    path: '/ids/bulk',
+    curl: (base, key) =>
+      `curl -X POST ${base}/ids/bulk \\\n  -H "Authorization: Bearer ${key}" -H "Content-Type: application/json" \\\n  -d '{"ids": ["${TEST_BHARAT_IDS.approves}", "1234567890"]}'`,
+    answer: `{"data": [{"bharatId": "${TEST_BHARAT_IDS.approves}", "valid": true, "issued": true, "name": "Asha T.", "state": "Delhi"}, {"bharatId": "1234567890", "valid": false, "issued": false}]}\n\nCharged at the verify price for each issued ID found.`,
+  },
+  {
     title: 'Ask the holder to share details',
     method: 'POST',
     path: '/consents',
@@ -33,7 +41,7 @@ export const CALLS = [
     curl: (base, key) =>
       `curl -X POST ${base}/auth/sessions \\\n  -H "Authorization: Bearer ${key}" -H "Content-Type: application/json" \\\n  -d '{"bharatId": "${TEST_BHARAT_IDS.approves}", "method": "pin_dob", "returnUrl": "https://your-site.example/back", "reference": "LOGIN-1"}'`,
     answer:
-      '{"data": {"id": "…", "status": "pending", "method": "pin_dob", "level": 1, "url": "https://…/bharat-id/authorize/…?t=…"}}\n\nSend the person to "url". They come back to your returnUrl with ?session=<id>&status=passed.',
+      '{"data": {"id": "…", "status": "pending", "method": "pin_dob", "level": 1, "url": "https://…/bharat-id/authorize/…?t=…"}}\n\nSend the person to "url". They come back to your returnUrl with ?session=<id>&status=passed. For method "app_qr", show "url" as a QR code; the holder scans it on a phone signed in to Pirento and approves with their PIN, and your page moves on by itself.',
   },
   {
     title: 'Read the result of a check',

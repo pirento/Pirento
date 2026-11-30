@@ -5,6 +5,7 @@ import {nextStep} from '../lib/reminders.js';
 import {z} from 'zod';
 import {notFound, requireInternal, validate} from '@pirento/shared/server';
 import {Identity} from '../models/Identity.js';
+import {HolderCheck} from '../models/HolderCheck.js';
 import {checkOwnPin, checkPin} from '../lib/pin.js';
 import {KycVideo} from '../models/KycVideo.js';
 import {ApiKey} from '../models/ApiKey.js';
@@ -25,6 +26,7 @@ internalRoutes.post('/internal/forget', validate(z.object({userId: z.string().mi
     Identity.deleteOne({userId}),
     KycVideo.deleteOne({userId}),
     ChangeRequest.deleteMany({userId}),
+    HolderCheck.deleteMany({userId}), // a new mobile waiting in an Aadhaar check is theirs
     ApiKey.updateMany(
       {businessId: {$in: businesses.map((b) => String(b._id))}, revokedAt: null},
       {$set: {revokedAt: new Date()}},

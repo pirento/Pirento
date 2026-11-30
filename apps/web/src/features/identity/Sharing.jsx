@@ -1,19 +1,24 @@
-// Bharat ID dashboard: businesses that asked to see some of your details. Allow or decline; revoke later.
+// Bharat ID dashboard: businesses that asked to see some of your details. Allow (for 30 days, 90 days or a year) or
+// decline; revoke later. Below, every check of the ID, each with "This was not me", which opens a support ticket.
 import {useState} from 'react';
 import {CONSENT_FIELDS} from '@pirento/shared';
 import {Button} from '../../components/ui/Button';
 import {Tag} from '../../components/ui/Tag';
 import {api} from '../../lib/api/client';
 import {useApi} from '../../lib/api/useApi';
-import {formatDate} from '../../lib/format';
+import {formatDate, formatDay} from '../../lib/format';
+import {appDashboards} from '../../data/site';
+
+const copy = appDashboards['bharat-id'].sharing;
 
 function Requests() {
   const list = useApi('/identity/consents');
   const [error, setError] = useState('');
+  const [days, setDays] = useState(365);
   const decide = async (id, decision) => {
     setError('');
     try {
-      await api(`/identity/consents/${id}`, {method: 'POST', body: {decision}});
+      await api(`/identity/consents/${id}`, {method: 'POST', body: {decision, days}});
       list.reload();
     } catch (err) {
       setError(err.message);
@@ -50,7 +55,21 @@ function Requests() {
               For: {c.purpose} · asked {formatDate(c.createdAt)}
             </p>
             {c.status === 'pending' && (
-              <div className="mt-4 flex flex-wrap gap-2">
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <label className="flex items-center gap-2 text-sm">
+                  {copy.days}
+                  <select
+                    value={days}
+                    onChange={(e) => setDays(Number(e.target.value))}
+                    className="rounded-full border border-rule bg-paper px-3 py-2"
+                  >
+                    {Object.entries(copy.dayOptions).map(([d, label]) => (
+                      <option key={d} value={d}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
                 <Button onClick={() => decide(c._id, 'approve')} variant="accent" icon={null}>
                   Allow
                 </Button>
@@ -58,6 +77,9 @@ function Requests() {
                   Decline
                 </Button>
               </div>
+            )}
+            {c.status === 'approved' && c.expiresAt && (
+              <p className="mt-1 text-sm text-muted">{copy.until(formatDay(c.expiresAt))}</p>
             )}
             {c.status === 'approved' && (
               <button
@@ -86,6 +108,15 @@ const ACTIONS = {
 /** Every live check of this Bharat ID by a business, newest first. */
 function History() {
   const log = useApi('/identity/consents/log');
+  const [done, setDone] = useState({});
+  const report = async (id) => {
+    try {
+      const t = await api(`/identity/consents/log/${id}/report`, {method: 'POST'});
+      setDone((d) => ({...d, [id]: copy.reported(t.ticketNo)}));
+    } catch (err) {
+      setDone((d) => ({...d, [id]: `⚠ ${err.message}`}));
+    }
+  };
   if (log.loading || log.error || !log.data?.length) return null;
   return (
     <section className="max-w-3xl">
@@ -99,7 +130,18 @@ function History() {
                 <span className="text-muted"> ({r.fields.map((f) => CONSENT_FIELDS[f]).join(', ')})</span>
               )}
             </span>
-            <span className="text-muted">{formatDate(r.createdAt)}</span>
+            <span className="flex flex-wrap items-center gap-3 text-muted">
+              {formatDate(r.createdAt)}
+              {done[r._id] ? (
+                <span role="status" className="text-ink">
+                  {done[r._id]}
+                </span>
+              ) : (
+                <button type="button" onClick={() => report(r._id)} className="underline underline-offset-4">
+                  {copy.notMe}
+                </button>
+              )}
+            </span>
           </li>
         ))}
       </ul>

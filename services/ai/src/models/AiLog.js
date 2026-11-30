@@ -13,6 +13,8 @@ export const AiLog = mongoose.model(
       ms: Number,
       tokensIn: Number,
       tokensOut: Number,
+      model: String, // which Claude model answered (the cost estimate)
+      batch: Boolean, // sent through the Message Batches API (half price)
       tools: [String], // tools it called (my_account, open_support_ticket…)
       question: {type: String, maxlength: 1000},
       answer: {type: String, maxlength: 1500},

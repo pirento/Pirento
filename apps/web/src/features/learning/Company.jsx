@@ -10,6 +10,8 @@ import {api} from '../../lib/api/client';
 import {useApi} from '../../lib/api/useApi';
 import {OpeningForm} from './OpeningForm';
 import {Pipeline} from './Pipeline';
+import {TalentPool} from './TalentPool';
+import {internGrowth} from '../../data/site';
 
 const REVIEW = {pending: 'In review', approved: 'Approved', rejected: 'Not approved'};
 const EMPTY = {company: '', website: '', about: '', contactName: '', phone: ''};
@@ -134,6 +136,9 @@ export function Company({me}) {
       </DashSection>
       <DashSection n={2} id="applicants" label="Applicants" title="Interview, offer, / set the work.">
         <Pipeline base="/learning/employer/applications" />
+      </DashSection>
+      <DashSection n={3} id="talent" label={internGrowth.talent.title} title={internGrowth.talent.title}>
+        <TalentPool />
       </DashSection>
     </>
   );

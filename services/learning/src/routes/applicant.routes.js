@@ -162,5 +162,12 @@ applicantRoutes.get('/companies/:id', async (req, res) => {
   const openings = await Opening.find({employerId: String(company._id), open: true}, PUBLIC_OPENING)
     .sort({createdAt: -1})
     .lean();
-  res.json({data: {...company, openings}});
+  // What interns said after their internships here: the average and how many, never who.
+  const [rated] = await Application.aggregate([
+    {$match: {employerId: String(company._id), 'rating.byIntern.stars': {$gte: 1}}},
+    {$group: {_id: null, avg: {$avg: '$rating.byIntern.stars'}, n: {$sum: 1}}},
+  ]);
+  res.json({
+    data: {...company, openings, rating: rated ? {average: Math.round(rated.avg * 10) / 10, count: rated.n} : null},
+  });
 });

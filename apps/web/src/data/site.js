@@ -361,7 +361,10 @@ export const productDashboards = {
     {id: 'certificates', label: 'Certificates', icon: 'certificates'},
     {id: 'openings', label: 'Openings', icon: 'openings'},
     {id: 'internships', label: 'Internships', icon: 'internships'},
+    {id: 'progress', label: 'Progress', icon: 'progress'},
+    {id: 'profile', label: 'Profile', icon: 'profile'},
     {id: 'company', label: 'Company', icon: 'company'},
+    {id: 'college', label: 'College', icon: 'college'},
   ),
   vault: APP_SECTIONS(
     {id: 'records', label: 'Records', icon: 'records'},
@@ -399,6 +402,7 @@ export const productDashboards = {
     {id: 'apply', label: 'Application', icon: 'apply'},
     {id: 'sharing', label: 'Sharing', icon: 'sharing'},
     {id: 'pin', label: 'PIN', icon: 'passwords'},
+    {id: 'safety', label: 'Safety', icon: 'security'},
   ),
 };
 
@@ -591,6 +595,20 @@ export const capitalBusiness = {
 };
 
 export const bharatIdBusiness = {
+  webhooks: {
+    title: 'Hear about it / at once.',
+    intro:
+      'We post to your server when a holder allows, declines, stops or lets lapse a consent, and when a check passes or fails, so you need not keep asking.',
+    url: 'Webhook URL (https, on your registered website)',
+    save: 'Save',
+    secret: 'Signing secret',
+    copy: 'Copy',
+    rotate: 'Make a new secret',
+    rotateConfirm: 'Make a new signing secret? The old one stops working at once.',
+    events: 'Events',
+    how: 'Each body is signed: X-BharatID-Signature is sha256= and the HMAC-SHA256 of the raw body with your secret. Answer 2xx; we try again for about two hours.',
+    empty: 'Nothing sent yet.',
+  },
   label: 'Bharat ID for Business',
   title: 'Verified people, / with their consent.',
   hl: 'with their consent.',
@@ -698,6 +716,7 @@ export const bharatIdBusiness = {
       {id: 'consents', label: 'Consents', icon: 'consents', group: 'Console'},
       {id: 'keys', label: 'API keys', icon: 'passwords', group: 'Build'},
       {id: 'docs', label: 'API reference', icon: 'docs', group: 'Build'},
+      {id: 'webhooks', label: 'Webhooks', icon: 'webhooks', group: 'Build'},
       {id: 'company', label: 'Company', icon: 'company', group: 'Account'},
       {id: 'billing', label: 'Billing', icon: 'wallet', group: 'Account'},
     ],
@@ -1268,6 +1287,50 @@ export const appDashboards = {
     sharing: {
       title: 'Who sees / your details.',
       intro: 'Businesses using Bharat ID ask before they see anything. You decide, and you can stop it later.',
+      days: 'Allow for',
+      dayOptions: {30: '30 days', 90: '90 days', 365: '1 year'},
+      until: (d) => `Until ${d}`,
+      notMe: 'This was not me',
+      reported: (no) => `Ticket #${no} opened. Our team will look into it.`,
+    },
+    safety: {
+      title: 'Keep your ID / safe.',
+      intro:
+        'Freeze it at once if your phone is lost, set a new PIN if you forgot it, move it to a new mobile, or download what we keep. The sensitive steps ask for an Aadhaar OTP.',
+      freeze: {
+        label: 'Freeze',
+        title: 'Lost your phone?',
+        body: 'Freezing stops signing in with your Bharat ID, sharing, checks by businesses, Pirento One, Vault and Capital, until you open it again with an Aadhaar OTP.',
+        button: 'Freeze my Bharat ID',
+        confirm: 'Freeze your Bharat ID now? You open it again with an Aadhaar OTP.',
+        frozen: (d) => `Frozen since ${d}.`,
+        open: 'Open it again with Aadhaar OTP',
+      },
+      pin: {
+        label: 'Forgot PIN',
+        title: 'A new PIN',
+        body: 'Prove it is you with an Aadhaar OTP, then choose a new 6-digit PIN.',
+        start: 'Start Aadhaar OTP',
+        new: 'New PIN',
+        save: 'Set new PIN',
+        done: 'Your new PIN is set.',
+      },
+      mobile: {
+        label: 'Mobile',
+        title: 'A new mobile',
+        body: 'Your Bharat ID mobile must be the one linked to your Aadhaar. Update it at Aadhaar first, then prove it here with an Aadhaar OTP.',
+        new: 'New mobile',
+        start: 'Check with Aadhaar OTP',
+        done: 'Your mobile is changed.',
+      },
+      export: {
+        label: 'Your data',
+        title: 'Everything we keep',
+        body: 'Your application, who you shared with and every check by a business, as one file.',
+        button: 'Download my data',
+      },
+      off: 'Aadhaar OTP checks are not switched on yet. Ask support for help.',
+      finish: 'Finished the Aadhaar OTP? Continue below.',
     },
     changes: {
       label: 'Changes',
@@ -1583,6 +1646,170 @@ export const vaultCopy = {
     guide: 'How to claim',
     papers: 'Papers usually asked for',
     guideNote: 'Every provider has its own form; ask them for it. This is general guidance, not legal advice.',
+  },
+};
+
+// The verify page's line for a card scanned with its signed QR.
+export const verifyCopy = {
+  qrOk: (made, status) =>
+    `This card's QR was signed by Pirento on ${made}. ${status === 'live' ? 'The ID is live today.' : `The ID is ${status} today.`} Apps can check the signature offline with Pirento's public key.`,
+  qrOther: 'This QR belongs to a different Bharat ID than the number above.',
+};
+
+// Pirento Intern's growth: progress (points, streak, badges, leaderboard), the profile (portfolio, referral, college,
+// talent pool), the mentor, job alerts, lesson questions, internship extras and the college desk.
+export const internGrowth = {
+  progress: {
+    title: 'Show up, / move up.',
+    intro:
+      'Points for every lesson, task, class, exam and paid work. Keep a streak going, earn badges, and see your track’s leaderboard.',
+    points: 'Points',
+    streak: 'Day streak',
+    best: 'Best streak',
+    badges: 'Badges',
+    noBadges: 'Finish a lesson to earn your first badge.',
+    board: 'Leaderboard',
+    boardTrack: 'Track (leave empty for all)',
+    boardNote: 'Interns on the programme now, by points; first names and initials only. Recounted every 10 minutes.',
+    you: 'You',
+  },
+  profile: {
+    title: 'Be seen / for your work.',
+    intro:
+      'A public page with your certificates and paid work, a code to bring friends, your college, and whether companies may find you.',
+    portfolio: 'Portfolio',
+    handle: 'Your page name (pirento.com/intern/u/…)',
+    public: 'Show my page to anyone with the link',
+    fullName: 'Name on the page',
+    headline: 'Headline',
+    about: 'About you',
+    skills: 'Skills (comma separated)',
+    projects: 'Projects',
+    projectTitle: 'Title',
+    projectLink: 'Link',
+    addProject: 'Add a project',
+    save: 'Save',
+    open: 'Open my page',
+    referral: 'Bring a friend',
+    referralBody: (credit) =>
+      credit
+        ? `Your friend enters your code when they buy a programme place; you both get ${credit} in your wallets.`
+        : 'Share your code; referral credit is off for now.',
+    friends: (n) => `${n} friend${n === 1 ? '' : 's'} joined with your code.`,
+    college: 'Your college',
+    collegeBody: 'Join your college with its code so its placement team can follow your progress. Leave any time.',
+    code: 'College code',
+    rollNo: 'Roll number (optional)',
+    join: 'Join',
+    leave: 'Leave',
+    talent: 'Let companies find me',
+    talentBody:
+      'Approved companies see your first name, track, mark, certificates and page, and can invite you to apply. Never your email, phone or resume.',
+  },
+  linkedIn: 'Add to LinkedIn',
+  referralCode: 'A friend’s code (optional)',
+  page: {certificates: 'Certificates', work: 'Work', paidWork: (source, day) => `paid work for ${source}, ${day}`},
+  mentor: {
+    label: 'Your mentor',
+    none: 'No mentor yet. Our team assigns one during your programme.',
+    next: 'Check-ins',
+    notes: 'Notes',
+    join: 'Join',
+  },
+  alerts: {
+    title: 'Job alerts',
+    intro: 'Told on email and WhatsApp when an opening that fits opens. Up to three.',
+    track: 'Track',
+    mode: 'Where',
+    kind: 'Kind',
+    keyword: 'Keyword',
+    any: 'Any',
+    add: 'Save alert',
+    remove: 'Remove',
+  },
+  questions: {
+    title: 'Questions',
+    ask: 'Ask about this lesson',
+    send: 'Ask',
+    waiting: 'Our team will answer this.',
+    byAi: 'Answered by Pirento AI from this lesson',
+    byTeam: 'Answered by our team',
+  },
+  internship: {
+    offerLetter: 'Offer letter',
+    sign: 'Sign the offer letter with Aadhaar eSign',
+    check: 'Check signature',
+    signed: 'Signed',
+    download: 'Download',
+    experience: 'Download experience letter',
+    reports: 'Weekly reports',
+    week: 'Week',
+    report: 'What you did this week',
+    sendReport: 'Send report',
+    approve: 'Approve',
+    redo: 'Send back',
+    rate: 'Rate this internship',
+    rateIntern: 'Rate the intern',
+    rated: (n) => `Rated ${n} of 5`,
+    stipend: 'Pay a stipend',
+    month: 'Month',
+    amount: 'Amount (₹)',
+    pay: 'Pay from my wallet',
+    paid: (m, a) => `${m}: ${a}`,
+  },
+  talent: {
+    title: 'Talent pool',
+    intro: 'Interns on the programme who chose to be found. Invite one to apply to an open role.',
+    track: 'Track',
+    invite: 'Invite to apply',
+    invited: 'Invited',
+    page: 'Portfolio',
+    empty: 'No one in the pool for this track yet.',
+  },
+  college: {
+    title: 'Your students, / in one place.',
+    intro:
+      'For placement teams: ask to join, share your code with students, and follow their exams, certificates, programme and applications.',
+    ask: 'Ask to join',
+    name: 'College name',
+    city: 'City',
+    website: 'Website',
+    contact: 'Your name',
+    phone: 'Mobile',
+    waiting: 'Your request is with our team.',
+    code: (c) => `Your students join with code ${c}.`,
+    students: 'Students',
+    empty: 'No students have joined yet.',
+  },
+};
+
+// Pirento AI's action cards (nothing happens until the person confirms), the weekly note and "Ask your vault".
+export const aiActions = {
+  label: 'Suggested actions',
+  book: (name, price) => `${name} · from ${price}`,
+  bookButton: 'Go to checkout',
+  alert: (what) => `Save a job alert: ${what}`,
+  confirm: 'Confirm',
+  freeze: 'Freeze your Bharat ID now. It stops signing in, sharing and checks until you open it with an Aadhaar OTP.',
+  freezeSure: 'Freeze your Bharat ID now?',
+  freezeButton: 'Freeze my Bharat ID',
+  done: 'Done.',
+  weekly: {
+    title: 'Your week',
+    body: 'Every Sunday, a short note from Pirento AI on what is due and what happened across your account: in your bell, by email, and on WhatsApp if you opted in.',
+    on: 'Send me my week',
+    language: 'Language',
+  },
+  askChat: (q) => `Ask Pirento AI: “${q}”`,
+  vault: {
+    title: 'Ask your vault',
+    body: 'Ask about your own records, like “When is my LIC renewal?” or “How much cover do I have?”. Opened with your PIN for this one answer and never kept; passwords and account numbers are never sent. Uses one Pirento AI answer.',
+    ask: 'Ask',
+    from: 'From',
+  },
+  staff: {
+    button: 'Ask Pirento AI',
+    note: 'A second pair of eyes; you decide.',
   },
 };
 

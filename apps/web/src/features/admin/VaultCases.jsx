@@ -1,6 +1,7 @@
 // Admin → Vault: the legacy desk. The queue of plans that need the team, by stage. Opening a case shows who to call
 // (nominee and emergency contact from Bharat ID), the calls so far, the death certificate form, the release (by a
 // superadmin) and, after release, the insurance claims the team helps with. Never what is inside a vault.
+import {StaffAi} from './StaffAi';
 import {useState} from 'react';
 import {Phone} from 'lucide-react';
 import {LEGACY} from '@pirento/shared';
@@ -225,6 +226,7 @@ function CaseDetail({id, onChange}) {
             </div>
           </div>
         )}
+        <StaffAi path={`/vault/staff/cases/${id}/ai-summary`} />
         {c.stage === 'nominee-reached' && <CertificateForm id={id} run={run} />}
         {c.stage === 'verified' && user?.role === 'superadmin' && (
           <div className="space-y-3">

@@ -5,6 +5,12 @@ import {requireInternal, validate} from '@pirento/shared/server';
 import {Application} from '../models/Application.js';
 import {Attempt} from '../models/Attempt.js';
 import {Certificate} from '../models/Certificate.js';
+import {CheckIn} from '../models/CheckIn.js';
+import {College, CollegeMember} from '../models/College.js';
+import {JobAlert} from '../models/JobAlert.js';
+import {LessonQuestion} from '../models/LessonQuestion.js';
+import {Portfolio} from '../models/Portfolio.js';
+import {RefCode} from '../models/Referral.js';
 import {Employer} from '../models/Employer.js';
 import {Opening} from '../models/Opening.js';
 import {Progress} from '../models/Progress.js';
@@ -29,6 +35,14 @@ internalRoutes.post('/internal/forget', validate(z.object({userId: z.string().mi
     Enrolment.deleteMany({userId}),
     Assignment.deleteMany({userId}),
     Attendance.deleteMany({userId}),
+    Portfolio.deleteMany({userId}),
+    JobAlert.deleteMany({userId}),
+    CollegeMember.deleteMany({userId}),
+    LessonQuestion.deleteMany({userId}),
+    CheckIn.deleteMany({userId}),
+    RefCode.deleteMany({userId}),
+    // A college whose officer leaves stops: its students' links go with it.
+    College.findOneAndDelete({userId}).then((c) => c && CollegeMember.deleteMany({collegeId: String(c._id)})),
 
     // A deleted company's openings close; applicants keep their own applications to them.
     employer && Opening.updateMany({employerId: String(employer._id)}, {$set: {open: false}}),

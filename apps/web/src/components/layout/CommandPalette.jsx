@@ -1,5 +1,6 @@
 // Ctrl/Cmd+K: jump to any product, page or priced service from anywhere in the app shell, plus Intern lessons
 // and open roles found on the server (OpenSearch when it is set up).
+import {aiActions} from '../../data/site';
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {useNavigate} from 'react-router-dom';
 import {CornerDownLeft, FileText, Search} from 'lucide-react';
@@ -114,6 +115,12 @@ export function CommandPalette() {
             hint: 'Finds the services that fit',
             to: '#ai',
             ai: true,
+          },
+          {
+            kind: 'AI',
+            label: aiActions.askChat(q.trim()),
+            hint: 'Opens a chat with this question',
+            to: `/ai/dashboard?ask=${encodeURIComponent(q.trim())}`,
           },
         ]
       : list;

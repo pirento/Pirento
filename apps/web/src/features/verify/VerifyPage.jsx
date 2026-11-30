@@ -1,6 +1,8 @@
 // Public check of any Pirento code.
-import {useRef, useState} from 'react';
-import {useNavigate, useParams} from 'react-router-dom';
+import {useEffect, useRef, useState} from 'react';
+import {useLocation, useNavigate, useParams} from 'react-router-dom';
+import {api} from '../../lib/api/client';
+import {formatDate} from '../../lib/format';
 import {Search} from 'lucide-react';
 import {PageHero} from '../../components/PageHero';
 import {Button} from '../../components/ui/Button';
@@ -10,7 +12,7 @@ import {useApi} from '../../lib/api/useApi';
 import {usePageMotion} from '../../lib/motion';
 import {usePageMeta} from '../../lib/page';
 import {ArtFigure} from '../../components/ArtFigure';
-import {processArt} from '../../data/site';
+import {processArt, verifyCopy} from '../../data/site';
 
 export function Verify() {
   const {code: raw} = useParams();
@@ -73,6 +75,7 @@ export function Verify() {
               </p>
             )}
             {result.data && <VerifiedCard code={code} data={result.data} />}
+            <SignedQr code={code} />
           </div>
         </Section>
       )}
@@ -81,3 +84,22 @@ export function Verify() {
 }
 
 // ── Staff ────────────────────────────────────────────────────────────────
+
+/** A card scanned with its signed QR (?qr=…): whether Pirento made it and it matches this number. */
+function SignedQr({code}) {
+  const token = new URLSearchParams(useLocation().search).get('qr');
+  const [out, setOut] = useState(null);
+  useEffect(() => {
+    if (!token) return;
+    api('/identity/verify/qr', {method: 'POST', body: {token}}).then(
+      (d) => setOut(d.bharatId === code ? d : {error: verifyCopy.qrOther}),
+      (err) => setOut({error: err.message}),
+    );
+  }, [token, code]);
+  if (!out) return null;
+  return (
+    <p role="status" className="body mt-6 rounded-[18px] border border-rule p-5">
+      {out.error ? `⚠ ${out.error}` : verifyCopy.qrOk(formatDate(out.madeAt), out.status)}
+    </p>
+  );
+}

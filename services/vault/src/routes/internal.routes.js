@@ -44,3 +44,35 @@ internalRoutes.post('/internal/checkins', validate(z.object({at: z.iso.datetime(
   await runCheckins(req.body.at && !isProduction() ? new Date(req.body.at) : new Date());
   res.json({data: {ran: true}});
 });
+
+/**
+ * Pirento AI's look at a person's own vault: how much is kept and the dates coming up, never what is inside (no
+ * titles of documents, no fields). Asking about the contents goes through /vault/ask, behind the PIN.
+ */
+internalRoutes.post(
+  '/internal/assistant',
+  validate(z.object({userId: z.string().min(1).max(40)})),
+  async (req, res) => {
+    const {userId} = req.body;
+    const now = new Date();
+    const [records, files, credentials, people, plan, soon] = await Promise.all([
+      Record.countDocuments({userId}),
+      VaultFile.countDocuments({userId}),
+      Credential.countDocuments({userId}),
+      Person.countDocuments({userId, role: 'nominee'}),
+      Legacy.findOne({userId}, {stage: 1}).lean(),
+      Record.countDocuments({userId, 'dates.on': {$gte: now, $lte: new Date(+now + 60 * 86_400_000)}}),
+    ]);
+    res.json({
+      data: {
+        records,
+        documents: files,
+        passwords: credentials,
+        extraNominees: people,
+        legacyPlan: plan ? plan.stage : 'off',
+        datesInNext60Days: soon,
+        links: {overview: '/vault/dashboard', calendar: '/vault/dashboard/calendar', legacy: '/vault/dashboard/legacy'},
+      },
+    });
+  },
+);

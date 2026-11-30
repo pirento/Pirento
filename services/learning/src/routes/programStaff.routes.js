@@ -46,7 +46,13 @@ staff.get('/programs', async (_req, res) => {
 staff.put(
   '/programs/:months',
   requireRole(...ACCESS.catalog),
-  validate(z.object({price: z.number().int().min(0).max(10_000_000_00), active: z.boolean()})),
+  validate(
+    z.object({
+      price: z.number().int().min(0).max(10_000_000_00),
+      active: z.boolean(),
+      referral: z.number().int().min(0).max(1_000_000).optional(), // paise to each side; 0 is off
+    }),
+  ),
   async (req, res) => {
     const months = Number(req.params.months);
     if (!PROGRAM_MONTHS.includes(months)) throw badInput('Choose 3, 6, 9 or 12 months');

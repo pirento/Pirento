@@ -1,7 +1,7 @@
 // One client for the whole service; the SDK reads ANTHROPIC_API_KEY itself.
 import Anthropic from '@anthropic-ai/sdk';
 import {config} from '../config.js';
-import {buildRequest} from './prompt.js';
+import {MODEL, buildRequest} from './prompt.js';
 import {TOOLS, WEB_SEARCH, runTool} from './tools.js';
 import {logAi} from './learning.js';
 
@@ -37,6 +37,7 @@ export async function streamReply(
       tokensIn: tokens.in,
       tokensOut: tokens.out,
       tools: [...new Set(used)],
+      model: MODEL,
       question: typeof question === 'string' ? question.slice(0, 1000) : undefined,
       answer: msg?.content
         ?.filter((b) => b.type === 'text')

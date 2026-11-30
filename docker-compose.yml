@@ -108,6 +108,8 @@ services:
       <<: *env
       SERVICE: identity
       MONGO_URI: mongodb://mongo:27017/pirento_identity
+      SUPPORT_URL: http://support:4008 # "This was not me" opens a ticket
+      BHARAT_ID_QR_KEY: ${BHARAT_ID_QR_KEY:-} # base64 32-byte seed that signs the card QR; without it the QR is a plain link
       KYC_ENCRYPTION_KEY: ${KYC_ENCRYPTION_KEY:?set KYC_ENCRYPTION_KEY in .env}
       SITE_URL: ${SITE_URL:?set SITE_URL in .env, e.g. https://pirento.com} # sign-in link in Bharat ID for Business emails
       DIGIO_ENV: ${DIGIO_ENV:-sandbox}
@@ -131,6 +133,11 @@ services:
       AI_URL: http://ai:4009 # tasks, reviews, intern matching and resume drafts
       OPENSEARCH_URL: ${OPENSEARCH_URL:-}
       LEARNING_FILE_KEY: ${LEARNING_FILE_KEY:?set LEARNING_FILE_KEY in .env}
+      SITE_URL: ${SITE_URL:?set SITE_URL in .env, e.g. https://pirento.com} # links in experience letters
+      # Offer letters signed with Aadhaar eSign
+      DIGIO_ENV: ${DIGIO_ENV:-sandbox}
+      DIGIO_CLIENT_ID: ${DIGIO_CLIENT_ID:-}
+      DIGIO_CLIENT_SECRET: ${DIGIO_CLIENT_SECRET:-}
       VIDEO_S3_BUCKET: ${VIDEO_S3_BUCKET:-}
       VIDEO_S3_ENDPOINT: ${VIDEO_S3_ENDPOINT:-}
       VIDEO_S3_REGION: ${VIDEO_S3_REGION:-auto}
@@ -183,6 +190,7 @@ services:
       INSURER_NAME: ${INSURER_NAME:-}
       CAPITAL_LENDING: ${CAPITAL_LENDING:-off} # udhar, bills and P2P; set on once legal has signed off
       DIGIO_NACH_CONFIG: ${DIGIO_NACH_CONFIG:-}
+      AI_URL: http://ai:4009 # the collections call script
     depends_on: [mongo]
 
   ai:
@@ -197,6 +205,10 @@ services:
       LEARNING_URL: http://learning:4006
       SUPPORT_URL: http://support:4008
       CAPITAL_URL: http://capital:4011
+      IDENTITY_URL: http://identity:4005
+      GREEN_URL: http://green:4010
+      VAULT_URL: http://vault:4007
+      AUTH_URL: http://auth:4001 # notices: the weekly note, the latest few for the assistant
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     depends_on: [mongo]
 

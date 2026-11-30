@@ -1,5 +1,6 @@
 // The applicants of Pirento Intern openings, worked by the team: shortlist, interview, offer, tasks, completion.
 // Used twice: admin → Openings (every application) and a company's page (only its own), through `base`.
+import {TeamExtras} from './InternshipExtras';
 import {useState} from 'react';
 import {Link} from 'react-router-dom';
 import {Button} from '../../components/ui/Button';
@@ -249,6 +250,9 @@ function Row({a, base, onChange}) {
               }
             />
           </>
+        )}
+        {['accepted', 'completed'].includes(a.status) && (
+          <TeamExtras a={a} base={base} company={base.includes('/employer/')} onChange={onChange} />
         )}
       </div>
     </details>

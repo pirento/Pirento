@@ -7,7 +7,11 @@ import {StatsRow} from '../../components/ui/Blocks';
 import {Button} from '../../components/ui/Button';
 import {DashSection} from '../../components/ui/DashSection';
 import {Tag} from '../../components/ui/Tag';
-import {appDashboards} from '../../data/site';
+import {appDashboards, internGrowth as growth} from '../../data/site';
+import {linkedInUrl} from '@pirento/shared';
+import {MentorBox, Profile, Progress} from './Growth';
+import {JobAlerts} from './JobAlerts';
+import {CollegeDesk} from './CollegeDesk';
 import {useSignedIn} from '../auth/useSignedIn';
 import {AppFrame} from '../products/AppFrame';
 import {Exam} from './Exam';
@@ -48,6 +52,9 @@ function CertificateCard({c}) {
         <Link to={`/verify/${c.code}`} className="text-sm underline underline-offset-4">
           View certificate
         </Link>
+        <a href={linkedInUrl(c)} target="_blank" rel="noreferrer" className="text-sm underline underline-offset-4">
+          {growth.linkedIn}
+        </a>
         <button
           type="button"
           onClick={share}
@@ -102,10 +109,35 @@ export function Intern({product, section}) {
     return v.length ? (v.length > 1 ? `${v[0]}–${v.at(-1)}${unit}` : `${v[0]}${unit}`) : '—';
   };
 
+  if (section === 'progress') {
+    return (
+      <AppFrame {...frame} title={growth.progress.title} intro={growth.progress.intro}>
+        <Progress />
+      </AppFrame>
+    );
+  }
+
+  if (section === 'profile') {
+    return (
+      <AppFrame {...frame} title={growth.profile.title} intro={growth.profile.intro}>
+        <Profile />
+      </AppFrame>
+    );
+  }
+
+  if (section === 'college') {
+    return (
+      <AppFrame {...frame} title={growth.college.title} intro={growth.college.intro}>
+        <CollegeDesk />
+      </AppFrame>
+    );
+  }
+
   if (section === 'programme') {
     return (
       <AppFrame {...frame} title={copy.programme.title} intro={copy.intro}>
         <Programme tracks={tracks.data} />
+        <MentorBox />
       </AppFrame>
     );
   }
@@ -271,6 +303,9 @@ export function Intern({product, section}) {
         <DashSection n={1} id="open" label={copy.openings.label} title="Posted by Pirento / and companies.">
           {openings.data?.length === 0 && <p className="text-muted">No openings right now.</p>}
           <Openings bare />
+        </DashSection>
+        <DashSection n={3} id="alerts" label={growth.alerts.title} title={growth.alerts.title}>
+          <JobAlerts tracks={tracks.data} />
         </DashSection>
         <DashSection n={2} id="mine" label={copy.openings.mine} title="Where you / applied.">
           {mine.data?.length === 0 && <p className="text-muted">{copy.openings.noMine}</p>}

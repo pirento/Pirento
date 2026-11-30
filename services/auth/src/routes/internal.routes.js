@@ -386,3 +386,44 @@ internalRoutes.post('/internal/billing', validate(z.object({userId: z.string().m
     },
   });
 });
+
+/** Pirento AI's look at a person's latest notices (the bell), unread first. */
+internalRoutes.post(
+  '/internal/assistant',
+  validate(z.object({userId: z.string().min(1).max(40)})),
+  async (req, res) => {
+    const rows = await Notice.find(
+      {userId: req.body.userId},
+      {brand: 1, label: 1, big: 1, note: 1, link: 1, readAt: 1, createdAt: 1},
+    )
+      .sort({createdAt: -1})
+      .limit(10)
+      .lean();
+    res.json({
+      data: {
+        unread: rows.filter((r) => !r.readAt).length,
+        latest: rows.map((r) => ({
+          from: r.brand,
+          what: `${r.label} · ${r.big}`,
+          note: String(r.note ?? '').slice(0, 200),
+          link: r.link,
+          at: r.createdAt,
+          read: Boolean(r.readAt),
+        })),
+        links: {all: '/notifications'},
+      },
+    });
+  },
+);
+
+/** Active staff in some roles (ids and emails), for sharing work out evenly (support's ticket routing). */
+internalRoutes.post(
+  '/internal/staff-of',
+  validate(z.object({roles: z.array(z.string().max(20)).min(1).max(4)})),
+  async (req, res) => {
+    const staff = await User.find({role: {$in: req.body.roles}, suspended: {$ne: true}}, {email: 1})
+      .limit(200)
+      .lean();
+    res.json({data: staff.map((u) => ({id: String(u._id), email: u.email}))});
+  },
+);

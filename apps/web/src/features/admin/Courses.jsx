@@ -300,6 +300,50 @@ function Lessons({track}) {
   );
 }
 
+/** Questions under lessons that Pirento AI could not answer from the lesson: answer or hide each. */
+function LearnerQuestions() {
+  const list = useApi('/learning/staff/intern/lesson-questions');
+  const [answers, setAnswers] = useState({});
+  const [note, setNote] = useState('');
+  const send = async (id, body) => {
+    setNote('');
+    try {
+      await api(`/learning/staff/intern/lesson-questions/${id}`, {method: 'PATCH', body});
+      list.reload();
+    } catch (err) {
+      setNote(`⚠ ${err.message}`);
+    }
+  };
+  if (!list.data?.length) return null;
+  return (
+    <section className="space-y-4">
+      <h2 className="text-2xl">Questions from learners</h2>
+      {list.data.map((q) => (
+        <div key={q._id} className="space-y-2 rounded-[18px] border border-rule p-5 text-sm">
+          <p className="text-muted">{q.lessonTitle}</p>
+          <p className="font-medium">{q.text}</p>
+          <textarea
+            rows={3}
+            value={answers[q._id] ?? ''}
+            onChange={(e) => setAnswers((a) => ({...a, [q._id]: e.target.value}))}
+            className="block w-full rounded-[14px] border border-rule bg-paper px-4 py-3"
+            aria-label="Your answer"
+          />
+          <div className="flex gap-3">
+            <Button icon={null} onClick={() => send(q._id, {answer: answers[q._id] ?? ''})} disabled={!answers[q._id]}>
+              Answer
+            </Button>
+            <Button variant="outline" icon={null} onClick={() => send(q._id, {hidden: true})}>
+              Hide
+            </Button>
+          </div>
+        </div>
+      ))}
+      {note && <p className="text-sm">{note}</p>}
+    </section>
+  );
+}
+
 export function Courses() {
   const tracks = useApi('/learning/staff/courses/tracks');
   const [slug, setSlug] = useState('');
@@ -307,6 +351,7 @@ export function Courses() {
   const current = tracks.data?.find((t) => t.slug === slug);
   return (
     <div className="space-y-10">
+      <LearnerQuestions />
       {tracks.error && <p className="body">⚠ {tracks.error.message}</p>}
       <ul className="border-t border-rule">
         {tracks.data?.map((t) => (

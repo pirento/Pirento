@@ -13,6 +13,7 @@ import {TextArea} from '../../components/ui/TextArea';
 import {appDashboards} from '../../data/site';
 import {api} from '../../lib/api/client';
 import {useApi} from '../../lib/api/useApi';
+import {internGrowth} from '../../data/site';
 import {formatDay, inr} from '../../lib/format';
 import {selectCls} from './Pipeline';
 
@@ -21,10 +22,11 @@ const copy = appDashboards.intern.programme;
 function Packages({onBought}) {
   const list = useApi('/learning/programs');
   const [error, setError] = useState(null);
+  const [referral, setReferral] = useState('');
   const buy = async (months) => {
     setError(null);
     try {
-      await api('/learning/program/buy', {method: 'POST', body: {months}});
+      await api('/learning/program/buy', {method: 'POST', body: {months, referral}});
       onBought();
     } catch (err) {
       setError(err);
@@ -32,6 +34,14 @@ function Packages({onBought}) {
   };
   return (
     <>
+      <div className="mb-6 w-56">
+        <Field
+          label={internGrowth.referralCode}
+          maxLength={12}
+          value={referral}
+          onChange={(e) => setReferral(e.target.value.toUpperCase())}
+        />
+      </div>
       <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {list.data?.map((p) => (
           <li key={p.months} className="flex flex-col rounded-[22px] border border-rule p-6" data-reveal>

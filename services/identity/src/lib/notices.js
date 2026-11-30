@@ -88,7 +88,11 @@ export const pinChanged = (doc, first) =>
     note: first ? 'Your Bharat ID PIN is set.' : 'Your Bharat ID PIN was changed. Not you? Contact support at once.',
   });
 
-const CHECKS = {verify: 'looked up your Bharat ID', 'consent.read': 'read the details you allowed'};
+const CHECKS = {
+  verify: 'looked up your Bharat ID',
+  'consent.read': 'read the details you allowed',
+  'auth.request': 'asked you to prove it is you',
+};
 
 /** A business used the API on a holder's live ID: once a day per business, in their bell. */
 export function idChecked(req, row) {
@@ -102,6 +106,28 @@ export function idChecked(req, row) {
     once: `checked-${row.userId}-${req.business._id}-${row.action}-${day()}`,
   });
 }
+
+/** A safety change the holder made (PIN reset, frozen, opened again, mobile changed): important, so it always goes. */
+export const holderSafety = (doc, kind, big, note) =>
+  toHolder(doc.userId, {
+    event: kind === 'pin' ? 'bharat-id.pin' : 'bharat-id.status',
+    label: doc.bharatId ? `Bharat ID ${doc.bharatId.slice(-4)}` : 'Your Bharat ID',
+    big,
+    note,
+  });
+
+/** An allowed sharing ends in 7 days (or ended): the holder may allow it again when the business asks. */
+export const sharingEnds = (c, ended) =>
+  toHolder(c.userId, {
+    event: 'bharat-id.sharing',
+    link: `${DASH}/sharing`,
+    label: c.businessName,
+    big: ended ? 'Sharing ended' : 'Sharing ends in 7 days',
+    note: ended
+      ? `${c.businessName} can no longer read the details you allowed.`
+      : `${c.businessName} can read the details you allowed until ${c.expiresAt.toISOString().slice(0, 10)}.`,
+    once: `sharing-${c._id}-${ended ? 'ended' : 'soon'}`,
+  });
 
 // ── Business owners ──
 

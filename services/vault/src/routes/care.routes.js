@@ -3,7 +3,7 @@
 // with Pirento AI, and sharing chosen records and documents with family to read now.
 import {Router} from 'express';
 import {z} from 'zod';
-import {VAULT_KINDS, missesNominee, validateRecord} from '@pirento/shared';
+import {VAULT_KINDS, missesNominee, validateRecord, vaultKind} from '@pirento/shared';
 import {ApiError, badInput, callService, conflict, isId, notFound, openFile, validate} from '@pirento/shared/server';
 import {config} from '../config.js';
 import {Record} from '../models/Record.js';
@@ -188,3 +188,44 @@ careRoutes.get('/shared/files/:id', requireFresh, async (req, res) => {
   });
   res.send(await openFile(config.key, file));
 });
+
+/**
+ * "Ask your vault": a question answered by Pirento AI from the person's own records, opened on the server for this
+ * one answer and never kept. Secret fields (passwords, account and policy numbers) are never sent, nor passwords or
+ * file contents. It uses one of their daily Pirento AI answers.
+ */
+careRoutes.post(
+  '/ask',
+  requireUnlock,
+  validate(z.object({question: z.string().trim().min(5).max(500)})),
+  async (req, res) => {
+    const userId = req.user.sub;
+    const [records, files] = await Promise.all([
+      Record.find({userId}).sort({updatedAt: -1}).limit(200),
+      VaultFile.find({userId}, {name: 1, label: 1, expiresOn: 1}).limit(200).lean(),
+    ]);
+    const open = records.map((r) => {
+      const secret = new Set((vaultKind(r.kind)?.fields ?? []).filter((f) => f.type === 'secret').map((f) => f.id));
+      const fields = Object.fromEntries(Object.entries(openFields(r)).filter(([k]) => !secret.has(k)));
+      return {kind: vaultKind(r.kind)?.label ?? r.kind, title: r.title, fields};
+    });
+    const out = await callService(
+      config.aiUrl,
+      '/internal/jobs/vaultAnswer',
+      {
+        userId,
+        input: {
+          question: req.body.question,
+          records: open,
+          documents: files.map((f) => ({
+            name: f.label || f.name,
+            expires: f.expiresOn?.toISOString().slice(0, 10) ?? null,
+          })),
+        },
+      },
+      {timeoutMs: 90_000},
+    );
+    await logAction(userId, 'ask', {pin: true});
+    res.set('cache-control', 'no-store').json({data: out});
+  },
+);

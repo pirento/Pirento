@@ -1,5 +1,6 @@
 // Intern → Internships: every application with where it stands, the interview, the offer to answer, and once
 // it runs, the tasks to send. A finished internship links to its certificate.
+import {InternExtras} from './InternshipExtras';
 import {useState} from 'react';
 import {Link} from 'react-router-dom';
 import {Button} from '../../components/ui/Button';
@@ -133,6 +134,7 @@ function Application({a, onChange}) {
           </ul>
         </div>
       )}
+      {['offered', 'accepted', 'completed'].includes(a.status) && <InternExtras a={a} onChange={onChange} />}
       {a.certificateCode && (
         <Link to={`/verify/${a.certificateCode}`} className="mt-5 inline-block text-sm underline underline-offset-4">
           Your internship certificate · {a.certificateCode}

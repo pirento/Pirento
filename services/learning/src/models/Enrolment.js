@@ -26,6 +26,9 @@ const schema = new mongoose.Schema(
     score: {_id: false, tasks: Number, work: Number, attendance: Number, lessons: Number, total: Number, grade: String},
     certificateCode: String,
     finishedAt: Date,
+    mentor: {_id: false, id: String, name: String, email: String}, // a staffer who guides this intern
+    talent: {_id: false, open: Boolean, at: Date}, // shown to approved companies (the intern's choice)
+    referredBy: String, // the referral code used when buying
   },
   {timestamps: true},
 );

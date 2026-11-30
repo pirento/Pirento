@@ -13,12 +13,22 @@ import {openingRoutes} from './routes/opening.routes.js';
 import {programRoutes} from './routes/program.routes.js';
 import {programStaffRoutes} from './routes/programStaff.routes.js';
 import {startNoticeJobs} from './lib/noticeJobs.js';
+import {growthRoutes} from './routes/growth.routes.js';
+import {growthStaffRoutes} from './routes/growthStaff.routes.js';
+import {internshipRoutes} from './routes/internship.routes.js';
+import {talentRoutes} from './routes/talent.routes.js';
+import {collegeRoutes} from './routes/college.routes.js';
 
 const app = createApp('learning');
 // examRoutes requires sign-in for everything after it, so it stays last.
 app.use(
   internalRoutes,
   publicRoutes,
+  growthRoutes, // the public portfolio, then the person's own growth
+  internshipRoutes, // offer letter, weekly reports, experience letter, rating (before applicantRoutes)
+  talentRoutes,
+  collegeRoutes,
+  growthStaffRoutes,
   lessonRoutes,
   applicantRoutes,
   openingRoutes,
