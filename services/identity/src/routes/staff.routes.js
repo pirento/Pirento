@@ -6,6 +6,7 @@ import {
   ACCESS,
   audit,
   badInput,
+  callService,
   conflict,
   decrypt,
   isId,
@@ -54,6 +55,39 @@ staffRoutes.patch('/staff/:id/take', validate(z.object({take: z.boolean().defaul
   if (!doc) throw conflict('TAKEN', 'Another reviewer has it, or it is no longer waiting');
   await audit(req, req.body.take ? 'identity.take' : 'identity.release', String(doc._id));
   res.json({data: doc});
+});
+
+/**
+ * Pirento AI reads an application with Digio's answer and the warning signs, and lists what does not agree, for the
+ * reviewer. It never decides; the reviewer does.
+ */
+staffRoutes.post('/staff/:id/ai-review', async (req, res) => {
+  const doc = isId(req.params.id) && (await Identity.findById(req.params.id).lean());
+  if (!doc) throw notFound('Application not found');
+  const filter = lookalikes(doc);
+  const others = filter ? await Identity.find(filter).limit(20).lean() : [];
+  const out = await callService(
+    config.aiUrl,
+    '/internal/jobs/idReview',
+    {
+      input: {
+        status: doc.status,
+        level: doc.level,
+        sections: doc.sections, // already reduced: Aadhaar and bank keep only their last 4 digits
+        digio: {
+          kycStatus: doc.digio?.kycStatus ?? null,
+          mobileMatch: doc.digio?.mobileMatch ?? null,
+          kycMismatch: doc.digio?.kycMismatch ?? null,
+          declaration: doc.digio?.docStatus ?? null,
+        },
+        aadhaarCheck: doc.aadhaarCheck ?? null,
+        warningSigns: flagsFor(doc, others),
+      },
+    },
+    {timeoutMs: 90_000},
+  );
+  audit(req, 'identity.ai-review', String(doc._id));
+  res.json({data: out});
 });
 
 /** One person's application status, for the admin user page (no form answers). */

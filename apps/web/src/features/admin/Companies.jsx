@@ -1,5 +1,6 @@
 // Admin → Intern companies: companies asking to post internships. Approve, refuse or pause them; pausing or
 // refusing closes their openings.
+import {StaffAi} from './StaffAi';
 import {useState} from 'react';
 import {Button} from '../../components/ui/Button';
 import {Field} from '../../components/ui/Field';
@@ -48,6 +49,7 @@ function Company({c, onChange}) {
         <Tag tone={c.status === 'requested' ? 'accent' : 'rule'}>{c.status}</Tag>
       </div>
       <p className="whitespace-pre-line text-sm">{c.about}</p>
+      {c.status === 'requested' && <StaffAi path={`/learning/staff/employers/${c._id}/ai-check`} />}
       <p className="text-sm text-muted">
         {c.contactName} · {c.phone} · {c.email} · asked {formatDate(c.createdAt)}
         {c.decidedBy && ` · last decided by ${c.decidedBy}`}

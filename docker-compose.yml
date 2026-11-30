@@ -190,6 +190,7 @@ services:
       INSURER_NAME: ${INSURER_NAME:-}
       CAPITAL_LENDING: ${CAPITAL_LENDING:-off} # udhar, bills and P2P; set on once legal has signed off
       DIGIO_NACH_CONFIG: ${DIGIO_NACH_CONFIG:-}
+      AI_URL: http://ai:4009 # the collections call script
     depends_on: [mongo]
 
   ai:
@@ -204,6 +205,10 @@ services:
       LEARNING_URL: http://learning:4006
       SUPPORT_URL: http://support:4008
       CAPITAL_URL: http://capital:4011
+      IDENTITY_URL: http://identity:4005
+      GREEN_URL: http://green:4010
+      VAULT_URL: http://vault:4007
+      AUTH_URL: http://auth:4001 # notices: the weekly note, the latest few for the assistant
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     depends_on: [mongo]
 

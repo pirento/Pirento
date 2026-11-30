@@ -369,6 +369,7 @@ export const ASSISTS = {
         bharatId: [config.areas.bharat_id, ACCESS.identity],
         withdrawals: [config.areas.wallet, ACCESS.payments],
         intern: [config.areas.intern, ACCESS.openings],
+        capital: [config.areas.capital, ACCESS.capital],
       };
       const figures = {};
       await Promise.all(

@@ -1783,6 +1783,36 @@ export const internGrowth = {
   },
 };
 
+// Pirento AI's action cards (nothing happens until the person confirms), the weekly note and "Ask your vault".
+export const aiActions = {
+  label: 'Suggested actions',
+  book: (name, price) => `${name} · from ${price}`,
+  bookButton: 'Go to checkout',
+  alert: (what) => `Save a job alert: ${what}`,
+  confirm: 'Confirm',
+  freeze: 'Freeze your Bharat ID now. It stops signing in, sharing and checks until you open it with an Aadhaar OTP.',
+  freezeSure: 'Freeze your Bharat ID now?',
+  freezeButton: 'Freeze my Bharat ID',
+  done: 'Done.',
+  weekly: {
+    title: 'Your week',
+    body: 'Every Sunday, a short note from Pirento AI on what is due and what happened across your account: in your bell, by email, and on WhatsApp if you opted in.',
+    on: 'Send me my week',
+    language: 'Language',
+  },
+  askChat: (q) => `Ask Pirento AI: “${q}”`,
+  vault: {
+    title: 'Ask your vault',
+    body: 'Ask about your own records, like “When is my LIC renewal?” or “How much cover do I have?”. Opened with your PIN for this one answer and never kept; passwords and account numbers are never sent. Uses one Pirento AI answer.',
+    ask: 'Ask',
+    from: 'From',
+  },
+  staff: {
+    button: 'Ask Pirento AI',
+    note: 'A second pair of eyes; you decide.',
+  },
+};
+
 // Pirento Legal's home: the price rail and the service page's bar on a phone.
 export const legalCopy = {
   popular: 'Asked for most',

@@ -18,5 +18,8 @@ export const config = {
     intern: url('LEARNING', 4006),
     support: url('SUPPORT', 4008),
     capital: url('CAPITAL', 4011),
+    green: url('GREEN', 4010),
+    vault: url('VAULT', 4007), // counts and dates only; never what is inside
+    notifications: url('AUTH', 4001),
   },
 };

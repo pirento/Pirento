@@ -6,6 +6,7 @@ import {PRODUCTS} from '@pirento/shared';
 import {ApiError, isId, notFound, validate} from '@pirento/shared/server';
 import {config} from '../config.js';
 import {Chat} from '../models/Chat.js';
+import {Weekly} from '../models/Weekly.js';
 import {Feedback} from '../models/Feedback.js';
 import {Plan} from '../models/Plan.js';
 import {MEMORY_MAX, Memory} from '../models/Memory.js';
@@ -98,6 +99,25 @@ chatRoutes.delete('/chats/:id', async (req, res) => {
   res.json({data: {deleted: true}});
 });
 
+/** The weekly note: on or off, and its language. */
+chatRoutes.get('/me/weekly', async (req, res) => {
+  res.json({
+    data: (await Weekly.findOne({userId: req.user.sub}, {on: 1, language: 1}).lean()) ?? {
+      on: false,
+      language: 'English',
+    },
+  });
+});
+
+chatRoutes.put(
+  '/me/weekly',
+  validate(z.object({on: z.boolean(), language: z.enum(['English', 'Hindi', 'Hinglish']).default('English')})),
+  async (req, res) => {
+    const doc = await Weekly.findOneAndUpdate({userId: req.user.sub}, {$set: req.body}, {upsert: true, new: true});
+    res.json({data: {on: doc.on, language: doc.language}});
+  },
+);
+
 /**
  * One turn of conversation. `:id` is a chat id, or "new" to start one (with the product it is asked from).
  * The reply streams back as plain text; the chat id is in the x-chat-id header, so the page can show a new
@@ -159,6 +179,7 @@ chatRoutes.post(
 
     res.set({'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-chat-id': String(chat._id)});
     let reply = '';
+    const actions = [];
     try {
       const final = await streamReply(
         chat.messages,
@@ -168,7 +189,7 @@ chatRoutes.post(
         },
         {
           memory: await memoryOf(req.user.sub),
-          who: {userId: req.user.sub, email: req.user.email, product: chat.product || undefined},
+          who: {userId: req.user.sub, email: req.user.email, product: chat.product || undefined, actions},
           product: productName(chat.product),
           knowledge: await knowledgeText(),
           webSearch: settings.webSearch !== false,
@@ -192,7 +213,7 @@ chatRoutes.post(
         return res.end('Sorry, something went wrong. Please try again.');
       }
     }
-    chat.messages.push({role: 'assistant', content: reply});
+    chat.messages.push({role: 'assistant', content: reply, ...(actions.length && {actions})});
     await chat.save();
     res.end();
   },

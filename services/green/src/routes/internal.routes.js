@@ -1,10 +1,14 @@
 // Called by other services only. Account deletion: refused while the person holds credits or is owed a sale.
+// Pirento AI reads a short summary of a person's own Green.
 import {Router} from 'express';
 import {z} from 'zod';
 import {conflict, requireInternal, validate} from '@pirento/shared/server';
 import {Claim} from '../models/Claim.js';
 import {Holding} from '../models/Holding.js';
 import {Trade} from '../models/Trade.js';
+import {market} from '../models/Market.js';
+import {costOf, credits} from '../lib/credits.js';
+import {growing} from '../lib/trees.js';
 
 export const internalRoutes = Router();
 internalRoutes.use('/internal', requireInternal);
@@ -19,3 +23,24 @@ internalRoutes.post('/internal/forget', validate(z.object({userId: z.string().mi
   await Promise.all([Holding.deleteMany({userId}), Claim.deleteMany({userId})]);
   res.json({data: {forgotten: true}});
 });
+
+/** Pirento AI's look at a person's own Green: credits and their value today, trees growing. Summaries only. */
+internalRoutes.post(
+  '/internal/assistant',
+  validate(z.object({userId: z.string().min(1).max(40)})),
+  async (req, res) => {
+    const {userId} = req.body;
+    const m = await market();
+    const [holding, trees] = await Promise.all([Holding.findOne({userId}).lean(), growing(userId, m.rates ?? {})]);
+    const units = holding?.units ?? 0;
+    res.json({
+      data: {
+        credits: credits(units),
+        valueRupees: m.price ? costOf(units, m.price, 'sell') / 100 : null,
+        marketOpen: Boolean(m.open),
+        trees: Array.isArray(trees) ? trees.length : trees,
+        links: {overview: '/green/dashboard', market: '/green/dashboard/market', trees: '/green/dashboard/trees'},
+      },
+    });
+  },
+);

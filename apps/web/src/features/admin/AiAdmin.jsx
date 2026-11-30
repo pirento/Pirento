@@ -1,5 +1,6 @@
 // Admin → Pirento AI: usage at a glance, the switch and free allowance and paid plans (superadmin), the knowledge
 // base the assistant answers from, and answers people rated.
+import {AiCosts, AiEvals} from './AiCosts';
 import {useState} from 'react';
 import {PRODUCTS} from '@pirento/shared';
 import {StatsRow} from '../../components/ui/Blocks';
@@ -358,6 +359,8 @@ const TABS = {
   knowledge: 'Knowledge',
   feedback: 'Rated answers',
   learning: 'Learning',
+  costs: 'Costs',
+  evals: 'Evals',
   plans: 'Plans',
 };
 
@@ -388,6 +391,8 @@ export function AiAdmin() {
       {tab === 'knowledge' && <Knowledge />}
       {tab === 'feedback' && <Feedback />}
       {tab === 'learning' && <AiLearning />}
+      {tab === 'costs' && <AiCosts canEdit={canEdit} />}
+      {tab === 'evals' && <AiEvals canEdit={canEdit} />}
       {tab === 'plans' && <Plans canEdit={canEdit} />}
     </div>
   );

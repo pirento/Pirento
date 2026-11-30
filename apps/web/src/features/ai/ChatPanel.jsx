@@ -6,6 +6,7 @@ import {Mic, MicOff, Paperclip, Send, ThumbsDown, ThumbsUp, Volume2, X} from 'lu
 import {Button} from '../../components/ui/Button';
 import {Tag} from '../../components/ui/Tag';
 import {Reply} from './Reply';
+import {ActionCards} from './ActionCards';
 
 const MAX_FILE = 5 * 1024 * 1024;
 const Recognition = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
@@ -134,6 +135,7 @@ export function ChatPanel({chat, off, examples = [], compact = false, onNavigate
                 m.content
               )}
             </div>
+            {m.role === 'assistant' && !chat.busy && <ActionCards actions={m.actions} onNavigate={onNavigate} />}
             {m.role === 'assistant' && m.content && !chat.busy && chat.chatId && (
               <div className="mt-1 flex gap-1 text-muted">
                 {'speechSynthesis' in window && (

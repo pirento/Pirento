@@ -13,6 +13,7 @@ import {KycVideoPlayer} from './KycVideoPlayer';
 import {api} from '../../lib/api/client';
 import {formatDate} from '../../lib/format';
 import {chip} from '../../components/ui/chip';
+import {StaffAi} from '../admin/StaffAi';
 
 function Application({doc, onChange}) {
   const [reason, setReason] = useState('');
@@ -76,6 +77,7 @@ function Application({doc, onChange}) {
           </button>
         )}
         <Flags id={doc._id} />
+        {doc.status === 'submitted' && <StaffAi path={`/identity/staff/${doc._id}/ai-review`} />}
         <SectionSummary doc={doc} email={doc.email} declarationPath={`/api/identity/staff/${doc._id}/declaration`} />
         {legacy ? (
           doc.status === 'submitted' && <KycVideoPlayer doc={doc} />

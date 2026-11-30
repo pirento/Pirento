@@ -14,6 +14,7 @@ export const Chat = mongoose.model(
           role: {type: String, enum: ['user', 'assistant']},
           content: String,
           at: {type: Date, default: Date.now},
+          actions: {type: [Object], default: undefined}, // cards Pirento AI offered with this answer (lib/tools.js)
         },
       ],
     },

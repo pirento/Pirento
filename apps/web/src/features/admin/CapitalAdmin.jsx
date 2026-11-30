@@ -1,5 +1,6 @@
 // Admin → Pirento Capital: the numbers, shops to approve or pause, bills and defaults, insurance to check, and the
 // fees and limits (finance and superadmins). Every change is audited by the capital service.
+import {StaffAi} from './StaffAi';
 import {useState} from 'react';
 import {useSearchParams} from 'react-router-dom';
 import {stageName} from '@pirento/shared';
@@ -134,6 +135,7 @@ function Chase({b, onChange}) {
           ))}
         </ul>
       )}
+      <StaffAi path={`/capital/staff/bills/${b._id}/ai-script`} />
       <form onSubmit={save} className="flex flex-wrap items-end gap-3">
         <div className="min-w-0 flex-1">
           <Field

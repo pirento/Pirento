@@ -1,12 +1,16 @@
 // Admin → Pirento AI: usage at a glance, the switch and free allowance and paid plans (superadmin), the knowledge
 // base the assistant answers from, answers people rated, reply drafts for the support desk, and Learning: how the AI
 // does on each kind of work and the lessons it learned, for the team to approve.
+import {EvalCase, EvalRun} from '../models/Eval.js';
+import {HAIKU, modelFor} from '../lib/models.js';
+import {costRows, totalsBy} from '../lib/costs.js';
 import {Router} from 'express';
 import {z} from 'zod';
 import {
   ACCESS,
   ApiError,
   audit,
+  badInput,
   cached,
   indiaDay,
   isId,
@@ -53,6 +57,12 @@ staff.get('/overview', async (_req, res) => {
       on: settings.on,
       freeDailyLimit: settings.freeDailyLimit,
       webSearch: settings.webSearch !== false,
+      models: settings.models ?? {},
+      dailyBudgetInr: settings.dailyBudgetInr ?? 0,
+      jobs: Object.keys(JOBS).map((kind) => ({
+        kind,
+        model: modelFor(kind, settings.models) === HAIKU ? 'haiku' : 'opus',
+      })),
       messagesToday: todays[0]?.messages ?? 0,
       peopleToday: todays[0]?.people ?? 0,
       chats30: chats30,
@@ -71,6 +81,8 @@ staff.put(
       on: z.boolean(),
       freeDailyLimit: z.number().int().min(0).max(1000),
       webSearch: z.boolean().default(true),
+      models: z.record(z.string(), z.enum(['opus', 'haiku'])).optional(), // job kind → model (lib/models.js)
+      dailyBudgetInr: z.number().int().min(0).max(10_000_000).optional(),
     }),
   ),
   async (req, res) => {
@@ -299,3 +311,104 @@ staffRoutes.post(
     res.json({data: {kept: Boolean(lesson)}});
   },
 );
+
+// ── Costs ──
+
+/** Estimated spend from the logged tokens: by day, by kind of work and by model, for the last `days`. */
+staff.get('/costs', async (req, res) => {
+  const days = Math.min(90, Math.max(1, Number(req.query.days) || 30));
+  const rows = await costRows(new Date(Date.now() - days * 86_400_000));
+  const total = rows.reduce((n, r) => n + r.inr, 0);
+  res.json({
+    data: {
+      days,
+      totalInr: total,
+      byDay: totalsBy(rows, 'day'),
+      byKind: totalsBy(rows, 'kind'),
+      byModel: totalsBy(rows, 'model'),
+      budgetInr: (await readSettings()).dailyBudgetInr ?? 0,
+      note: 'Estimated from tokens at list prices; Anthropic’s invoice is the real figure.',
+    },
+  });
+});
+
+// ── Evals: the team's test cases for each job, run before changing a prompt, model or lesson ──
+
+const MAX_CASES = 30;
+
+staff.get('/evals', async (req, res) => {
+  const kind = String(req.query.kind ?? '');
+  const [cases, runs] = await Promise.all([
+    EvalCase.find(kind ? {kind} : {})
+      .sort({createdAt: -1})
+      .limit(200)
+      .lean(),
+    EvalRun.find(kind ? {kind} : {})
+      .sort({createdAt: -1})
+      .limit(20)
+      .lean(),
+  ]);
+  res.json({data: {kinds: Object.keys(JOBS).filter((k) => k !== 'evalJudge'), cases, runs}});
+});
+
+staff.post(
+  '/evals',
+  validate(
+    z.object({
+      kind: z.string().max(40),
+      title: z.string().trim().min(3).max(120),
+      input: z.record(z.string(), z.unknown()),
+      rubric: z.string().trim().min(10).max(2000),
+    }),
+  ),
+  async (req, res) => {
+    if (!Object.hasOwn(JOBS, req.body.kind) || req.body.kind === 'evalJudge') throw badInput('Choose a job');
+    if (JSON.stringify(req.body.input).length > 20_000) throw badInput('Keep the input under 20,000 characters');
+    if ((await EvalCase.countDocuments({kind: req.body.kind})) >= MAX_CASES) {
+      throw badInput(`Up to ${MAX_CASES} cases a job`);
+    }
+    const c = await EvalCase.create({...req.body, createdBy: req.user.email});
+    audit(req, 'ai.eval.add', req.body.kind, req.body.title);
+    res.status(201).json({data: c});
+  },
+);
+
+staff.delete('/evals/:id', async (req, res) => {
+  const c = isId(req.params.id) && (await EvalCase.findByIdAndDelete(req.params.id));
+  if (!c) throw notFound('No such case');
+  audit(req, 'ai.eval.remove', c.kind, c.title);
+  res.json({data: {deleted: true}});
+});
+
+/** Runs every case of one job, then Pirento AI grades each answer against its rubric. Costs real tokens. */
+staff.post('/evals/:kind/run', superadmin, async (req, res) => {
+  const kind = String(req.params.kind);
+  if (!Object.hasOwn(JOBS, kind) || kind === 'evalJudge') throw notFound('No such job');
+  if (!config.enabled) throw new ApiError(503, 'AI_OFF', 'The AI is not set up');
+  const cases = await EvalCase.find({kind}).limit(MAX_CASES).lean();
+  if (!cases.length) throw badInput('Add a case first');
+  const results = [];
+  for (const c of cases) {
+    const out = await runJob(kind, c.input).catch(() => null);
+    const grade = out
+      ? await runJob('evalJudge', {input: c.input, output: out, rubric: c.rubric}).catch(() => null)
+      : null;
+    results.push({
+      caseId: String(c._id),
+      title: c.title,
+      pass: Boolean(grade?.pass),
+      score: grade ? Math.max(0, Math.min(10, Math.round(grade.score))) : 0,
+      why: out ? (grade?.why ?? 'Could not grade') : 'The job gave no answer',
+    });
+  }
+  const run = await EvalRun.create({
+    kind,
+    model: modelFor(kind, (await readSettings()).models),
+    by: req.user.email,
+    results,
+    passed: results.filter((r) => r.pass).length,
+    total: results.length,
+  });
+  audit(req, 'ai.eval.run', kind, `${run.passed}/${run.total}`);
+  res.status(201).json({data: run});
+});

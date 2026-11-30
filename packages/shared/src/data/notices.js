@@ -145,6 +145,18 @@ export const NOTICE_EVENTS = [
     sample: {brand: 'Pirento AI', label: 'Plus plan', big: 'Renewed', note: 'Paid from your wallet.'},
   },
   {
+    id: 'ai.weekly',
+    product: 'ai',
+    title: 'Your week, from Pirento AI (for those who switch it on)',
+    channels: usual,
+    sample: {
+      brand: 'Pirento AI',
+      label: 'Your week',
+      big: 'A bill on Friday',
+      note: 'Capital bill #12, ₹1,200, due 5 Dec.',
+    },
+  },
+  {
     id: 'vault.checkin',
     product: 'vault',
     title: 'Vault check-in reminder',

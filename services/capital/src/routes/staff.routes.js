@@ -32,7 +32,8 @@ staffRoutes.use('/staff', requireRole(...ACCESS.capital));
 
 const sum = (match) => Bill.aggregate([{$match: match}, {$group: {_id: null, n: {$sum: 1}, paise: {$sum: '$total'}}}]);
 
-staffRoutes.get('/staff/overview', async (_req, res) => {
+/** The numbers on the Capital desk; also what Pirento AI answers the team's questions from. */
+export async function overview() {
   const [shops, insurance, open, paid, defaulted, fees, loans] = await Promise.all([
     Merchant.aggregate([{$group: {_id: '$status', n: {$sum: 1}}}]),
     Insurance.countDocuments({status: 'pending'}),
@@ -42,20 +43,20 @@ staffRoutes.get('/staff/overview', async (_req, res) => {
     Bill.aggregate([{$match: {status: 'paid'}}, {$group: {_id: null, paise: {$sum: '$fee'}}}]),
     Loan.countDocuments({status: 'active'}),
   ]);
-  res.json({
-    data: {
-      lendingOn: config.lendingOn,
-      shops: Object.fromEntries(shops.map((s) => [s._id, s.n])),
-      insurancePending: insurance,
-      agreements: await Agreement.countDocuments({status: 'signed', endsAt: {$gt: new Date()}}),
-      open: open[0] ?? {n: 0, paise: 0},
-      paid: paid[0] ?? {n: 0, paise: 0},
-      defaulted: defaulted[0] ?? {n: 0, paise: 0},
-      fees: fees[0]?.paise ?? 0,
-      activeLoans: loans,
-    },
-  });
-});
+  return {
+    lendingOn: config.lendingOn,
+    shops: Object.fromEntries(shops.map((s) => [s._id, s.n])),
+    insurancePending: insurance,
+    agreements: await Agreement.countDocuments({status: 'signed', endsAt: {$gt: new Date()}}),
+    open: open[0] ?? {n: 0, paise: 0},
+    paid: paid[0] ?? {n: 0, paise: 0},
+    defaulted: defaulted[0] ?? {n: 0, paise: 0},
+    fees: fees[0]?.paise ?? 0,
+    activeLoans: loans,
+  };
+}
+
+staffRoutes.get('/staff/overview', async (_req, res) => res.json({data: await overview()}));
 
 staffRoutes.get('/staff/merchants', async (req, res) => {
   const q = String(req.query.q ?? '').trim();
@@ -203,6 +204,33 @@ staffRoutes.get('/staff/collections', async (_req, res) => {
     ),
   );
   res.json({data: bills.map((b) => ({...b, customer: people[b.customerId]}))});
+});
+
+/** Pirento AI's call script for one bill: what to say, how they can pay, what to write down. Never sent to them. */
+staffRoutes.post('/staff/bills/:id/ai-script', async (req, res) => {
+  const bill = isId(req.params.id) && (await Bill.findById(req.params.id).lean());
+  if (!bill) throw notFound('Bill not found');
+  const person = await callService(config.identityUrl, '/internal/capital-profile', {userId: bill.customerId}).catch(
+    () => ({}),
+  );
+  const out = await callService(
+    config.aiUrl,
+    '/internal/jobs/collectionScript',
+    {
+      input: {
+        firstName: String(person.name ?? '').split(' ')[0],
+        billNo: bill.no,
+        amountRupees: bill.total / 100,
+        dueOn: bill.dueAt.toISOString().slice(0, 10),
+        status: bill.status,
+        daysLate: Math.max(0, Math.floor((Date.now() - bill.dueAt) / DAY)),
+        notes: (bill.notes ?? []).slice(-5).map((n) => n.text),
+      },
+    },
+    {timeoutMs: 90_000},
+  );
+  audit(req, 'capital.ai-script', `#${bill.no}`);
+  res.json({data: out});
 });
 
 /** A note from a collection call (what was said, a promised date). */

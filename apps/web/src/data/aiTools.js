@@ -222,7 +222,7 @@ export const AI_TOOLS = {
   },
   adminAnswer: {
     title: 'Ask about today',
-    intro: 'Live figures for the areas your role can see: orders, tickets, Bharat ID, withdrawals, Intern.',
+    intro: 'Live figures for the areas your role can see: orders, tickets, Bharat ID, withdrawals, Intern, Capital.',
     fields: [['question', 'Your question (e.g. how many orders are late?)', 'area']],
   },
 };

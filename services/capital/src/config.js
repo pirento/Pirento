@@ -8,6 +8,7 @@ export const config = {
   mongoUri: env('MONGO_URI', 'mongodb://127.0.0.1:27017/pirento_capital'),
   authUrl: env('AUTH_URL', 'http://127.0.0.1:4001'), // finding a customer, OTP codes
   walletUrl: env('WALLET_URL', 'http://127.0.0.1:4002'), // every bill and loan moves wallet money
+  aiUrl: env('AI_URL', 'http://127.0.0.1:4009'), // the collections call script
   identityUrl: env('IDENTITY_URL', 'http://127.0.0.1:4005'), // live KYC, the PIN, and the hold on a default
   /** The insurer whose credit cover every borrower buys through Pirento Capital (lib/insurer.js). Off until set. */
   insurer: {
