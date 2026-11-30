@@ -141,7 +141,7 @@ staffBusinessRoutes.get('/staff/business/prices', async (_req, res) => res.json(
 staffBusinessRoutes.put(
   '/staff/business/prices',
   requireRole(...ACCESS.catalog),
-  validate(z.object(Object.fromEntries(PRICED.map((k) => [k, z.number().int().min(0).max(100_000)])))), // rupees
+  validate(z.object(Object.fromEntries(PRICED.map((k) => [k, z.number().int().min(0).max(100_000).default(0)])))), // rupees; a kind left out is free
   async (req, res) => {
     const prices = Object.fromEntries(PRICED.map((k) => [k, req.body[k] * 100]));
     await BusinessPricing.findByIdAndUpdate('prices', {$set: {prices}}, {upsert: true});

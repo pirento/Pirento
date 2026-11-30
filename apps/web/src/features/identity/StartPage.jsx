@@ -19,7 +19,7 @@ export function Start() {
   const centre = useApi(code ? `/identity/centres/${encodeURIComponent(code)}` : null);
   const {user} = useSession();
   const mine = useApi(user && !isStaffRole(user.role) ? '/identity/me' : null);
-  const already = ['submitted', 'approved', 'suspended'].includes(mine.data?.status);
+  const already = ['submitted', 'approved', 'suspended', 'frozen'].includes(mine.data?.status);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const here = encodeURIComponent(pathname + search);

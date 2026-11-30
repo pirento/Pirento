@@ -1,5 +1,7 @@
 // Pirento's own Bharat ID check page, opened from a business's link: the person proves they hold the ID here, so
-// the business never sees the PIN or the codes. Then it sends them back to the business's site.
+// the business never sees the PIN or the codes. Then it sends them back to the business's site. For app QR the
+// business shows this page's link as a QR; the holder opens it on a phone signed in to Pirento and approves with
+// the PIN, while this page (on the computer) waits and moves on by itself.
 import {useEffect, useState} from 'react';
 import {useLocation, useParams} from 'react-router-dom';
 import {SANDBOX_AUTH, authMethod} from '@pirento/shared';
@@ -11,6 +13,8 @@ import {AuthShell} from '../auth/AuthShell';
 import {useAuthDoor} from '../auth/useAuthDoor';
 import {PasswordField} from '../auth/PasswordField';
 import {loadDigio, openDigio} from '../identity/digio';
+import {QRCodeSVG} from 'qrcode.react';
+import {useSession} from '../../lib/api/session';
 
 const digits = (v) => v.replace(/\D/g, '').slice(0, 6);
 const RESULT = {
@@ -32,6 +36,7 @@ export function Authorize() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const door = useAuthDoor({page: 'Bharat ID check'});
+  const {user} = useSession();
   const s = fresh ?? first.data;
   const method = s && authMethod(s.method);
   const sandbox = s?.mode === 'test';
@@ -41,6 +46,19 @@ export function Authorize() {
     if (method?.provider && !sandbox && config.data?.on)
       loadDigio(config.data.sdk).catch((err) => setError(err.message));
   }, [method, sandbox, config.data]);
+  // App QR on the computer: ask every few seconds whether the phone approved it.
+  useEffect(() => {
+    if (s?.method !== 'app_qr' || s.status !== 'pending' || user) return;
+    const timer = setInterval(() => {
+      api(`/identity/authorize/${id}?t=${encodeURIComponent(t)}`).then(
+        (r) => {
+          if (r.status !== 'pending') setFresh(r);
+        },
+        () => {},
+      );
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [s?.method, s?.status, user, id, t]);
   // Once finished, back to the business after a moment.
   useEffect(() => {
     if (!s?.returnTo) return;
@@ -143,6 +161,50 @@ export function Authorize() {
             {busy ? 'Checking' : 'Confirm'}
           </AuthButton>
         </form>
+      ) : s.method === 'app_qr' ? (
+        user ? (
+          <form
+            noValidate
+            className="mt-8 space-y-5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              run(async () => {
+                const r = await api(`/identity/authorize/${id}/approve`, {method: 'POST', body: {t, pin}});
+                setFresh(r);
+                if (r.wrong) setError(`That is not right. ${r.triesLeft} ${r.triesLeft === 1 ? 'try' : 'tries'} left.`);
+              });
+            }}
+          >
+            <PasswordField
+              label="Approve with your 6-digit Bharat ID PIN"
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={6}
+              required
+              value={pin}
+              onChange={(e) => setPin(digits(e.target.value))}
+            />
+            <AuthButton type="submit" arrow disabled={busy || pin.length < 6}>
+              {busy ? 'Checking' : 'Approve'}
+            </AuthButton>
+          </form>
+        ) : (
+          <div className="mt-8 space-y-4">
+            <div className="inline-block rounded-[18px] border border-rule p-4">
+              <QRCodeSVG value={window.location.href} size={168} bgColor="transparent" fgColor="currentColor" />
+            </div>
+            <p className="text-sm text-muted">
+              Scan this with the phone where you are signed in to Pirento, then approve with your PIN. This page moves
+              on by itself.
+            </p>
+            <a
+              href={`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`}
+              className="text-sm underline underline-offset-4"
+            >
+              Or sign in here to approve
+            </a>
+          </div>
+        )
       ) : s.method === 'otp' ? (
         <form
           noValidate

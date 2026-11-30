@@ -20,6 +20,20 @@ test('flags the same PAN, mobile, or Aadhaar ending with birth date on another p
     ['Same PAN', 'Same mobile', 'Same Aadhaar ending and birth date'],
   );
   assert.equal(flagsFor(doc, [{...other, userId: 'u1'}]).length, 0); // the same person's own older application
-  assert.equal(lookalikes(doc).$or.length, 3);
+  assert.equal(lookalikes(doc).$or.length, 4);
   assert.equal(lookalikes({_id: 'x'}), null);
+});
+
+test('flags the same name and birth date under another PAN and mobile', () => {
+  const named = {...doc, sections: {...doc.sections, personal: {dob: '2000-01-01', fullName: 'Asha Verma'}}};
+  const other = {
+    _id: 'c',
+    userId: 'u3',
+    status: 'submitted',
+    sections: {personal: {dob: '2000-01-01', fullName: ' asha verma '}},
+  };
+  assert.deepEqual(
+    flagsFor(named, [other]).map((f) => f.flag),
+    ['Same name and birth date'],
+  );
 });

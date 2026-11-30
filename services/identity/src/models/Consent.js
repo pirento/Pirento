@@ -13,7 +13,8 @@ export const Consent = mongoose.model(
       purpose: {type: String, required: true, maxlength: 200},
       fields: {type: [String], required: true},
       reference: {type: String, maxlength: 80}, // the business's own id for this check
-      status: {type: String, enum: ['pending', 'approved', 'declined', 'revoked'], default: 'pending'},
+      status: {type: String, enum: ['pending', 'approved', 'declined', 'revoked', 'expired'], default: 'pending'},
+      expiresAt: {type: Date, index: true}, // an allowed sharing ends then; the holder chose how long
       decidedAt: Date,
     },
     {timestamps: true},

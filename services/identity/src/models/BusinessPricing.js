@@ -1,7 +1,7 @@
 // What each live Bharat ID for Business call costs, in paise, set by a superadmin. 0 is free. One document.
 import mongoose from 'mongoose';
 
-export const PRICED = ['verify', 'consent', 'pin_dob', 'otp', 'aadhaar_otp', 'face'];
+export const PRICED = ['verify', 'consent', 'pin_dob', 'otp', 'aadhaar_otp', 'face', 'app_qr'];
 
 export const BusinessPricing = mongoose.model(
   'BusinessPricing',

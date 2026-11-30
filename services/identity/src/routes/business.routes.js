@@ -12,6 +12,9 @@ import {AccessLog} from '../models/AccessLog.js';
 import {AuthSession} from '../models/AuthSession.js';
 import {MAY_USE, newKey} from '../lib/business.js';
 import {readPrices} from '../models/BusinessPricing.js';
+import {WebhookDelivery} from '../models/WebhookDelivery.js';
+import {WEBHOOK_EVENTS, webhookSecret} from '../lib/webhooks.js';
+import {returnUrlOk} from './api.routes.js';
 import {businessToReview, keyMade, keyRevoked} from '../lib/notices.js';
 
 export const businessRoutes = Router();
@@ -169,4 +172,40 @@ businessRoutes.get('/business/me/sessions', async (req, res) => {
       .sort({createdAt: -1})
       .limit(200),
   });
+});
+
+// ── Webhooks: where we tell the business's server about consents and checks ──
+
+/** The URL, the signing secret (owner only; derived, so it is never stored) and the last deliveries. */
+businessRoutes.get('/business/me/webhook', async (req, res) => {
+  const business = await mine(req);
+  const deliveries = await WebhookDelivery.find({businessId: String(business._id)}, {body: 0})
+    .sort({createdAt: -1})
+    .limit(50)
+    .lean();
+  res.set('cache-control', 'no-store').json({
+    data: {
+      url: business.webhook?.url ?? '',
+      secret: business.webhook?.url ? webhookSecret(business) : null,
+      events: WEBHOOK_EVENTS,
+      deliveries,
+    },
+  });
+});
+
+/** Sets or clears the URL: https, on the business's registered website, so it can never point inside our network. */
+businessRoutes.put('/business/me/webhook', validate(z.object({url: z.string().trim().max(500)})), async (req, res) => {
+  const business = await mine(req);
+  if (req.body.url && !returnUrlOk(business, req.body.url)) {
+    throw badInput('Use an https address on your registered website');
+  }
+  await Business.updateOne({_id: business._id}, {$set: {'webhook.url': req.body.url || null}});
+  res.json({data: {url: req.body.url || ''}});
+});
+
+/** A new signing secret; the old one stops at once. */
+businessRoutes.post('/business/me/webhook/rotate', async (req, res) => {
+  const business = await mine(req);
+  const b = await Business.findOneAndUpdate({_id: business._id}, {$inc: {'webhook.version': 1}}, {new: true});
+  res.set('cache-control', 'no-store').json({data: {secret: webhookSecret(b)}});
 });

@@ -16,6 +16,7 @@ import {ApiReference} from './ApiReference';
 import {Billing} from './Billing';
 import {ChecksLog} from './ChecksLog';
 import {Console} from './Console';
+import {Webhooks} from './Webhooks';
 
 const SECTIONS = {
   overview: BusinessOverview,
@@ -25,6 +26,7 @@ const SECTIONS = {
   checks: ChecksLog,
   billing: Billing,
   docs: ApiReference,
+  webhooks: Webhooks,
 };
 const product = getProduct('bharat-id');
 

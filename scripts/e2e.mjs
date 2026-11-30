@@ -573,6 +573,18 @@ check(
 );
 const vid = (await call(`/identity/verify/${appr.bharatId}`)).data;
 check('public verify masks name, hides PAN', vid?.name === 'Asha V.' && !JSON.stringify(vid).includes('ABCDE'), vid);
+const qr = (await call('/identity/me/qr', {token: user})).data;
+const qrRead = (await call('/identity/verify/qr', {method: 'POST', body: {token: qr?.token}})).data;
+check(
+  "the card's signed QR reads back, live, with the public name only",
+  qrRead?.bharatId === appr.bharatId && qrRead.status === 'live' && qrRead.name === 'Asha V.',
+  qrRead,
+);
+check(
+  'a changed QR is refused',
+  (await call('/identity/verify/qr', {method: 'POST', body: {token: `${qr?.token}x`}})).error?.code === 'BAD_QR',
+);
+check('the QR public key is published', (await call('/identity/qr-key')).data?.key?.crv === 'Ed25519');
 check(
   'bad checksum 400',
   (await call(`/identity/verify/${appr.bharatId.slice(0, 9)}${(Number(appr.bharatId[9]) + 1) % 10}`)).status === 400,
@@ -670,6 +682,12 @@ check(
     sandboxId,
   );
   check('sandbox knows only the test IDs', (await api(`/ids/${appr.bharatId}`, testKey.key)).status === 404);
+  const bulk = (await api('/ids/bulk', testKey.key, {method: 'POST', body: {ids: [T.approves, '123']}})).data;
+  check(
+    'bulk verify answers each ID',
+    bulk?.[0]?.issued === true && bulk[1]?.valid === false && bulk.length === 2,
+    bulk,
+  );
   const sc = (
     await api('/consents', testKey.key, {
       method: 'POST',

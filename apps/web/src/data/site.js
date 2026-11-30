@@ -399,6 +399,7 @@ export const productDashboards = {
     {id: 'apply', label: 'Application', icon: 'apply'},
     {id: 'sharing', label: 'Sharing', icon: 'sharing'},
     {id: 'pin', label: 'PIN', icon: 'passwords'},
+    {id: 'safety', label: 'Safety', icon: 'security'},
   ),
 };
 
@@ -591,6 +592,20 @@ export const capitalBusiness = {
 };
 
 export const bharatIdBusiness = {
+  webhooks: {
+    title: 'Hear about it / at once.',
+    intro:
+      'We post to your server when a holder allows, declines, stops or lets lapse a consent, and when a check passes or fails, so you need not keep asking.',
+    url: 'Webhook URL (https, on your registered website)',
+    save: 'Save',
+    secret: 'Signing secret',
+    copy: 'Copy',
+    rotate: 'Make a new secret',
+    rotateConfirm: 'Make a new signing secret? The old one stops working at once.',
+    events: 'Events',
+    how: 'Each body is signed: X-BharatID-Signature is sha256= and the HMAC-SHA256 of the raw body with your secret. Answer 2xx; we try again for about two hours.',
+    empty: 'Nothing sent yet.',
+  },
   label: 'Bharat ID for Business',
   title: 'Verified people, / with their consent.',
   hl: 'with their consent.',
@@ -698,6 +713,7 @@ export const bharatIdBusiness = {
       {id: 'consents', label: 'Consents', icon: 'consents', group: 'Console'},
       {id: 'keys', label: 'API keys', icon: 'passwords', group: 'Build'},
       {id: 'docs', label: 'API reference', icon: 'docs', group: 'Build'},
+      {id: 'webhooks', label: 'Webhooks', icon: 'webhooks', group: 'Build'},
       {id: 'company', label: 'Company', icon: 'company', group: 'Account'},
       {id: 'billing', label: 'Billing', icon: 'wallet', group: 'Account'},
     ],
@@ -1268,6 +1284,50 @@ export const appDashboards = {
     sharing: {
       title: 'Who sees / your details.',
       intro: 'Businesses using Bharat ID ask before they see anything. You decide, and you can stop it later.',
+      days: 'Allow for',
+      dayOptions: {30: '30 days', 90: '90 days', 365: '1 year'},
+      until: (d) => `Until ${d}`,
+      notMe: 'This was not me',
+      reported: (no) => `Ticket #${no} opened. Our team will look into it.`,
+    },
+    safety: {
+      title: 'Keep your ID / safe.',
+      intro:
+        'Freeze it at once if your phone is lost, set a new PIN if you forgot it, move it to a new mobile, or download what we keep. The sensitive steps ask for an Aadhaar OTP.',
+      freeze: {
+        label: 'Freeze',
+        title: 'Lost your phone?',
+        body: 'Freezing stops signing in with your Bharat ID, sharing, checks by businesses, Pirento One, Vault and Capital, until you open it again with an Aadhaar OTP.',
+        button: 'Freeze my Bharat ID',
+        confirm: 'Freeze your Bharat ID now? You open it again with an Aadhaar OTP.',
+        frozen: (d) => `Frozen since ${d}.`,
+        open: 'Open it again with Aadhaar OTP',
+      },
+      pin: {
+        label: 'Forgot PIN',
+        title: 'A new PIN',
+        body: 'Prove it is you with an Aadhaar OTP, then choose a new 6-digit PIN.',
+        start: 'Start Aadhaar OTP',
+        new: 'New PIN',
+        save: 'Set new PIN',
+        done: 'Your new PIN is set.',
+      },
+      mobile: {
+        label: 'Mobile',
+        title: 'A new mobile',
+        body: 'Your Bharat ID mobile must be the one linked to your Aadhaar. Update it at Aadhaar first, then prove it here with an Aadhaar OTP.',
+        new: 'New mobile',
+        start: 'Check with Aadhaar OTP',
+        done: 'Your mobile is changed.',
+      },
+      export: {
+        label: 'Your data',
+        title: 'Everything we keep',
+        body: 'Your application, who you shared with and every check by a business, as one file.',
+        button: 'Download my data',
+      },
+      off: 'Aadhaar OTP checks are not switched on yet. Ask support for help.',
+      finish: 'Finished the Aadhaar OTP? Continue below.',
     },
     changes: {
       label: 'Changes',
@@ -1584,6 +1644,13 @@ export const vaultCopy = {
     papers: 'Papers usually asked for',
     guideNote: 'Every provider has its own form; ask them for it. This is general guidance, not legal advice.',
   },
+};
+
+// The verify page's line for a card scanned with its signed QR.
+export const verifyCopy = {
+  qrOk: (made, status) =>
+    `This card's QR was signed by Pirento on ${made}. ${status === 'live' ? 'The ID is live today.' : `The ID is ${status} today.`} Apps can check the signature offline with Pirento's public key.`,
+  qrOther: 'This QR belongs to a different Bharat ID than the number above.',
 };
 
 // Pirento Legal's home: the price rail and the service page's bar on a phone.

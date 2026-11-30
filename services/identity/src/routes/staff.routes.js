@@ -27,11 +27,33 @@ import {applicationDecided, idHeld, reviewed, upgradeDecided} from '../lib/notic
 export const staffRoutes = Router();
 staffRoutes.use('/staff', requireAuth, requireRole(...ACCESS.identity));
 
-const QUEUES = ['submitted', 'approved', 'rejected', 'suspended'];
+const QUEUES = ['submitted', 'approved', 'rejected', 'suspended', 'frozen'];
 
 staffRoutes.get('/staff/queue', async (req, res) => {
   const status = QUEUES.includes(req.query.status) ? req.query.status : 'submitted';
-  res.json({data: await Identity.find({status}).sort({submittedAt: 1}).limit(200)});
+  // ?mine=1: the ones this reviewer took; the oldest first either way, so nothing waits too long.
+  const mine = req.query.mine === '1' ? {'reviewer.id': req.user.sub} : {};
+  res.json({
+    data: await Identity.find({status, ...mine})
+      .sort({submittedAt: 1})
+      .limit(200),
+  });
+});
+
+/** A reviewer takes a submitted application (or takes it back), so two do not review the same one. */
+staffRoutes.patch('/staff/:id/take', validate(z.object({take: z.boolean().default(true)})), async (req, res) => {
+  if (!isId(req.params.id)) throw notFound('Application not found');
+  const me = {id: req.user.sub, email: req.user.email, at: new Date()};
+  const doc = req.body.take
+    ? await Identity.findOneAndUpdate(
+        {_id: req.params.id, status: 'submitted', $or: [{'reviewer.id': {$exists: false}}, {'reviewer.id': me.id}]},
+        {$set: {reviewer: me}},
+        {new: true},
+      )
+    : await Identity.findOneAndUpdate({_id: req.params.id, 'reviewer.id': me.id}, {$unset: {reviewer: 1}}, {new: true});
+  if (!doc) throw conflict('TAKEN', 'Another reviewer has it, or it is no longer waiting');
+  await audit(req, req.body.take ? 'identity.take' : 'identity.release', String(doc._id));
+  res.json({data: doc});
 });
 
 /** One person's application status, for the admin user page (no form answers). */
@@ -109,6 +131,11 @@ staffRoutes.patch(
   async (req, res) => {
     if (!isId(req.params.id)) throw notFound('Application not found');
     const {decision, reason} = req.body;
+    // An application another reviewer took is theirs to decide (a superadmin may step in).
+    const taken = await Identity.findOne({_id: req.params.id}, {reviewer: 1}).lean();
+    if (taken?.reviewer?.id && taken.reviewer.id !== req.user.sub && req.user.role !== 'superadmin') {
+      throw conflict('TAKEN', `${taken.reviewer.email} is reviewing this one`);
+    }
     if (decision === 'reject' && !reason) throw badInput('Tell the applicant why');
     // Read Digio again before deciding, so the Aadhaar's mobile is matched even if a webhook has not landed yet.
     const found = decision === 'approve' && (await findApp(req.params.id));

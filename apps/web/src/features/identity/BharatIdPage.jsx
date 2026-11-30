@@ -15,6 +15,7 @@ import {SectionSummary} from './SectionSummary';
 import {Sharing} from './Sharing';
 import {PinSettings} from './PinSettings';
 import {Upgrade} from './Upgrade';
+import {Safety} from './Safety';
 import {Wizard} from './Wizard';
 import {useSession} from '../../lib/api/session';
 import {useApi} from '../../lib/api/useApi';
@@ -26,7 +27,7 @@ const copy = appDashboards['bharat-id'];
 /** How far along the application is, as an index into copy.steps (fill, video KYC, sign, submit and review, issued). */
 function stepOf(doc) {
   if (!doc) return 0;
-  if (doc.status === 'approved' || doc.status === 'suspended') return 5;
+  if (['approved', 'suspended', 'frozen'].includes(doc.status)) return 5;
   if (doc.status === 'submitted' || declarationSigned(doc)) return 3;
   if (kycDone(doc)) return 2;
   return ID_SECTIONS.every((s) => doc.sections?.[s.id]) ? 1 : 0;
@@ -78,6 +79,14 @@ export function BharatId({product, section}) {
     );
   }
 
+  if (section === 'safety') {
+    return (
+      <AppFrame {...frame} title={copy.safety.title} intro={copy.safety.intro}>
+        {!res.loading && <Safety doc={doc} onChange={setFresh} />}
+      </AppFrame>
+    );
+  }
+
   if (section === 'sharing') {
     return (
       <AppFrame {...frame} title={copy.sharing.title} intro={copy.sharing.intro}>
@@ -89,7 +98,7 @@ export function BharatId({product, section}) {
   if (section === 'apply') {
     return (
       <AppFrame {...frame} title={copy.apply.title} intro={copy.intro}>
-        {res.loading ? null : ['approved', 'submitted', 'suspended'].includes(doc?.status) ? (
+        {res.loading ? null : ['approved', 'submitted', 'suspended', 'frozen'].includes(doc?.status) ? (
           <>
             <SectionSummary doc={doc} email={me?.email} />
             {doc.status === 'approved' && (
@@ -157,6 +166,15 @@ export function BharatId({product, section}) {
               {declarationSigned(doc) && doc.status !== 'draft' && doc.status !== 'rejected' && (
                 <p className="mt-4">
                   <DeclarationLink />
+                </p>
+              )}
+              {doc?.status === 'frozen' && (
+                <p role="status" className="body rounded-[22px] border border-accent p-6">
+                  <strong>Your Bharat ID {formatBharatId(doc.bharatId)} is frozen.</strong> It cannot be used until you
+                  open it again.{' '}
+                  <Link to="/bharat-id/dashboard/safety" className="text-ink underline underline-offset-4">
+                    {copy.safety.freeze.open}
+                  </Link>
                 </p>
               )}
               {doc?.status === 'suspended' && (

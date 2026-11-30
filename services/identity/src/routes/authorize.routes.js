@@ -5,14 +5,25 @@ import crypto from 'node:crypto';
 import {Router} from 'express';
 import {z} from 'zod';
 import {SANDBOX_AUTH, authMethod} from '@pirento/shared';
-import {ApiError, callService, conflict, isId, notFound, safeEqual, validate} from '@pirento/shared/server';
+import {
+  ApiError,
+  badInput,
+  callService,
+  conflict,
+  isId,
+  notFound,
+  requireAuth,
+  safeEqual,
+  validate,
+} from '@pirento/shared/server';
 import {config} from '../config.js';
 import {AuthSession} from '../models/AuthSession.js';
 import {Identity} from '../models/Identity.js';
 import {sandboxStatus} from '../lib/business.js';
-import {checkPin} from '../lib/pin.js';
+import {checkOwnPin, checkPin} from '../lib/pin.js';
 import {providerFor, providerNamed} from '../lib/providers.js';
 import {mismatchOf} from '../lib/aadhaarFacts.js';
+import {emit} from '../lib/webhooks.js';
 
 export const authorizeRoutes = Router();
 
@@ -51,13 +62,18 @@ const view = (s) => ({
 
 const live = (s) => s.status === 'pending';
 
-/** Ends the session one way, once (conditional on it still being pending). */
-const settle = (s, status) =>
-  AuthSession.findOneAndUpdate(
+/** Ends the session one way, once (conditional on it still being pending); the business's webhook hears of it. */
+async function settle(s, status) {
+  const d = await AuthSession.findOneAndUpdate(
     {_id: s._id, status: 'pending'},
     {$set: {status, ...(status === 'passed' && {passedAt: new Date()})}},
     {new: true},
-  ).then((d) => d ?? AuthSession.findById(s._id));
+  );
+  if (d && ['passed', 'failed'].includes(status)) {
+    emit(d.businessId, `auth.${status}`, {id: String(d._id), reference: d.reference ?? null});
+  }
+  return d ?? AuthSession.findById(s._id);
+}
 
 authorizeRoutes.get('/authorize/:id', async (req, res) => {
   res.json({data: view(await open(req.params.id, req.query.t))});
@@ -170,5 +186,42 @@ authorizeRoutes.post(
     if (outcome === 'pending' && !provider && s.attempts >= MAX_TRIES) outcome = 'failed';
     const done = outcome === 'pending' ? s : await settle(s, outcome);
     res.json({data: {...view(done), ...(outcome === 'pending' && !provider && {wrong: true})}});
+  },
+);
+
+/**
+ * App QR: the holder scanned the business's QR on a phone where they are signed in to Pirento as this Bharat ID's
+ * holder, and approves with their PIN. The sign-in proves the device, the PIN proves the person.
+ */
+authorizeRoutes.post(
+  '/authorize/:id/approve',
+  requireAuth,
+  validate(z.object({t: z.string().max(100), pin: z.string().max(6)})),
+  async (req, res) => {
+    let s = await open(req.params.id, req.body.t);
+    if (s.method !== 'app_qr') throw badInput('This check is not done by QR');
+    if (!live(s)) return res.json({data: view(s)});
+    if (s.mode === 'live' && s.userId !== req.user.sub) {
+      throw new ApiError(403, 'NOT_HOLDER', 'Sign in as the holder of this Bharat ID to approve it');
+    }
+    s = await AuthSession.findOneAndUpdate(
+      {_id: s._id, status: 'pending', attempts: {$lt: MAX_TRIES}},
+      {$inc: {attempts: 1}},
+      {new: true},
+    );
+    if (!s) return res.json({data: view(await settle(await AuthSession.findById(req.params.id), 'failed'))});
+    const right =
+      s.mode === 'test'
+        ? sandboxStatus(s.bharatId) === 'approved' && req.body.pin === SANDBOX_AUTH.pin
+        : await checkOwnPin(req.user.sub, req.body.pin).then(
+            () => true,
+            (err) => {
+              if (err.code === 'PIN_LOCKED') throw err;
+              return false;
+            },
+          );
+    const outcome = right ? 'passed' : s.attempts >= MAX_TRIES ? 'failed' : 'pending';
+    const done = outcome === 'pending' ? s : await settle(s, outcome);
+    res.json({data: {...view(done), ...(outcome === 'pending' && {wrong: true})}});
   },
 );

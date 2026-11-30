@@ -17,6 +17,7 @@ import {SANDBOX_PERSON, detailsOf, pick, requireApiKey, sandboxStatus} from '../
 import {providerFor} from '../lib/providers.js';
 import {publicName} from '../lib/publicName.js';
 import {sharingAsked} from '../lib/notices.js';
+import {emit} from '../lib/webhooks.js';
 
 export const apiRoutes = Router();
 apiRoutes.use('/v1', requireApiKey);
@@ -54,6 +55,45 @@ apiRoutes.get('/v1/ids/:bid', async (req, res) => {
   });
 });
 
+/**
+ * Many IDs at once (up to 500): for each, whether it is issued, with the same public facts as GET /v1/ids/:bid.
+ * Charged once for the issued ones found, at the verify price each.
+ */
+apiRoutes.post(
+  '/v1/ids/bulk',
+  validate(z.object({ids: z.array(z.string().max(20)).min(1).max(500)})),
+  async (req, res) => {
+    const ids = [...new Set(req.body.ids.map((b) => b.replace(/\s+/g, '')))];
+    const valid = ids.filter(isBharatId);
+    const found =
+      req.mode === 'test'
+        ? valid.filter(sandboxStatus).map((bharatId) => ({bharatId, fullName: SANDBOX_PERSON.name, state: 'Delhi'}))
+        : await Identity.find(
+            {bharatId: {$in: valid}, status: 'approved'},
+            {bharatId: 1, fullName: 1, state: 1, issuedAt: 1, userId: 1},
+          ).lean();
+    if (found.length) await charge(req, 'verify', newId(), found.length);
+    const byId = new Map(found.map((d) => [d.bharatId, d]));
+    for (const d of found) logAccess(req, {bharatId: d.bharatId, userId: d.userId, action: 'verify'});
+    res.json({
+      data: ids.map((bharatId) => {
+        if (!isBharatId(bharatId)) return {bharatId, valid: false, issued: false};
+        const d = byId.get(bharatId);
+        return d
+          ? {
+              bharatId,
+              valid: true,
+              issued: true,
+              name: publicName(d.fullName),
+              state: d.state,
+              issuedAt: d.issuedAt ?? null,
+            }
+          : {bharatId, valid: true, issued: false};
+      }),
+    });
+  },
+);
+
 const consentView = (c, details) => ({
   id: String(c._id),
   bharatId: c.bharatId,
@@ -63,6 +103,7 @@ const consentView = (c, details) => ({
   reference: c.reference ?? null,
   createdAt: c.createdAt,
   decidedAt: c.decidedAt ?? null,
+  expiresAt: c.expiresAt ?? null,
   mode: c.mode,
   ...(details && {details}),
 });
@@ -124,6 +165,12 @@ apiRoutes.get('/v1/consents/:id', async (req, res) => {
     isId(req.params.id) &&
     (await Consent.findOne({_id: req.params.id, businessId: String(req.business._id), mode: req.mode}));
   if (!consent) throw notFound('No such consent');
+  // An allowed sharing past its end reads as expired at once, before the hourly job marks it.
+  if (consent.status === 'approved' && consent.expiresAt && consent.expiresAt <= new Date()) {
+    const done = await Consent.updateOne({_id: consent._id, status: 'approved'}, {$set: {status: 'expired'}});
+    if (done.modifiedCount) emit(consent.businessId, 'consent.expired', {id: String(consent._id)});
+    consent.status = 'expired';
+  }
   if (consent.status !== 'approved') return res.json({data: consentView(consent)});
   const details =
     consent.mode === 'test'
@@ -136,7 +183,7 @@ apiRoutes.get('/v1/consents/:id', async (req, res) => {
 // ── Checking that a person is the holder ─────────────────────────────────
 
 /** The return address must be on the business's own website (or a subdomain), so the link cannot send people elsewhere. */
-function returnUrlOk(business, raw) {
+export function returnUrlOk(business, raw) {
   let url;
   let site;
   try {
@@ -208,6 +255,7 @@ apiRoutes.post(
       expiresAt: new Date(Date.now() + SESSION_MS),
     });
     logAccess(req, {bharatId, userId: session.userId, action: 'auth.request', method: method.id});
+    // For app_qr the business shows `url` as a QR code; the holder scans it with the phone they are signed in on.
     res.status(201).json({
       data: {...sessionView(session), url: `${config.siteUrl}/bharat-id/authorize/${session._id}?t=${token}`},
     });

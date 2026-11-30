@@ -67,15 +67,18 @@ internalRoutes.post(
       subject: z.string().trim().min(3).max(120),
       message: z.string().trim().min(2).max(4000),
       product: z.enum(PRODUCTS.map((p) => p.slug)).optional(),
+      // Who opened it: Pirento AI at the person's request, or the Bharat ID "This was not me" button.
+      via: z.enum(['ai', 'bharat-id']).default('ai'),
     }),
   ),
   async (req, res) => {
-    const {userId, email, subject, message, product} = req.body;
+    const {userId, email, subject, message, product, via} = req.body;
     const since = new Date(Date.now() - 86_400_000);
-    if ((await Ticket.countDocuments({userId, via: 'ai', createdAt: {$gte: since}})) >= 3) {
-      throw new ApiError(429, 'TOO_MANY', 'Three requests were already opened through the assistant today');
+    // shortcut: count then create may let a double click open a 4th; a counter if it ever matters.
+    if ((await Ticket.countDocuments({userId, via, createdAt: {$gte: since}})) >= 3) {
+      throw new ApiError(429, 'TOO_MANY', 'Three requests were already opened this way today');
     }
-    const ticket = await openTicket({userId, email, subject, message, product, via: 'ai'});
+    const ticket = await openTicket({userId, email, subject, message, product, via});
     res.status(201).json({data: {ticketNo: ticket.ticketNo, link: `/support/${ticket._id}`}});
   },
 );
