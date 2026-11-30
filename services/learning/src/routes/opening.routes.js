@@ -161,7 +161,7 @@ openingRoutes.post('/employers', requireAuth, validate(employerBody), async (req
 });
 
 /** Lets a request through only for an approved company's own account; puts it on req.employer. */
-async function requireEmployer(req, _res, next) {
+export async function requireEmployer(req, _res, next) {
   req.employer = await Employer.findOne({userId: req.user.sub, status: 'approved'});
   next(req.employer ? undefined : new ApiError(403, 'FORBIDDEN', 'Your company is not approved yet'));
 }

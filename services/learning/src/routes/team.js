@@ -2,7 +2,8 @@
 // its own openings. `scope(req)` gives that filter. Every move is conditional on the status it was read in.
 import {Router} from 'express';
 import {z} from 'zod';
-import {audit, conflict, isId, isStaff, notFound, searchFilter, validate} from '@pirento/shared/server';
+import {audit, callService, conflict, isId, isStaff, notFound, searchFilter, validate} from '@pirento/shared/server';
+import {config} from '../config.js';
 import {Application} from '../models/Application.js';
 import {Certificate} from '../models/Certificate.js';
 import {Opening} from '../models/Opening.js';
@@ -10,7 +11,7 @@ import {Resume} from '../models/Resume.js';
 import {TEAM_MOVES, canMove, tasksDone} from '../lib/pipeline.js';
 import {newCertificateCode} from '../lib/certificate.js';
 import {sendFile} from '../lib/files.js';
-import {applicationMoved, internshipTask, internshipTaskReviewed} from '../lib/notices.js';
+import {applicationMoved, internshipNews, internshipTask, internshipTaskReviewed, stipendPaid} from '../lib/notices.js';
 
 const moveBody = z.object({
   to: z.enum(['shortlisted', 'interview', 'offered', 'declined', 'completed']),
@@ -80,6 +81,9 @@ export function teamRoutes(scope) {
     }
     if (to === 'completed') {
       if (!tasksDone(app.tasks)) throw conflict('TASKS_OPEN', 'Approve every task before completing the internship');
+      if (app.reports.some((r) => r.status === 'submitted')) {
+        throw conflict('REPORTS_OPEN', 'Review every weekly report before completing the internship');
+      }
       const opening = await Opening.findById(app.openingId).lean();
       // One certificate per internship: its track is the application, so a repeat finds the first one.
       const track = `internship-${app._id}`;
@@ -147,6 +151,84 @@ export function teamRoutes(scope) {
       log(req, `application.task.${req.body.status}`, doc, task.title);
       internshipTaskReviewed(doc, task, req.body.status, req.body.feedback);
       res.json({data: doc});
+    },
+  );
+
+  /** Approves a weekly report or sends it back with a note. */
+  r.patch(
+    '/:id/reports/:reportId',
+    validate(z.object({status: z.enum(['approved', 'redo']), feedback: z.string().trim().max(1000).default('')})),
+    async (req, res) => {
+      const app = await one(req);
+      if (!isId(req.params.reportId)) throw notFound('Report not found');
+      const doc = await Application.findOneAndUpdate(
+        {_id: app._id, reports: {$elemMatch: {_id: req.params.reportId, status: 'submitted'}}},
+        {$set: {'reports.$.status': req.body.status, 'reports.$.feedback': req.body.feedback}},
+        {new: true},
+      );
+      if (!doc) throw conflict('NOT_SUBMITTED', 'This report is not waiting for review');
+      const week = doc.reports.id(req.params.reportId).week;
+      log(req, `application.report.${req.body.status}`, doc, `week ${week}`);
+      internshipNews(
+        doc,
+        req.body.status === 'approved' ? `Week ${week} report approved` : `Week ${week} report sent back`,
+        req.body.feedback || 'Open your internship to see it.',
+      );
+      res.json({data: doc});
+    },
+  );
+
+  /** The company (or staff) rates the intern once it is done; approved companies see it in the talent pool. */
+  r.post(
+    '/:id/rating',
+    validate(z.object({stars: z.number().int().min(1).max(5), comment: z.string().trim().max(500).default('')})),
+    async (req, res) => {
+      const app = await one(req);
+      const doc = await Application.findOneAndUpdate(
+        {_id: app._id, status: 'completed', 'rating.byCompany.stars': {$exists: false}},
+        {$set: {'rating.byCompany': {...req.body, at: new Date()}}},
+        {new: true},
+      );
+      if (!doc) throw conflict('RATED', 'Rate a completed internship, once');
+      log(req, 'application.rated', doc, `${req.body.stars}/5`);
+      res.json({data: doc});
+    },
+  );
+
+  /**
+   * A month's stipend, wallet to wallet: from the company owner's Pirento wallet to the intern's, in one SQL
+   * transaction (ref per application and month, so it moves once). Companies only; staff never pay for them.
+   */
+  r.post(
+    '/:id/stipend',
+    validate(
+      z.object({
+        month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Choose the month'),
+        amountRupees: z.number().int().min(1).max(500_000),
+      }),
+    ),
+    async (req, res) => {
+      if (!req.employer) throw conflict('COMPANY_ONLY', 'Only the company pays its interns');
+      const app = await one(req);
+      if (!['accepted', 'completed'].includes(app.status)) throw conflict('NOT_RUNNING', 'Pay a running internship');
+      const {month, amountRupees} = req.body;
+      if (app.stipends.some((p) => p.month === month)) throw conflict('PAID', `${month} is paid already`);
+      const ref = `intern-stipend-${app._id}-${month}`;
+      const amount = amountRupees * 100;
+      await callService(config.walletUrl, '/internal/transfer', {
+        from: req.user.sub,
+        to: app.userId,
+        amount,
+        ref,
+        note: `Pirento Intern · stipend ${month}`,
+      });
+      const doc = await Application.findOneAndUpdate(
+        {_id: app._id, 'stipends.month': {$ne: month}},
+        {$push: {stipends: {month, amount, ref, at: new Date()}}},
+        {new: true},
+      );
+      if (doc) stipendPaid(doc, amount, month);
+      res.json({data: doc ?? (await Application.findById(app._id))});
     },
   );
 

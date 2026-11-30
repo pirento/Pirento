@@ -6,6 +6,7 @@ const schema = new mongoose.Schema(
   {
     months: {type: Number, required: true, unique: true},
     price: {type: Number, required: true, min: 0}, // paise
+    referral: {type: Number, default: 0, min: 0}, // paise to the intern who referred and to their friend; 0 is off
     active: {type: Boolean, default: true},
   },
   {timestamps: true},

@@ -1118,6 +1118,61 @@ check(
 );
 check('fake cert 404', (await call('/learning/verify/PC-00000000')).status === 404);
 
+// Intern growth: points from what was done, a public portfolio, job alerts, a college following its students.
+{
+  const standing = (await call('/learning/me/standing', {token: user})).data;
+  check('intern standing counts points and streaks', Number.isInteger(standing?.points) && standing.streak, standing);
+  const handle = `asha${Date.now().toString(36)}`;
+  const saved = (
+    await call('/learning/me/portfolio', {
+      method: 'PUT',
+      token: user,
+      body: {handle, public: true, fullName: 'Asha Verma', skills: ['HTML'], projects: []},
+    })
+  ).data;
+  const page = (await call(`/learning/u/${handle}`)).data;
+  check(
+    'a public portfolio shows certificates, never an email',
+    saved?.handle === handle && page?.name === 'Asha Verma' && !JSON.stringify(page).includes('@'),
+    page,
+  );
+  check(
+    'a bad portfolio name is refused',
+    (
+      await call('/learning/me/portfolio', {
+        method: 'PUT',
+        token: user,
+        body: {handle: '-x', public: false, fullName: 'Asha'},
+      })
+    ).status === 400,
+  );
+  const alert = (await call('/learning/alerts', {method: 'POST', token: user, body: {keyword: 'react'}})).data;
+  check('a job alert is saved', alert?.keyword === 'react', alert);
+  const tpo = await login(`tpo${Date.now()}@example.com`);
+  const college = (
+    await call('/learning/colleges', {
+      method: 'POST',
+      token: tpo,
+      body: {name: 'City College', city: 'Lucknow', contactName: 'R Gupta', phone: '9876500011'},
+    })
+  ).data;
+  const approved = (
+    await call(`/learning/staff/intern/colleges/${college?._id}`, {
+      method: 'PATCH',
+      token: boss,
+      body: {action: 'approve'},
+    })
+  ).data;
+  check('staff approve a college and it gets a code', /^C[0-9A-F]{6}$/.test(approved?.code ?? ''), approved);
+  check(
+    'a student joins with the code',
+    (await call('/learning/me/college', {method: 'POST', token: user, body: {code: approved?.code}})).status === 201,
+  );
+  const students = (await call('/learning/colleges/me/students', {token: tpo})).data;
+  check('the college sees its student', students?.length === 1, students);
+  await call('/learning/me/college', {method: 'DELETE', token: user});
+}
+
 // ── Vault ───────────────────────────────────────────────────────────────
 check(
   'a locked vault will not take a file or show a password',

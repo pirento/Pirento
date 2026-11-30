@@ -32,6 +32,26 @@ const schema = new mongoose.Schema(
     tasks: [task],
     completedAt: Date,
     certificateCode: String,
+    // The offer letter, sent for the intern's Aadhaar eSign on Digio.
+    offerLetter: {_id: false, docId: String, status: String, at: Date, signedAt: Date},
+    // A weekly report the intern writes and the team approves or sends back.
+    reports: [
+      {
+        week: {type: Number, required: true},
+        text: {type: String, required: true, maxlength: 2000},
+        status: {type: String, enum: ['submitted', 'approved', 'redo'], default: 'submitted'},
+        feedback: {type: String, default: '', maxlength: 1000},
+        at: {type: Date, default: Date.now},
+      },
+    ],
+    // Stipend paid through Pirento, wallet to wallet; one per month (the ref makes it once).
+    stipends: [{_id: false, month: String, amount: Number, ref: String, at: Date}],
+    // After it is completed, each side rates the other once.
+    rating: {
+      _id: false,
+      byIntern: {_id: false, stars: Number, comment: String, at: Date},
+      byCompany: {_id: false, stars: Number, comment: String, at: Date},
+    },
     history: [{_id: false, status: String, by: String, at: {type: Date, default: Date.now}}],
   },
   {timestamps: true},

@@ -121,6 +121,16 @@ export {
   splitProblem,
 } from './data/vaultCare.js';
 export {PROGRAM_MONTHS, PROGRAM_SCORE, PROGRAM_PASS, gradeFor, finalMark} from './data/internProgram.js';
+export {
+  BADGES,
+  POINTS,
+  alertMatches,
+  handleProblem,
+  linkedInUrl,
+  shortName,
+  standingOf,
+  streakOf,
+} from './data/internPlus.js';
 export {GREEN_DONATION, GREEN_DRIVES} from './data/greenDrives.js';
 export {
   AGREEMENT_MONTHS,

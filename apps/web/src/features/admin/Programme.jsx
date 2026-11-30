@@ -15,6 +15,7 @@ import {safeHref} from '../../lib/links';
 function Price({p, canEdit, onSaved}) {
   const [rupees, setRupees] = useState(p.price == null ? '' : String(p.price / 100));
   const [active, setActive] = useState(p.active ?? true);
+  const [referral, setReferral] = useState(String((p.referral ?? 0) / 100));
   const [note, setNote] = useState('');
   const save = async (e) => {
     e.preventDefault();
@@ -22,7 +23,7 @@ function Price({p, canEdit, onSaved}) {
     try {
       await api(`/learning/staff/program/programs/${p.months}`, {
         method: 'PUT',
-        body: {price: Math.round(Number(rupees) * 100), active},
+        body: {price: Math.round(Number(rupees) * 100), active, referral: Math.round(Number(referral) * 100) || 0},
       });
       setNote('Saved.');
       onSaved();
@@ -46,6 +47,13 @@ function Price({p, canEdit, onSaved}) {
             value={rupees}
             onChange={(e) => setRupees(e.target.value)}
           />
+          <Field
+            label="Referral credit to each side (₹, 0 = off)"
+            type="number"
+            min={0}
+            value={referral}
+            onChange={(e) => setReferral(e.target.value)}
+          />
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" className="size-4" checked={active} onChange={(e) => setActive(e.target.checked)} />{' '}
             On sale
@@ -57,6 +65,105 @@ function Price({p, canEdit, onSaved}) {
       )}
       {note && <p className="text-sm">{note}</p>}
     </form>
+  );
+}
+
+/** The mentor of a running intern: take them, plan a check-in, and write notes after it. */
+function Mentoring({e, onChange}) {
+  const {user} = useSession();
+  const checkIns = useApi(`/learning/staff/intern/enrolments/${e._id}/checkins`);
+  const [at, setAt] = useState('');
+  const [link, setLink] = useState('');
+  const [notes, setNotes] = useState({});
+  const [note, setNote] = useState('');
+  const mine = e.mentor?.id === user?._id;
+  const run = async (fn) => {
+    setNote('');
+    try {
+      await fn();
+      checkIns.reload();
+      onChange();
+    } catch (err) {
+      setNote(`⚠ ${err.message}`);
+    }
+  };
+  return (
+    <div className="space-y-3 rounded-[14px] border border-rule p-4">
+      <p className="flex flex-wrap items-center gap-3">
+        <span className="font-medium">Mentor:</span> {e.mentor?.email ?? 'none'}
+        {(!e.mentor || mine) && (
+          <button
+            type="button"
+            onClick={() =>
+              run(() => api(`/learning/staff/intern/enrolments/${e._id}/mentor`, {method: 'PUT', body: {mine: !mine}}))
+            }
+            className="underline underline-offset-4"
+          >
+            {mine ? 'Give back' : 'Be the mentor'}
+          </button>
+        )}
+      </p>
+      {checkIns.data?.map((c) => (
+        <div key={c._id} className="border-t border-rule pt-3">
+          <p>
+            {formatDay(c.at)} · {c.status}
+          </p>
+          {c.notes ? (
+            <p className="whitespace-pre-wrap text-muted">{c.notes}</p>
+          ) : (
+            mine && (
+              <div className="mt-2 flex flex-wrap items-end gap-2">
+                <Field
+                  label="Notes for the intern"
+                  value={notes[c._id] ?? ''}
+                  maxLength={2000}
+                  onChange={(ev) => setNotes((n) => ({...n, [c._id]: ev.target.value}))}
+                />
+                {['done', 'missed'].map((status) => (
+                  <Button
+                    key={status}
+                    variant="outline"
+                    icon={null}
+                    onClick={() =>
+                      run(() =>
+                        api(`/learning/staff/intern/checkins/${c._id}`, {
+                          method: 'PATCH',
+                          body: {status, notes: notes[c._id] ?? ''},
+                        }),
+                      )
+                    }
+                  >
+                    {status === 'done' ? 'Done' : 'Missed'}
+                  </Button>
+                ))}
+              </div>
+            )
+          )}
+        </div>
+      ))}
+      {mine && (
+        <form
+          onSubmit={(ev) => {
+            ev.preventDefault();
+            run(() => api(`/learning/staff/intern/enrolments/${e._id}/checkins`, {method: 'POST', body: {at, link}}));
+          }}
+          className="flex flex-wrap items-end gap-2 border-t border-rule pt-3"
+        >
+          <Field
+            label="Next check-in"
+            type="datetime-local"
+            required
+            value={at}
+            onChange={(ev) => setAt(ev.target.value)}
+          />
+          <Field label="Call link" type="url" value={link} onChange={(ev) => setLink(ev.target.value)} />
+          <Button type="submit" icon={null}>
+            Plan it
+          </Button>
+        </form>
+      )}
+      {note && <p>{note}</p>}
+    </div>
   );
 }
 
@@ -107,6 +214,7 @@ function Enrolment({e, onChange}) {
           </Button>
         )}
         {e.certificateCode && <p>Certificate {e.certificateCode}</p>}
+        {open && e.status === 'active' && <Mentoring e={e} onChange={onChange} />}
         {note && <p>{note}</p>}
       </div>
     </details>
