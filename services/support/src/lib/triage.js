@@ -5,7 +5,7 @@ import {PRODUCTS} from '@pirento/shared';
 import {callService} from '@pirento/shared/server';
 import {config} from '../config.js';
 import {Ticket} from '../models/Ticket.js';
-import {ticketAssigned, ticketTaken} from './notices.js';
+import {ticketAssigned} from './notices.js';
 
 const RANK = {low: 0, medium: 1, high: 2};
 
@@ -70,9 +70,7 @@ export async function route(ticket) {
     {$set: {assignee: {id: pick.id, email: pick.email}}},
     {new: true},
   );
-  if (done) {
-    ticketTaken(done); // out of every bell: it has someone now
-    ticketAssigned(done, {id: pick.id, email: pick.email}, 'Pirento AI');
-  }
+  // The team's queue notice stays until someone answers: an automatic hand-over is not a person taking it.
+  if (done) ticketAssigned(done, {id: pick.id, email: pick.email}, 'Pirento AI');
   return done;
 }
