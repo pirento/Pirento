@@ -1,4 +1,5 @@
 // Legal home: every service by category, with its price and usual time, the way an index page lists them.
+import {useState} from 'react';
 import {Link} from 'react-router-dom';
 import {Section, SectionHeader} from '../../../components/ui/Heading';
 import {legalHome} from '../../../data/site';
@@ -6,9 +7,11 @@ import {inr} from '../../../lib/format';
 import {useLegalAreas, useServicesFor} from '../../../lib/prices';
 
 const copy = legalHome.directory;
+const FIRST = 5; // services a category shows before "Show all"
 
 export function Directory({n}) {
   const services = useServicesFor('legal');
+  const [open, setOpen] = useState(() => new Set());
   const areas = useLegalAreas()
     .map((area) => ({...area, list: services.filter((s) => s.category === area.title)}))
     .filter((a) => a.list.length);
@@ -24,7 +27,7 @@ export function Directory({n}) {
               </Link>
             </h3>
             <ul>
-              {list.map((s) => (
+              {(open.has(anchor) ? list : list.slice(0, FIRST)).map((s) => (
                 <li key={s.slug}>
                   <Link
                     to={`/services/${s.slug}`}
@@ -39,6 +42,15 @@ export function Directory({n}) {
                 </li>
               ))}
             </ul>
+            {!open.has(anchor) && list.length > FIRST && (
+              <button
+                type="button"
+                onClick={() => setOpen(new Set(open).add(anchor))}
+                className="mt-4 rounded-full border border-rule px-4 py-2 text-sm hover:border-ink"
+              >
+                {copy.showAll(list.length)}
+              </button>
+            )}
           </section>
         ))}
       </div>

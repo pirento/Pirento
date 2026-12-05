@@ -1939,6 +1939,7 @@ export const legalHome = {
     title: 'All our services, / by category.',
     intro: (n, c) => `${n} services in ${c} categories, each with its price and usual time.`,
     consult: 'Quote after a call',
+    showAll: (n) => `Show all ${n}`,
   },
   office: {
     label: 'The company',
