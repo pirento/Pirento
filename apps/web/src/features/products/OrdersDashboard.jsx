@@ -27,6 +27,7 @@ import {Button} from '../../components/ui/Button';
 import {DashSection} from '../../components/ui/DashSection';
 import {Heading} from '../../components/ui/Heading';
 import {
+  blackBooks,
   blackStudio,
   giftoxCopy,
   green,
@@ -48,6 +49,9 @@ import {Portfolio} from '../green/Portfolio';
 import {Certificates} from '../green/Certificates';
 import {Events} from '../green/plus/Events';
 import {DocStudio} from '../black/DocStudio';
+import {BankFiles} from '../black/books/BankFiles';
+import {Clients} from '../black/books/Clients';
+import {Invoices} from '../black/books/Invoices';
 import {MonthlyTrees} from '../green/plus/MonthlyTrees';
 import {Teams} from '../green/plus/Teams';
 import {AI_TOOLS_FOR} from '../../data/aiTools';
@@ -528,6 +532,24 @@ export function OrdersDashboard({product, section = 'overview'}) {
       {section === 'studio' && (
         <DashSection n={1} id="studio" label={blackStudio.label} title={blackStudio.title}>
           <DocStudio />
+        </DashSection>
+      )}
+
+      {section === 'invoices' && (
+        <DashSection n={1} id="invoices" label={blackBooks.invoices.label} title={blackBooks.invoices.title}>
+          <Invoices />
+        </DashSection>
+      )}
+
+      {section === 'bank' && (
+        <DashSection n={1} id="bank" label={blackBooks.bank.label} title={blackBooks.bank.title}>
+          <BankFiles />
+        </DashSection>
+      )}
+
+      {section === 'clients' && (
+        <DashSection n={1} id="clients" label={blackBooks.clients.label} title={blackBooks.clients.title}>
+          <Clients />
         </DashSection>
       )}
 

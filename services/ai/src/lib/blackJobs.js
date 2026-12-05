@@ -25,4 +25,34 @@ document goes on stamp paper ("stampPaper"), leave the first lines for the stamp
       missing: z.array(z.string()),
     }),
   ),
+  blackReadBill: job(
+    `Job: read the invoice or bill in the file. "side" says whose it is: "sale" (the person issued it to their
+client; the party is the buyer) or "purchase" (a supplier issued it to the person; the party is the seller). Give the
+party's name and GSTIN, the invoice number and date (YYYY-MM-DD), and the amounts in rupees exactly as printed:
+taxable value, CGST, SGST, IGST and the invoice total (0 where the bill has none). Leave out what the file does not
+show; never work out a figure that is not printed, except 0 for a tax the bill does not charge.`,
+    z.object({
+      party: z.string().optional(),
+      gstin: z.string().optional(),
+      number: z.string().optional(),
+      date: z.string().optional(),
+      taxable: z.number().optional(),
+      cgst: z.number().optional(),
+      sgst: z.number().optional(),
+      igst: z.number().optional(),
+      total: z.number().optional(),
+    }),
+  ),
+  blackReadStatement: job(
+    `Job: read the bank statement in the file and list every transaction line in order: the date (YYYY-MM-DD; Indian
+statements put the day first), the narration as printed, the reference or cheque number if shown, and the amount in
+rupees, positive for money in (credit, deposit) and negative for money out (debit, withdrawal). Skip opening and
+closing balances and totals. "bank" is the bank's name and only the last 4 digits of the account number.`,
+    z.object({
+      bank: z.string().optional(),
+      lines: z.array(
+        z.object({date: z.string(), narration: z.string(), ref: z.string().optional(), amount: z.number()}),
+      ),
+    }),
+  ),
 };
