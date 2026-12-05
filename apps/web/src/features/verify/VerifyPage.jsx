@@ -7,6 +7,7 @@ import {Search} from 'lucide-react';
 import {PageHero} from '../../components/PageHero';
 import {Button} from '../../components/ui/Button';
 import {Section} from '../../components/ui/Heading';
+import {FileCheck} from '../black/FileCheck';
 import {VerifiedCard, verifyPath} from './VerifiedCard';
 import {useApi} from '../../lib/api/useApi';
 import {usePageMotion} from '../../lib/motion';
@@ -33,7 +34,7 @@ export function Verify() {
         label="Verify"
         title="Check a / Pirento code."
         hl="Pirento code."
-        intro="Enter a Bharat ID, a Pirento Green certificate (PG-…, PF-…) or its order number, an Intern certificate code (PC-…) or a completion code (LGL-, BLK-, GRN-…) to see if it is genuine."
+        intro="Enter a Bharat ID, a Pirento Green certificate (PG-…, PF-…) or its order number, an Intern certificate code (PC-…), a completion code (LGL-, BLK-, GRN-…) or a Pirento Black document code (PB-…) to see if it is genuine."
       >
         <form
           onSubmit={(e) => {
@@ -75,6 +76,11 @@ export function Verify() {
               </p>
             )}
             {result.data && <VerifiedCard code={code} data={result.data} />}
+            {code.startsWith('PB-') && result.data?.sha256 && (
+              <div className="mt-8">
+                <FileCheck sha256={result.data.sha256} />
+              </div>
+            )}
             <SignedQr code={code} />
           </div>
         </Section>

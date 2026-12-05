@@ -34,6 +34,7 @@ import {
   Sprout,
   Users,
   Gift,
+  FileStack,
 } from 'lucide-react';
 
 // Mirrors ACCESS in packages/shared/src/server/auth.js; the services enforce it, this only hides links.
@@ -172,6 +173,15 @@ export const ADMIN_SECTIONS = [
     roles: ['staff', 'finance', 'superadmin'], // ACCESS.giftox; items and prices: finance and superadmins (ACCESS.pricing)
     intro:
       'Gift boxes on the shelf and who supplies them, the items for a box of your own, mockups to send, people still to give an address, ratings, and bulk prices.',
+  },
+  {
+    id: 'black',
+    group: 'Work',
+    label: 'Pirento Black',
+    icon: FileStack,
+    roles: ['staff', 'finance', 'superadmin'], // ACCESS.black; prices and e-stamps: finance and superadmins (ACCESS.pricing)
+    intro:
+      'Documents people make with Pirento AI: what each costs, the e-stamps on offer per state, and every paper paid for, out for signing or ready.',
   },
   {
     id: 'vault',

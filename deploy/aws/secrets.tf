@@ -2,7 +2,7 @@
 # The encryption keys are made once and must never change: stored data (vault files, KYC media, order documents,
 # resumes) cannot be read without them, so they are protected from `terraform destroy`.
 locals {
-  generated = ["JWT_SECRET", "INTERNAL_KEY", "VAULT_ENCRYPTION_KEY", "KYC_ENCRYPTION_KEY", "ORDERS_FILE_KEY", "LEARNING_FILE_KEY"]
+  generated = ["JWT_SECRET", "INTERNAL_KEY", "VAULT_ENCRYPTION_KEY", "KYC_ENCRYPTION_KEY", "ORDERS_FILE_KEY", "LEARNING_FILE_KEY", "BLACK_FILE_KEY"]
   # Filled in by the owner in the console after the first apply (README.md, step 4). Leave a value empty to
   # keep that feature off.
   manual = [

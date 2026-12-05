@@ -377,6 +377,18 @@ export const NOTICE_EVENTS = [
     sample: {brand: 'Pirento Legal', label: 'Document #12', big: 'Signed', note: 'Rent agreement, signed by both.'},
   },
   {
+    id: 'black.doc',
+    product: 'black',
+    title: 'Your document: paid, out for signing, ready',
+    channels: usual,
+    sample: {
+      brand: 'Pirento Black',
+      label: 'Document #12',
+      big: 'Ready',
+      note: 'Rent agreement, stamped and signed. Code PB-7KQ2-M9XA.',
+    },
+  },
+  {
     id: 'order.refund',
     product: 'orders',
     title: 'Refund sent or not sent',

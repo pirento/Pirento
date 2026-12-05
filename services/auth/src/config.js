@@ -39,6 +39,7 @@ export const config = {
     env('LEARNING_URL', 'http://127.0.0.1:4006'),
     env('ORDERS_URL', 'http://127.0.0.1:4004'),
     env('SUPPORT_URL', 'http://127.0.0.1:4008'),
+    env('BLACK_URL', 'http://127.0.0.1:4012'),
   ],
 
   /** Emails promoted to superadmin on sign-in: the way to bootstrap the first admin. */

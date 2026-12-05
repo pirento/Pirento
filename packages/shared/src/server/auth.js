@@ -36,6 +36,7 @@ export const ACCESS = {
   whatsapp: ['support', 'staff', 'superadmin'], // the WhatsApp inbox: chats the bot hands over
   capital: ['staff', 'finance', 'superadmin'], // Pirento Capital: shops, profiles, bills, defaults, insurance
   capitalSettings: ['finance', 'superadmin'], // Pirento Capital fees and limits
+  black: ['staff', 'finance', 'superadmin'], // Pirento Black: documents, filings to review, audit sign-off
 };
 
 export const jwtSecret = () => env('JWT_SECRET', 'dev-only-secret-change-me');

@@ -57,6 +57,7 @@ services:
       ORDERS_URL: http://orders:4004
       GREEN_URL: http://green:4010 # account deletion: refused while carbon credits are held
       CAPITAL_URL: http://capital:4011 # account deletion: refused while a Capital bill is open
+      BLACK_URL: http://black:4012 # documents, books and filings
       SUPPORT_URL: http://support:4008
     depends_on: [mongo]
 
@@ -193,6 +194,18 @@ services:
       AI_URL: http://ai:4009 # the collections call script
     depends_on: [mongo]
 
+  black:
+    <<: *service
+    environment:
+      <<: *env
+      SERVICE: black
+      MONGO_URI: mongodb://mongo:27017/pirento_black
+      BLACK_FILE_KEY: ${BLACK_FILE_KEY:?set BLACK_FILE_KEY in .env}
+      WALLET_URL: http://wallet:4002 # documents and filings are paid from the wallet
+      AI_URL: http://ai:4009 # questions, drafts, reading statements, the audit review
+      ORDERS_URL: http://orders:4004 # wallet sales are invoiced there
+    depends_on: [mongo]
+
   ai:
     <<: *service
     environment:
@@ -229,8 +242,9 @@ services:
       AI_URL: http://ai:4009
       GREEN_URL: http://green:4010
       CAPITAL_URL: http://capital:4011
+      BLACK_URL: http://black:4012
     ports: ['127.0.0.1:4000:4000'] # public traffic comes through caddy
-    depends_on: [auth, wallet, catalog, orders, identity, learning, vault, support, ai, green, capital]
+    depends_on: [auth, wallet, catalog, orders, identity, learning, vault, support, ai, green, capital, black]
 
   caddy:
     image: caddy:2

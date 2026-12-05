@@ -182,4 +182,5 @@ export {
 export {WA_MENU, WA_TEXT, WA_WORDS, waIntent} from './data/whatsapp.js';
 export * from './data/giftox.js';
 export * from './data/greenPlus.js';
+export * from './data/black.js';
 export {GIFT_BOXES} from './data/giftBoxes.js';
