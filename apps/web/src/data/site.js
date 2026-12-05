@@ -1,5 +1,5 @@
 // All site copy lives here; components only render it.
-import {COMPANY, PRODUCTS, SERVICES, LEGAL_CATALOGUE} from '@pirento/shared';
+import {COMPANY, PRODUCTS, SALE_HOLD_DAYS, SERVICES, LEGAL_CATALOGUE} from '@pirento/shared';
 
 export const brand = {
   name: 'Pirento',
@@ -386,7 +386,10 @@ export const productDashboards = {
     ...SHARED_SECTIONS,
   ],
   one: APP_SECTIONS(
+    {id: 'sell', label: 'Sell', icon: 'sell'},
     {id: 'referrals', label: 'Referrals', icon: 'referrals'},
+    {id: 'earnings', label: 'Earnings', icon: 'earnings'},
+    {id: 'training', label: 'Training', icon: 'training'},
     {id: 'plans', label: 'Plans', icon: 'plans'},
   ),
   capital: APP_SECTIONS(
@@ -1241,27 +1244,79 @@ export const appDashboards = {
     },
   },
   one: {
-    hello: 'Share Pirento. / See what it brings.',
-    intro: 'Your partner code and link, and every order a client placed through it.',
+    hello: 'Sell Pirento. / Earn on every sale.',
+    intro:
+      'Your member code and links for every Pirento product, the clients they bring and what you earn on each sale.',
+    sell: {
+      title: 'Every product, / one link each.',
+      intro:
+        'Share a product’s link or QR. Whoever opens it first and signs in stays your client for a year, for every product they buy. Pirento Capital is not sold through Pirento One.',
+      rate: (pct) => (pct > 0 ? `${pct}% on this line` : 'No commission on your plan'),
+      copy: 'Copy link',
+      copied: 'Copied',
+      qr: 'QR',
+      book: {
+        label: 'Book for a client',
+        title: 'Book it, / they pay.',
+        intro:
+          'Pick the service and answer its questions with your client. The order waits in their Pirento account; they pay it themselves. Only for products whose quiz you passed.',
+        name: 'Client’s name',
+        email: 'Client’s email',
+        consent: 'My client agreed to Pirento’s terms and asked me to book this for them.',
+        untrained: 'Pass a product’s quiz in Training to book it for clients.',
+        submit: (price) => `Book for ${price}`,
+        done: (no, email) =>
+          `Order #${no} is booked for ${email}. They have an email (and a sign-in link if they are new) to pay for it.`,
+        another: 'Book another',
+      },
+    },
+    earnings: {
+      title: 'What you / earned.',
+      rates: {label: 'Your rates', title: 'What each / line pays.'},
+      ratesNote: (level) =>
+        `Rates on your plan${level ? `, with the ${level.name} level bonus of ${level.bonusPct}%` : ''}. Commission on an order is paid when it is completed; on a plan or place bought from the wallet, ${SALE_HOLD_DAYS} days after the sale, unless it was refunded. No income is guaranteed.`,
+      sales: {label: 'Wallet sales', title: 'Plans and places / your clients bought.', empty: 'None yet.'},
+      statement: {label: 'Statement', title: 'Your year, / month by month.', empty: 'Nothing paid in this year.'},
+      pan: {
+        label: 'PAN for TDS',
+        title: 'Your PAN.',
+        intro:
+          'When TDS applies, it is kept from each commission under section 194H and shows against your PAN in Form 26AS. Without a PAN a higher rate applies.',
+        name: 'Name as on PAN',
+        number: 'PAN',
+        save: 'Save PAN',
+        saved: (last4) => `PAN ending ${last4} is on file.`,
+      },
+      tdsOn: (t) => `TDS is kept at ${t.pct}% with a PAN, ${t.noPanPct}% without.`,
+      tdsOff: 'No TDS is being kept right now.',
+    },
+    training: {
+      title: 'Know it / before you sell it.',
+      intro:
+        'A short quiz for each product, from what its page promises and what a client must hear first. Pass one to book that product for clients.',
+      passed: 'Passed',
+      check: 'Check answers',
+      wrong: 'Not yet. Read the product’s page and try again.',
+    },
     link: {label: 'Your link', title: 'Share it / anywhere.'},
     glance: {label: 'At a glance', title: 'What your / link brought.'},
     referrals: {label: 'Referrals', title: 'Orders through / your link.', empty: 'No orders through your link yet.'},
     // The rate comes from the partner's plan (made in admin → Partners); 0 means no commission.
     commission: (plan) =>
       plan?.commissionPct > 0
-        ? `On the ${plan.name} plan you earn ${plan.commissionPct}% of each order placed through your link, paid to your Pirento wallet when the order is completed. No income is guaranteed.`
+        ? `On the ${plan.name} plan you earn from ${plan.commissionPct}% of what your clients pay (some lines have their own rate), paid to your Pirento wallet. No income is guaranteed.`
         : 'No commission is being paid on your plan right now. Today this tracks your referrals.',
     plans: {
       label: 'Plans',
       title: 'Free to start, / more with a plan.',
-      intro: 'Every partner starts on the free plan. A paid plan raises your commission for as long as it runs.',
-      rateLabel: 'commission on each completed order',
+      intro: 'Every member starts on the free plan. A paid plan raises your commission for as long as it runs.',
+      rateLabel: 'commission on what your clients pay',
       forever: 'Free, with no end date',
       period: (months) => `for ${months} months`,
       until: (date) => `Runs until ${date}`,
       current: 'Your plan',
       recommended: 'Recommended',
-      join: 'Become a partner',
+      join: 'Become a member',
       choose: 'Choose this plan',
       buy: (price) => `Buy for ${price}`,
       renew: (price) => `Renew for ${price}`,
@@ -2445,7 +2500,7 @@ export const productArt = {
   intern: {how: {scene: 'taskboard', caption: 'Tasks move from to-do to approved, then to a graded certificate.'}},
   ai: {how: {scene: 'summary', caption: 'Share a long document; get the short version in plain words.'}},
   vault: {how: {scene: 'cloudfiles', caption: 'Folders kept encrypted, opened only by you.'}},
-  one: {who: {scene: 'commission', caption: 'Each completed order you referred adds your share to your wallet.'}},
+  one: {who: {scene: 'commission', caption: 'Each sale your clients make adds your share to your wallet.'}},
   capital: {how: {scene: 'waitlist', caption: 'Every udhar you approve joins one bill on the 1st.'}},
   'bharat-id': {how: {scene: 'consent', caption: 'A business sees your details only after you agree.'}},
   giftox: {how: {scene: 'unboxing', caption: 'A packed box with a card, delivered to the address you give.'}},

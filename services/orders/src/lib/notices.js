@@ -1,7 +1,7 @@
 // Every notice the orders service sends, worded once: to the customer about their order, payment, refund, parcel
 // and planting; to Pirento One partners; and to the team about work waiting for them. Call sites name what
 // happened; the words and links live here. None of these ever fails the caller (see @pirento/shared/server).
-import {getProduct} from '@pirento/shared';
+import {SALE_HOLD_DAYS, getProduct, oneLine} from '@pirento/shared';
 import {alertTeam, clearStaffNotices, notify, notifyStaff} from '@pirento/shared/server';
 
 const rupees = (paise) => `₹${Math.round(paise / 100).toLocaleString('en-IN')}`;
@@ -99,10 +99,39 @@ export const commissionPaid = (order, c) =>
     event: 'commission.paid',
     brand: 'Pirento One',
     label: label(order),
-    big: `${rupees(c.amount)} commission`,
+    big: `${rupees(c.amount - (c.tds ?? 0))} commission`,
     note: 'An order placed through your link is complete. Your commission is in your wallet.',
     link: '/one/dashboard',
   });
+
+// Wallet sales (plans, places, credits) by a member's client: held a few days, then paid.
+export const saleCommissionHeld = (row) =>
+  notify(row.userId, {
+    event: 'partner.sale',
+    brand: 'Pirento One',
+    label: oneLine(row.key)?.name ?? 'A sale',
+    big: `${rupees(row.amount)} on its way`,
+    note: `Your client bought it. Your commission reaches your wallet after ${SALE_HOLD_DAYS} days if it is not refunded.`,
+    link: '/one/dashboard/earnings',
+  });
+
+export const saleCommissionPaid = (row) =>
+  notify(row.userId, {
+    event: 'commission.paid',
+    brand: 'Pirento One',
+    label: oneLine(row.key)?.name ?? 'A sale',
+    big: `${rupees(row.amount - (row.tds ?? 0))} commission`,
+    note: 'Your commission on a client’s purchase is in your wallet.',
+    link: '/one/dashboard/earnings',
+  });
+
+// A member booked a service for their client: the client pays it from their own account.
+export const bookedByMember = (order) =>
+  orderUpdate(
+    order,
+    'Ready to pay',
+    `${order.serviceName} was booked for you by your Pirento One member. Pay for it from your dashboard to get started.`,
+  );
 
 export const partnerPlanEnding = (partner) =>
   notify(partner.userId, {

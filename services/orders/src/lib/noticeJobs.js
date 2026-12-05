@@ -5,6 +5,7 @@ import {HEARING_REMIND_DAYS, RENEW_REMIND_DAYS, reminderDue} from '@pirento/shar
 import {HOUR, callService, indiaDay, runEvery} from '@pirento/shared/server';
 import {config} from '../config.js';
 import {checkDiy} from './diy.js';
+import {sweepSaleCommissions} from './one.js';
 import {CourtCase} from '../models/CourtCase.js';
 import {DiyDoc} from '../models/DiyDoc.js';
 import {Invoice} from '../models/Invoice.js';
@@ -116,4 +117,5 @@ export function startNoticeJobs() {
     await sendDigest();
     await checkSigning();
   });
+  runEvery('pirento one sales', HOUR, () => sweepSaleCommissions()); // commissions on clients' wallet sales
 }

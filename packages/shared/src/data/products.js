@@ -488,13 +488,15 @@ export const PRODUCTS = [
     name: 'Pirento One',
     short: 'One',
     quote: 'Alone we can do so little; together we can do so much.',
-    overview: 'Get a partner code, share it, and see every order it brings in.',
+    overview:
+      'A membership for selling every Pirento product: a link for each, clients who stay yours, and commission on what they buy.',
     highlights: [
-      {title: 'Partner code', body: 'One code and link to share with your clients.'},
-      {title: 'Referred orders', body: 'See each order placed with your code and its status.'},
-      {title: 'Client privacy', body: 'You see the order, never your client’s contact details or answers.'},
+      {title: 'Sell every product', body: 'A link and QR for each product, and booking a service for a client.'},
+      {title: 'Clients stay yours', body: 'Whoever opens your link first stays your client for a year.'},
+      {title: 'Clear earnings', body: 'A rate for each line, a monthly statement and TDS shown against your PAN.'},
     ],
-    caveat: 'Commission depends on your plan’s rate and on orders being completed. No income is guaranteed.',
+    caveat:
+      'Commission depends on your plan’s rates and on sales not being cancelled or refunded; Pirento Capital earns none. No income is guaranteed.',
     status: 'now',
   },
   {

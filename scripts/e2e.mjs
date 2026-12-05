@@ -3,6 +3,7 @@
 import {bankForSlug} from '@pirento/shared/exam';
 import {SANDBOX_AUTH, TEST_BHARAT_IDS, verhoeffCheckDigit} from '@pirento/shared';
 import crypto from 'node:crypto';
+import {quizOf} from '../services/orders/src/lib/training.js';
 
 const B = process.env.API_URL ?? 'http://127.0.0.1:4000/api';
 let ok = 0,
@@ -2329,6 +2330,92 @@ await call(`/orders/staff/partner-plans/${proP._id}`, {
 });
 check('a retired plan is not offered', !(await call('/orders/partner-plans')).data?.some((p) => p._id === proP._id));
 
+// Pirento One selling: a client opened through a link stays with the first member; quizzes before booking; a booking
+// lands unpaid in the client's account; the PAN for TDS; the team's settings, leaderboard and TDS report.
+const ORDERS = process.env.ORDERS_URL ?? 'http://127.0.0.1:4004';
+const runOne = (daysAhead) =>
+  fetch(ORDERS + '/internal/one/run', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-internal-key': process.env.INTERNAL_KEY ?? 'dev-only-internal-key',
+    },
+    body: JSON.stringify({at: new Date(Date.now() + daysAhead * 86_400_000).toISOString()}),
+  }).then((r) => r.json());
+const oneClient = await login(`client${Date.now()}@example.com`);
+{
+  const claim = (tok, code) => call('/orders/one/claim', {method: 'POST', token: tok, body: {code}});
+  check('a link makes a client', (await claim(oneClient, partner.code)).data?.linked === true);
+  check('another code cannot take them during the year', (await claim(oneClient, 'P000000')).data?.linked === false);
+  check('a member is never their own client', (await claim(user, partner.code)).data?.linked === false);
+  const me = (await call('/orders/partner/me', {token: user})).data;
+  check(
+    'the member counts their clients',
+    (me?.clients?.link ?? 0) >= 1 && (me?.clients?.order ?? 0) >= 1,
+    me?.clients,
+  );
+  check(
+    'every line has a rate, Pirento Capital none',
+    me?.rates?.find((r) => r.key === 'giftox')?.pct === 15 && !me.rates.some((r) => r.product === 'capital'),
+    me?.rates,
+  );
+
+  const booking = {
+    serviceSlug: 'giftox-welcome-kit',
+    name: 'Asha Client',
+    email: `booked${Date.now()}@example.com`,
+    intake: gift,
+    consent: true,
+  };
+  const book = (body) => call('/orders/partner/book', {method: 'POST', token: user, body});
+  check('booking waits for the product quiz', (await book(booking)).error?.code === 'TRAINING');
+  const list = (await call('/orders/partner/training', {token: user})).data ?? [];
+  check(
+    'quizzes come without answers',
+    list.some((q) => q.slug === 'giftox') && !JSON.stringify(list).includes('"answer"'),
+    list,
+  );
+  const quiz = quizOf('giftox');
+  const take = (answers) => call('/orders/partner/training/giftox', {method: 'POST', token: user, body: {answers}});
+  check(
+    'a wrong answer does not pass',
+    (await take(quiz.questions.map((q) => (q.answer + 1) % q.options.length))).data?.passed === false,
+  );
+  check('the right answers pass', (await take(quiz.questions.map((q) => q.answer))).data?.passed === true);
+  check('booking needs the client’s agreement', (await book({...booking, consent: false})).status === 400);
+  const self = (await call('/auth/me', {token: user})).data?.email;
+  check('a member cannot book for themselves', (await book({...booking, email: self})).status === 400);
+  const booked = (await book(booking)).data;
+  check('the member books for a client', booked?.orderNo > 0 && booked.amount > 0, booked);
+  const row = (await call('/orders/partner/me', {token: user})).data?.orders.find((o) => o.orderNo === booked?.orderNo);
+  check('the booking carries the member code, unpaid', row?.status === 'pending_payment' && row.bookedBy?.partner, row);
+
+  check(
+    'a PAN is checked',
+    (await call('/orders/partner/pan', {method: 'PUT', token: user, body: {name: 'Test User', pan: 'ABC123'}}))
+      .status === 400,
+  );
+  const pan = (
+    await call('/orders/partner/pan', {method: 'PUT', token: user, body: {name: 'Test User', pan: 'abcde1234f'}})
+  ).data;
+  check('the PAN is kept, shown by its last four', pan?.last4 === '234F', pan);
+  check(
+    'the PAN never comes back whole',
+    !JSON.stringify((await call('/orders/partner/me', {token: user})).data).includes('ABCDE1234F'),
+  );
+
+  check(
+    'only finance changes Pirento One settings',
+    (await call('/orders/staff/one/settings', {method: 'PUT', token: staffToken, body: {}})).status === 403,
+  );
+  const board = (await call('/orders/staff/one/leaderboard', {token: boss})).data;
+  check(
+    'the leaderboard lists the member with clients and the PAN',
+    board?.rows.some((r) => r.code === partner.code && r.clients >= 2 && r.pan && r.trained >= 1),
+    board,
+  );
+}
+
 // ── Admin: coupons ──────────────────────────────────────────────────────
 const code = `E2E${Date.now().toString().slice(-6)}`;
 check(
@@ -4636,6 +4723,51 @@ check('paid once', (await call('/wallet', {token: user})).data.balance === aiWal
 await call(`/ai/plans/${aiPlan._id}/buy`, {method: 'POST', token: user});
 check('a double click pays once', (await call('/wallet', {token: user})).data.balance === aiWalletBefore - 9900);
 check('the plan raises the allowance', (await call('/ai/usage', {token: user})).data?.limit === 200);
+// Pirento One: a client buys a plan from the wallet; with TDS on, the member gets their share less TDS after the wait.
+{
+  await call('/orders/staff/one/settings', {
+    method: 'PUT',
+    token: boss,
+    body: {tds: {on: true, pct: 2, noPanPct: 20}, levels: [], bookingsPerDay: 20},
+  });
+  await call('/wallet/topup', {method: 'POST', token: oneClient, body: {amount: 99}});
+  await call(`/ai/plans/${aiPlan._id}/buy`, {method: 'POST', token: oneClient});
+  let invoiced = false;
+  for (let i = 0; i < 40 && !invoiced; i++) {
+    invoiced = ((await call('/orders/invoices/mine', {token: oneClient})).data ?? []).some((x) => x.product === 'ai');
+    if (!invoiced) await new Promise((r) => setTimeout(r, 250));
+  }
+  const before = (await call('/wallet', {token: user})).data.balance;
+  const now = await runOne(0);
+  const held = (await call('/orders/partner/me', {token: user})).data?.sales?.find((r) => r.key === 'ai');
+  const gross = Math.floor((9900 * 15) / 100);
+  const tds = Math.floor((gross * 2) / 100);
+  check(
+    'a client’s wallet sale earns, held first',
+    now.data?.made >= 1 && held?.status === 'held' && held.amount === gross && held.tds === tds,
+    {now, held},
+  );
+  check('nothing is paid before the wait', (await call('/wallet', {token: user})).data.balance === before);
+  await runOne(8);
+  const after = (await call('/wallet', {token: user})).data.balance;
+  check('after the wait the share less TDS reaches the wallet', after - before === gross - tds, {before, after});
+  await runOne(9);
+  check('a sale pays once', (await call('/wallet', {token: user})).data.balance === after);
+  const st = (await call('/orders/partner/statement', {token: user})).data;
+  check('the statement shows commission and TDS', st?.total.gross >= gross && st.total.tds >= tds, st?.total);
+  const report = (await call('/orders/staff/one/tds', {token: boss})).data;
+  check(
+    'the TDS report names the PAN',
+    report?.rows.some((r) => r.code === partner.code && r.pan === 'ABCDE1234F' && r.tds >= tds),
+    report,
+  );
+  check('the TDS report is for finance', (await call('/orders/staff/one/tds', {token: staffToken})).status === 403);
+  await call('/orders/staff/one/settings', {
+    method: 'PUT',
+    token: boss,
+    body: {tds: {on: false, pct: 2, noPanPct: 20}, levels: [], bookingsPerDay: 20},
+  });
+}
 // ── Invoices for what is paid from the wallet ──
 {
   const salesOf = async (tok) => ((await call('/orders/invoices/mine', {token: tok})).data ?? []).filter((i) => i.ref);

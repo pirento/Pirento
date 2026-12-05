@@ -13,13 +13,6 @@ export const freePlan = () => PartnerPlan.findOne({price: 0, active: true}).sort
 export const paidPlanOf = (partner, now = new Date()) =>
   partner?.plan?.until && new Date(partner.plan.until) > now ? partner.plan : null;
 
-/** The commission rate a partner earns today: their paid plan's, else the free plan's, else 0. */
-export async function rateFor(partner) {
-  const paid = paidPlanOf(partner);
-  if (paid) return paid.commissionPct;
-  return (await freePlan())?.commissionPct ?? 0;
-}
-
 /** When a purchase made now ends: a renewal of the same running plan adds to it, anything else starts today. */
 export function endOf(partner, plan, now = new Date()) {
   const running = paidPlanOf(partner, now);
@@ -48,7 +41,13 @@ export async function buyPlan(partner, planId, now = new Date()) {
     note: `Pirento One · ${plan.name} plan, ${plan.months} month${plan.months === 1 ? '' : 's'}`.slice(0, 140),
   });
   const set = {
-    plan: {id: String(plan._id), name: plan.name, commissionPct: plan.commissionPct, until: endOf(partner, plan, now)},
+    plan: {
+      id: String(plan._id),
+      name: plan.name,
+      commissionPct: plan.commissionPct,
+      rates: plan.rates ?? {},
+      until: endOf(partner, plan, now),
+    },
     lastPurchase: ref,
   };
   return (

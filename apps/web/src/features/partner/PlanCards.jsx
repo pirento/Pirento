@@ -1,4 +1,5 @@
 // Pirento One plans as pricing cards, for its home page and its dashboard; `action` adds each card's button.
+import {oneLine} from '@pirento/shared';
 import {CheckList} from '../../components/ui/Blocks';
 import {Tag} from '../../components/ui/Tag';
 import {appDashboards} from '../../data/site';
@@ -31,6 +32,15 @@ export function PlanCards({plans, current, action}) {
               <span className="display text-4xl tabular-nums">{p.commissionPct}%</span>
               <span className="text-sm text-muted">{copy.rateLabel}</span>
             </div>
+            {Object.keys(p.rates ?? {}).length > 0 && (
+              <ul className="mt-3 space-y-1 text-sm text-muted">
+                {Object.entries(p.rates).map(([k, pct]) => (
+                  <li key={k}>
+                    {oneLine(k)?.name}: <span className="tabular-nums text-ink">{pct}%</span>
+                  </li>
+                ))}
+              </ul>
+            )}
 
             {p.features.length > 0 && (
               <div className="mt-8">

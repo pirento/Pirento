@@ -14,6 +14,9 @@ import {Shipment} from '../models/Shipment.js';
 import {Invoice} from '../models/Invoice.js';
 import {OrderFile} from '../models/OrderFile.js';
 import {Partner} from '../models/Partner.js';
+import {Client} from '../models/Client.js';
+import {SaleCommission} from '../models/SaleCommission.js';
+import {sweepSaleCommissions} from '../lib/one.js';
 
 export const internalRoutes = Router();
 internalRoutes.use('/internal', requireInternal);
@@ -72,9 +75,21 @@ internalRoutes.post('/internal/forget', validate(z.object({userId: z.string().mi
     Order.updateMany({userId, 'rating.comment': {$exists: true}}, {$unset: {'rating.comment': 1}}),
     // Commission not yet in their wallet is dropped: the account is going, and a credit would reopen its wallet.
     Order.updateMany({'commission.userId': userId, 'commission.paid': {$ne: true}}, {$unset: {commission: 1}}),
+    SaleCommission.updateMany(
+      {userId, status: {$in: ['held', 'paying']}},
+      {$set: {status: 'void', reason: 'Account deleted'}},
+    ),
+    SaleCommission.updateMany({clientId: userId}, {$unset: {clientId: 1}}),
+    // Who was whose client: theirs as a member and as a client.
+    Client.deleteMany({$or: [{userId}, {partnerUserId: userId}]}),
   ]);
   await dropFiles(stored);
   res.json({data: {forgotten: true}});
+});
+
+/** Pirento One's wallet-sale commissions at a chosen time: the hourly job, run by the tests. */
+internalRoutes.post('/internal/one/run', validate(z.object({at: z.coerce.date().optional()})), async (req, res) => {
+  res.json({data: await sweepSaleCommissions(req.body.at ?? new Date())});
 });
 
 /** Pirento AI's look at a person's own orders: number, service, status and amount of the latest ten. */

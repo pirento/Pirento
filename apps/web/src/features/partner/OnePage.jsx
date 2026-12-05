@@ -1,4 +1,5 @@
-// Pirento One dashboard: join, the partner link and what it brought, every referred order, and the plans.
+// Pirento One dashboard: join, the member link and what it brought, selling every product, referred orders,
+// earnings, the product quizzes and the plans.
 import {useState} from 'react';
 import {Link} from 'react-router-dom';
 import {Check, Copy} from 'lucide-react';
@@ -11,6 +12,9 @@ import {appDashboards} from '../../data/site';
 import {useSignedIn} from '../auth/useSignedIn';
 import {AppFrame} from '../products/AppFrame';
 import {PlanCards} from './PlanCards';
+import {EarningsSection} from './EarningsSection';
+import {SellSection} from './SellSection';
+import {TrainingSection} from './TrainingSection';
 import {api} from '../../lib/api/client';
 import {useApi} from '../../lib/api/useApi';
 import {formatDate, inr} from '../../lib/format';
@@ -75,8 +79,8 @@ export function One({product, section}) {
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
   usePageMeta({
-    title: 'Pirento One — partners',
-    description: 'Share your partner code and track the orders it brings.',
+    title: 'Pirento One — members',
+    description: 'Sell every Pirento product with your member links and see what you earn.',
   });
   if (redirect) return redirect;
 
@@ -154,14 +158,14 @@ export function One({product, section}) {
     return (
       <AppFrame {...frame} title={copy.hello} intro={copy.intro}>
         <div className="max-w-2xl rounded-[22px] border border-rule p-8" data-reveal>
-          <p className="body">Joining is free. You get a code and a link to share.</p>
+          <p className="body">Joining is free. You get a code and a link for every Pirento product.</p>
           {error && (
             <p role="alert" className="mt-4 text-sm">
               ⚠ {error}
             </p>
           )}
           <Button onClick={join} variant="accent" className="mt-6">
-            Become a partner
+            Become a member
           </Button>
           <p className="mt-4 text-sm text-muted">
             {copy.commission(freePlan)}{' '}
@@ -175,6 +179,27 @@ export function One({product, section}) {
   }
   if (!d) return <AppFrame {...frame} title={copy.hello} />;
 
+  if (section === 'sell') {
+    return (
+      <AppFrame {...frame} title={copy.sell.title}>
+        <SellSection me={d} />
+      </AppFrame>
+    );
+  }
+  if (section === 'earnings') {
+    return (
+      <AppFrame {...frame} title={copy.earnings.title}>
+        <EarningsSection me={d} reload={me.reload} />
+      </AppFrame>
+    );
+  }
+  if (section === 'training') {
+    return (
+      <AppFrame {...frame} title={copy.training.title} intro={copy.training.intro}>
+        <TrainingSection reload={me.reload} />
+      </AppFrame>
+    );
+  }
   if (section === 'referrals') {
     return (
       <AppFrame {...frame} title={copy.referrals.title}>
@@ -211,12 +236,20 @@ export function One({product, section}) {
         <StatsRow
           compact
           stats={[
+            {value: String(Object.values(d.clients ?? {}).reduce((n, c) => n + c, 0)), label: 'Clients'},
             {value: String(d.orders.length), label: 'Orders with your code'},
             {value: String(settled.length), label: 'Paid'},
             {value: inr(settled.reduce((n, o) => n + o.amount, 0) / 100), label: 'Paid order value'},
             {
-              value: inr(d.orders.reduce((n, o) => n + (o.commission?.paid ? o.commission.amount : 0), 0) / 100),
-              label: 'Commission earned',
+              value: inr(
+                (d.orders.reduce(
+                  (n, o) => n + (o.commission?.paid ? o.commission.amount - (o.commission.tds ?? 0) : 0),
+                  0,
+                ) +
+                  d.sales.reduce((n, r) => n + (r.status === 'paid' ? r.amount - (r.tds ?? 0) : 0), 0)) /
+                  100,
+              ),
+              label: 'Earned',
             },
           ]}
         />

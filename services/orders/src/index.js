@@ -4,6 +4,7 @@ import {createApp, finish, start} from '@pirento/shared/server';
 import {config} from './config.js';
 import {publicRoutes} from './routes/public.routes.js';
 import {partnerRoutes} from './routes/partner.routes.js';
+import {oneRoutes} from './routes/one.routes.js';
 import {staffRoutes} from './routes/staff.routes.js';
 import {paymentRoutes} from './routes/payment.routes.js';
 import {customerRoutes} from './routes/customer.routes.js';
@@ -30,6 +31,7 @@ app.use(
   legalRoutes, // /staff/legal/… and /legal/…, before /staff/:id and /:id
   publicRoutes,
   partnerRoutes,
+  oneRoutes, // /staff/one/…, before /staff/:id
   couponRoutes,
   staffRoutes,
   fileRoutes,

@@ -3,6 +3,7 @@ import {Router} from 'express';
 import {z} from 'zod';
 import {
   FULFILMENT,
+  ONE_LINES,
   STAFF_TRANSITIONS,
   greenCertNo,
   hasGreenCert,
@@ -34,6 +35,7 @@ import {Order} from '../models/Order.js';
 import {Partner} from '../models/Partner.js';
 import {PartnerPlan} from '../models/PartnerPlan.js';
 import {paidPlanOf} from '../lib/plans.js';
+import {payHeld} from '../lib/one.js';
 import {
   completionCode,
   findAccessible,
@@ -154,8 +156,14 @@ staffRoutes.post('/staff/partners/pay-owed', requireRole(...ACCESS.partners), as
       console.error(`commission for order #${order.orderNo} still owed:`, err.message);
     }
   }
-  audit(req, 'partner.commission_paid', `${paid} orders`, owed.length > paid ? `${owed.length - paid} still owed` : '');
-  res.json({data: {paid, left: owed.length - paid}});
+  const sales = await payHeld(); // wallet-sale commissions whose wait is over, or whose credit failed
+  audit(
+    req,
+    'partner.commission_paid',
+    `${paid} orders, ${sales} sales`,
+    owed.length > paid ? `${owed.length - paid} still owed` : '',
+  );
+  res.json({data: {paid, sales, left: owed.length - paid}});
 });
 
 // Pirento One plans. Finance sees them; only a superadmin makes or changes one (a price and a rate are promises).
@@ -165,6 +173,8 @@ const planBody = z
     price: z.number().int().min(0).max(1_000_000), // rupees
     months: z.number().int().min(0).max(36),
     commissionPct: z.number().min(0).max(50),
+    // A line's own rate; a line left out earns commissionPct. Pirento Capital is never a line.
+    rates: z.record(z.enum(ONE_LINES.map((l) => l.key)), z.number().min(0).max(50)).default({}),
     features: z.array(z.string().trim().min(1).max(80)).max(8),
     recommended: z.boolean(),
     active: z.boolean(),

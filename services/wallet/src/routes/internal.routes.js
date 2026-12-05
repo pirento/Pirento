@@ -118,6 +118,16 @@ internalRoutes.post('/internal/sales/monthly', validate(z.object({prefix, ...per
   res.json({data: rows.map((r) => ({userId: r.user_id, amount: Number(r.amount), count: Number(r.count)}))});
 });
 
+/** Which of these refs are in the ledger: Pirento One asks whether a sale was refunded before paying on it. */
+internalRoutes.post(
+  '/internal/refunded',
+  validate(z.object({refs: z.array(z.string().min(1).max(160)).min(1).max(100)})),
+  async (req, res) => {
+    const {rows} = await query(`SELECT ref FROM transactions WHERE ref = ANY($1)`, [req.body.refs]);
+    res.json({data: rows.map((r) => r.ref)});
+  },
+);
+
 /** A balance, so auth can refuse to delete an account that still holds money. */
 internalRoutes.post('/internal/balance', validate(z.object({userId: z.string().min(1)})), async (req, res) => {
   res.json({data: await balanceOf(req.body.userId)});

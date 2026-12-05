@@ -672,6 +672,13 @@ export const NOTICE_EVENTS = [
     sample: {brand: 'Pirento One', label: 'Pro partner plan', big: 'Ends in 7 days', note: 'Renew to keep 12%.'},
   },
   {
+    id: 'partner.sale',
+    product: 'one',
+    title: 'A client bought a plan or place',
+    channels: bell,
+    sample: {brand: 'Pirento One', label: 'Pirento AI plans', big: '₹60 on its way', note: 'Paid after 7 days.'},
+  },
+  {
     id: 'partner.referral',
     product: 'one',
     title: 'An order came through your referral',

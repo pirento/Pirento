@@ -7,9 +7,9 @@ import {ApiError, badInput, callService, conflict, requireAuth, validate} from '
 import {config} from '../config.js';
 import {Expert, expertView} from '../models/Expert.js';
 import {Order} from '../models/Order.js';
-import {Partner} from '../models/Partner.js';
 import {findAccessible, findOwn, nextOrderNo, questionsOf} from '../lib/orders.js';
 import {discountOf} from '../lib/coupons.js';
+import {lockClient} from '../lib/one.js';
 import {customerAnswered} from '../lib/notices.js';
 
 export const customerRoutes = Router();
@@ -42,9 +42,10 @@ customerRoutes.post(
     const maxQty = service.maxQty ?? 1;
     if (req.body.quantity > maxQty) throw badInput(`You can order at most ${maxQty} at a time`);
 
-    // An unknown partner code, or your own, is ignored: it must never block a purchase.
-    const partner = req.body.ref && (await Partner.findOne({code: req.body.ref}));
-    const ref = partner && partner.userId !== req.user.sub ? partner.code : undefined;
+    // The client's member, if they have one; else the code they came with becomes it. An unknown code, or the
+    // buyer's own, is ignored: it must never block a purchase.
+    const lock = await lockClient({clientId: req.user.sub, code: req.body.ref, via: 'order'}).catch(() => null);
+    const ref = lock?.code;
 
     const pack = packageOf(service, req.body.packageId);
     if (!pack) throw badInput('Choose one of the packages on offer');

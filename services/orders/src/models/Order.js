@@ -54,14 +54,25 @@ export const Order = mongoose.model(
       code: {type: String, unique: true, sparse: true}, // public completion code
       ref: {type: String, index: true}, // Pirento One partner code that brought this order
       // The partner's share, fixed when the order completes; `paid` once it reached their wallet.
-      commission: {_id: false, userId: String, pct: Number, amount: Number, paid: Boolean},
+      // amount is the gross share; tds what was kept back for tax; the wallet gets amount − tds.
+      commission: {
+        _id: false,
+        userId: String,
+        key: String,
+        pct: Number,
+        amount: Number,
+        tds: Number,
+        paid: Boolean,
+        at: Date,
+      },
       coupon: String, // code used at checkout
       discount: {type: Number, default: 0}, // paise taken off by the coupon; amount is after it
       couponCounted: Boolean, // the coupon's use was counted for this order (once, whatever the retries)
       // Green and Giftox: what the team recorded on delivery (FULFILMENT in the shared order rules), with who and when.
       fulfilment: {type: Object},
       assignee: {_id: false, id: String, email: String}, // the staffer working it
-      bookedBy: {_id: false, id: String, email: String}, // a staffer who placed it for the customer
+      // a staffer who placed it for the customer, or a Pirento One member (partner: true) for their client
+      bookedBy: {_id: false, id: String, email: String, partner: Boolean},
       // Pirento Legal's desk (routes/legal.routes.js):
       // a part of a quote sent after a consultation; parts after the first wait (held) until the team opens them
       quote: {_id: false, id: String, part: Number, of: Number, title: String, note: String, fromOrderNo: Number},
