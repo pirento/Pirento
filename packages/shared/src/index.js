@@ -145,6 +145,7 @@ export {
   shareOf,
   tdsOf,
 } from './data/one.js';
+export {LEGAL_ENTITY_TYPES, DUE_DATES, LEGAL_HOME_CHECKED, OFFICE, upcomingDueDates} from './data/legalHome.js';
 export {GREEN_DONATION, GREEN_DRIVES} from './data/greenDrives.js';
 export {
   AGREEMENT_MONTHS,

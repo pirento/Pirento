@@ -3,11 +3,14 @@ import {Link} from 'react-router-dom';
 import {ArrowUpRight} from 'lucide-react';
 import {getProduct} from '@pirento/shared';
 import {Illustration} from '../../components/Illustration';
-import {productArt, productIllustration} from '../../data/site';
+import {legalHome, productArt, productIllustration} from '../../data/site';
 import {ArtFigure} from '../../components/ArtFigure';
 import {Heading, Label, Section, SectionHeader} from '../../components/ui/Heading';
 import {Steps} from '../../components/ui/Blocks';
 import {ProductIcon} from '../../components/ui/ProductIcon';
+
+/** A section's heading: Legal words its own in plain language; the others keep the shared one. */
+export const titleFor = (product, key, fallback) => (product.slug === 'legal' && legalHome.titles[key]) || fallback;
 
 const featuresOf = (product) => [...product.highlights, ...(product.more ?? [])];
 
@@ -74,7 +77,12 @@ function FeatureBento({product, n}) {
   const [lead, ...rest] = featuresOf(product);
   return (
     <Section id="features" className="pt-0! md:pt-0!">
-      <SectionHeader n={n} label="What you get" title="What it does / today." intro={product.overview} />
+      <SectionHeader
+        n={n}
+        label="What you get"
+        title={titleFor(product, 'features', 'What it does / today.')}
+        intro={product.overview}
+      />
       <div className="mt-16 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         <div
           className="flex flex-col justify-between rounded-[22px] bg-stone p-8 md:col-span-2 md:p-12 lg:row-span-2"
@@ -111,7 +119,7 @@ export function Audience({product, n}) {
   if (!product.audience) return null;
   return (
     <Section id="who">
-      <SectionHeader n={n} label="Who it is for" title="Made for / people like you." />
+      <SectionHeader n={n} label="Who it is for" title={titleFor(product, 'who', 'Made for / people like you.')} />
       <ProductArt product={product} part="who" className="mt-12 max-w-3xl" />
       <ul className="mt-16 grid border-t border-rule lg:grid-cols-3">
         {product.audience.map((a, i) => (
@@ -173,7 +181,7 @@ export function How({product, variant = 'steps', n}) {
       <Section id="how">
         <div className="grid gap-12 lg:grid-cols-12">
           <div className="lg:col-span-5">
-            <SectionHeader n={n} label="How it works" title="Step by / step." />
+            <SectionHeader n={n} label="How it works" title={titleFor(product, 'how', 'Step by / step.')} />
             <ProductArt product={product} part="how" className="mt-12" />
           </div>
           <ol className="relative border-l border-rule lg:col-span-7">
@@ -185,7 +193,10 @@ export function How({product, variant = 'steps', n}) {
                     i === product.steps.length - 1 ? 'border-accent bg-accent' : 'border-ink bg-paper'
                   }`}
                 />
-                <span className="text-sm text-muted tabular-nums">Step {String(i + 1).padStart(2, '0')}</span>
+                <span className="text-sm text-muted tabular-nums">
+                  Step {String(i + 1).padStart(2, '0')}
+                  {s.time && ` · ${s.time}`}
+                </span>
                 <h3 className="mt-2 text-2xl">{s.title}</h3>
                 <p className="mt-2 max-w-lg leading-relaxed text-muted">{s.body}</p>
               </li>
@@ -199,7 +210,11 @@ export function How({product, variant = 'steps', n}) {
     <section id="how" className="inverse py-28 md:py-40">
       <div className="container-x">
         <Label n={n}>How it works</Label>
-        <Heading text="From first click / to done." className="h-section mt-6 mb-12" data-lines />
+        <Heading
+          text={titleFor(product, 'how', 'From first click / to done.')}
+          className="h-section mt-6 mb-12"
+          data-lines
+        />
         <ProductArt product={product} part="how" className="mb-20 max-w-3xl" />
         <Steps steps={product.steps} />
       </div>

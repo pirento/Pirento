@@ -20,11 +20,24 @@ const signIn = {
 const SITE = {
   legal: {
     pill: 'Accepting clients',
+    // `time`: how long the step usually takes, shown beside it on the home page.
     steps: [
-      {title: 'Pick a service', body: 'Every service shows its price and usual time before you start.'},
-      signIn,
-      {title: 'Answer a few questions', body: 'Your state, your setup and what you need. It takes a minute.'},
-      {title: 'We do the work', body: 'Pay once; follow each step and our notes in your dashboard.'},
+      {
+        title: 'Pick a service',
+        body: 'Every service shows its price and usual time before you start.',
+        time: 'A few minutes',
+      },
+      {...signIn, time: 'About a minute'},
+      {
+        title: 'Answer a few questions',
+        body: 'Your state, your setup and what you need. It takes a minute.',
+        time: 'About a minute',
+      },
+      {
+        title: 'We do the work',
+        body: 'Pay once; follow each step and our notes in your dashboard.',
+        time: 'The usual time shown on the service',
+      },
     ],
     faq: [
       {

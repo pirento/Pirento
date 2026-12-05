@@ -1883,6 +1883,76 @@ export const legalCopy = {
   showAll: (n) => `Show all ${n}`,
 };
 
+// Pirento Legal's home page: plain-language headings and the words of its own sections (facts in legalHome.js).
+export const legalHome = {
+  hero: {
+    title: 'Company, GST, trademark, notices. / Done for you.',
+    quote: (q) => `“${q}”`,
+    reach: (hours, phone) => `We answer ${hours} · WhatsApp ${phone}`,
+  },
+  // The shared home sections, worded for Legal.
+  titles: {
+    features: 'What our team / handles.',
+    who: 'Who comes / to us.',
+    how: 'Four steps, / start to finish.',
+    faq: 'Asked before / every order.',
+  },
+  compare: {
+    label: 'Business types',
+    title: 'Which registration / suits you?',
+    intro: 'The general rules for each kind of business in India. Your CA or our expert confirms them for your case.',
+    rows: [
+      ['owners', 'Who you need'],
+      ['liability', 'If the business owes money'],
+      ['entity', 'Separate legal person'],
+      ['filings', 'Every year'],
+    ],
+    price: 'Our price from',
+    time: 'Usually takes',
+    open: 'See this service',
+  },
+  documents: {
+    label: 'Documents',
+    title: 'What to keep / ready.',
+    intro: 'The papers our team asks for first. Each service page has the full list.',
+    slugs: [
+      'private-limited-company',
+      'gst-registration',
+      'trademark-registration',
+      'llp-registration',
+      'fssai',
+      'udyam-msme',
+    ],
+    more: (n) => `${n} more on the service page`,
+  },
+  calendar: {
+    label: 'Due dates',
+    title: 'Coming up / in the next 60 days.',
+    intro:
+      'Statutory due dates for GST, TDS, PF, income tax and company filings. The government sometimes extends them; we tell you when it does.',
+    monthly: 'Every month',
+    yearly: 'Once a year',
+    file: 'Get it filed',
+  },
+  directory: {
+    label: 'Every service',
+    title: 'All our services, / by category.',
+    intro: (n, c) => `${n} services in ${c} categories, each with its price and usual time.`,
+    consult: 'Quote after a call',
+  },
+  office: {
+    label: 'The company',
+    title: 'Who you are / dealing with.',
+    hours: 'Hours',
+    whatsapp: 'WhatsApp',
+    email: 'Email',
+    company: 'Company',
+    cin: 'CIN',
+    gstin: 'GSTIN',
+    checked: (d) => `Facts on this page last checked on ${d}.`,
+  },
+};
+
 export const servicePageCopy = {
   from: 'From',
   choose: 'See the packages',

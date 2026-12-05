@@ -1,5 +1,6 @@
 // Pirento on WhatsApp: the bot's menu and its fixed replies, shared by the support service (which answers) and the
 // website's WhatsApp page (which shows what people can do there). Anything not on the menu goes to Pirento AI.
+import {OFFICE} from './legalHome.js';
 
 export const WA_MENU = [
   {key: '1', label: 'My orders', ask: 'Show my latest orders with their status.'},
@@ -30,7 +31,7 @@ export const WA_TEXT = {
   unlinked: (site) =>
     `This number is not on a Pirento account yet, so I cannot see your orders. Add it at ${site}/account, then write again. I can still answer general questions.`,
   handover: (ticketNo) =>
-    `A person from our team will reply here${ticketNo ? `. Your ticket is *#${ticketNo}*` : ''}. Our hours are 10 am to 7 pm, Monday to Saturday.`,
+    `A person from our team will reply here${ticketNo ? `. Your ticket is *#${ticketNo}*` : ''}. Our hours are ${OFFICE.hours}.`,
   stopped: 'Done: no more Pirento notices on WhatsApp. Type *START* to turn them back on.',
   started: 'Done: Pirento notices will come here on WhatsApp. Type *STOP* any time to turn them off.',
   fallback: 'I could not answer that just now. Type *MENU* for options, or *7* to talk to a person.',

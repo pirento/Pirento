@@ -1,8 +1,10 @@
 // Product home hero in the product's own layout (see designs.js), with its working widget.
+import {OFFICE} from '@pirento/shared';
 import {Button} from '../../components/ui/Button';
 import {Heading} from '../../components/ui/Heading';
 import {StatusTag} from '../../components/ui/Tag';
 import {useSession} from '../../lib/api/session';
+import {legalHome} from '../../data/site';
 
 // "A, b." → two heading lines; the last line gets the highlighter.
 const titleLines = (quote) => quote.replace(/([,;]) /, '$1 / ');
@@ -13,7 +15,7 @@ export function Hero({product, design}) {
   // The widget takes the id of the section it stands in for, so in-page links still land on it.
   const covers = design.covers === 'how' ? 'how' : design.covers ? 'services' : undefined;
   const dashboard = `/${product.slug}/dashboard`;
-  const title = titleLines(product.quote);
+  const title = design.title ?? titleLines(product.quote);
   const hl = title.includes(' / ') ? title.split(' / ').at(-1) : undefined;
   const actions = (
     <div className={`mt-10 flex flex-wrap gap-3 ${hero === 'center' ? 'justify-center' : ''}`} data-hero-fade>
@@ -97,10 +99,20 @@ export function Hero({product, design}) {
       <div className={`min-w-0 lg:col-span-7 ${reverse ? 'lg:order-2' : ''}`}>
         {meta}
         <Heading as="h1" text={title} hl={hl} className="h-hero mt-6" />
-        <p className="body mt-8" data-hero-fade>
+        {design.title && (
+          <p className="mt-6 text-lg text-muted italic" data-hero-fade>
+            {legalHome.hero.quote(product.quote)}
+          </p>
+        )}
+        <p className="body mt-6" data-hero-fade>
           {product.overview}
         </p>
         {actions}
+        {design.reach && (
+          <p className="mt-8 text-sm text-muted" data-hero-fade>
+            {legalHome.hero.reach(OFFICE.hours, OFFICE.whatsappShown)}
+          </p>
+        )}
       </div>
       <div id={covers} className={`min-w-0 scroll-mt-24 lg:col-span-5 ${reverse ? 'lg:order-1' : ''}`} data-hero-visual>
         {widget}
