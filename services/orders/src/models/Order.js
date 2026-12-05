@@ -81,7 +81,49 @@ export const Order = mongoose.model(
       consult: {_id: false, slotId: String, at: Date, minutes: Number, link: String, with: String}, // the booked call
       renewsAt: Date, // when what was delivered must be renewed (a trademark, a licence): reminders before it
       rating: {_id: false, stars: Number, comment: String, at: Date}, // the customer's, after completion; never public
+      // Giftox (routes/giftox.routes.js, rules in @pirento/shared data/giftox.js):
+      // one box each to many people; someone without an address fills it in from their own link (stored as SHA-256)
+      recipients: {
+        type: [
+          {
+            name: String,
+            mobile: String,
+            email: String,
+            address: String,
+            pincode: String,
+            state: String,
+            status: {type: String, enum: ['address', 'ready', 'shipping', 'cancelled']}, // address: waiting for it
+            linkHash: String,
+            linkUntil: Date,
+            linkSentAt: Date,
+            filledAt: Date,
+            shipmentId: String,
+          },
+        ],
+        default: undefined,
+      },
+      bulkDiscount: Number, // paise off a many-people order at admin's tier; amount is after it
+      bulkPct: Number,
+      shipFrom: Date, // a date was asked for: no parcel is booked before this
+      // a branded box: logo → mockup (the team's) → review (the customer's) → approved; packing waits for approved
+      branding: {_id: false, step: String, note: String, at: Date},
+      items: {type: [{_id: false, id: String, name: String, qty: Number, price: Number}], default: undefined}, // your own box
+      stockTaken: Boolean, // its boxes or items came off the stock (once, on payment)
+      giftFor: {_id: false, id: String, orderNo: Number}, // a tree donation planted with a gift order
+      problem: {_id: false, ticketNo: Number, at: Date}, // the customer reported a problem with the gift
     },
-    {timestamps: true},
+    {
+      timestamps: true,
+      // A recipient's address link is theirs alone: its hash never leaves the server, only whether one went.
+      toJSON: {
+        transform: (_doc, ret) => {
+          for (const r of ret.recipients ?? []) {
+            r.linkSent = Boolean(r.linkHash);
+            delete r.linkHash;
+          }
+          return ret;
+        },
+      },
+    },
   ),
 );

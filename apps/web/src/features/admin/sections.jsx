@@ -15,6 +15,7 @@ import {LegalDeskAdmin} from '../legal/desk/LegalDeskAdmin';
 import {Enquiries} from './Enquiries';
 import {VaultCases} from './VaultCases';
 import {Shipments} from './Shipments';
+import {GiftoxAdmin} from './GiftoxAdmin';
 import {Invoices} from './Invoices';
 import {NoticesAdmin} from './NoticesAdmin';
 import {Deletions} from './Deletions';
@@ -58,6 +59,7 @@ export const SECTIONS = {
   enquiries: Enquiries,
   vault: VaultCases,
   shipments: Shipments,
+  giftox: GiftoxAdmin,
   invoices: Invoices,
   notifications: NoticesAdmin,
   users: Users,

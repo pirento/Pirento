@@ -7,7 +7,9 @@ const svc = (product, slug, extra) => ({product, slug, ...extra});
 
 const valid = (product, slug) =>
   Object.fromEntries(
-    checkoutQuestions(product, slug).map((q) => [q.id, q.options?.[0] ?? (q.pattern ? '9876500000' : 'note')]),
+    checkoutQuestions(product, slug)
+      .filter((q) => !q.optional) // optional ones may stay empty
+      .map((q) => [q.id, q.options?.[0] ?? (q.pattern ? '9876500000' : 'note')]),
   );
 
 test('accepts a full answer set and drops unknown keys', () => {

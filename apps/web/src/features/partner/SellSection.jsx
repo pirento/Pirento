@@ -3,11 +3,21 @@
 import {useState} from 'react';
 import {QRCodeSVG} from 'qrcode.react';
 import {Check, Copy, QrCode} from 'lucide-react';
-import {ONE_LINES, PRODUCTS, oneLink, packageOf, packagesOf, serviceQuestions} from '@pirento/shared';
+import {
+  ONE_LINES,
+  PRODUCTS,
+  checkoutQuestions,
+  oneLink,
+  packageOf,
+  packagesOf,
+  recipientsFromCsv,
+  serviceQuestions,
+} from '@pirento/shared';
 import {Button} from '../../components/ui/Button';
 import {DashSection} from '../../components/ui/DashSection';
 import {Field} from '../../components/ui/Field';
-import {appDashboards} from '../../data/site';
+import {TextArea} from '../../components/ui/TextArea';
+import {appDashboards, giftoxCopy} from '../../data/site';
 import {Question} from '../orders/Question';
 import {api} from '../../lib/api/client';
 import {inr} from '../../lib/format';
@@ -71,6 +81,9 @@ function BookForClient({trained}) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [booked, setBooked] = useState(null);
+  // Gift boxes to many people: the client's list, as on Giftox → Send to many.
+  const [list, setList] = useState({text: '', rows: [], problems: []});
+  const many = product === 'giftox' && list.rows.length > 0;
 
   if (!products.length) return <p className="body text-muted">{copy.book.untrained}</p>;
   if (booked) {
@@ -86,6 +99,7 @@ function BookForClient({trained}) {
             setSlug('');
             setAnswers({});
             setConsent(false);
+            setList({text: '', rows: [], problems: []});
           }}
         >
           {copy.book.another}
@@ -100,7 +114,14 @@ function BookForClient({trained}) {
     try {
       const order = await api('/orders/partner/book', {
         method: 'POST',
-        body: {...client, serviceSlug: slug, packageId: pack?.id, intake: answers, consent},
+        body: {
+          ...client,
+          serviceSlug: slug,
+          packageId: pack?.id,
+          intake: answers,
+          consent,
+          ...(many && {recipients: list.rows}),
+        },
       });
       setBooked({...order, email: client.email});
     } catch (err) {
@@ -176,8 +197,43 @@ function BookForClient({trained}) {
           </label>
         )}
       </div>
+      {service && product === 'giftox' && (
+        <div>
+          <TextArea
+            label={giftoxCopy.partner}
+            required={false}
+            rows={4}
+            maxLength={200_000}
+            value={list.text}
+            onChange={(e) => setList({...list, text: e.target.value})}
+          />
+          <p className="mt-2 text-sm text-muted">{giftoxCopy.bulk.help}</p>
+          <Button
+            type="button"
+            variant="outline"
+            icon={null}
+            className="mt-3"
+            onClick={() => setList({text: list.text, ...recipientsFromCsv(list.text)})}
+          >
+            {giftoxCopy.bulk.read}
+          </Button>
+          {list.rows.length > 0 && <p className="mt-3 text-sm">{giftoxCopy.bulk.people(list.rows.length)}</p>}
+          {list.problems.length > 0 && (
+            <ul role="alert" className="mt-3 space-y-1 text-sm">
+              {list.problems.slice(0, 10).map((p) => (
+                <li key={`${p.line}-${p.problem}`}>
+                  {giftoxCopy.bulk.line(p.line)}: {p.problem}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
       {service &&
-        serviceQuestions(service).map((q) => (
+        (many
+          ? checkoutQuestions('giftox', service.slug, service.questions, {bulk: true})
+          : serviceQuestions(service)
+        ).map((q) => (
           <Question key={q.id} q={q} value={answers[q.id]} onChange={(v) => setAnswers({...answers, [q.id]: v})} />
         ))}
       <label className="flex items-start gap-3 text-sm">
@@ -190,7 +246,7 @@ function BookForClient({trained}) {
         </p>
       )}
       <Button type="submit" variant="accent" disabled={busy || !service || !consent}>
-        {pack ? copy.book.submit(inr(pack.price)) : 'Book'}
+        {pack ? copy.book.submit(inr(pack.price * (many ? list.rows.length : 1))) : 'Book'}
       </Button>
     </form>
   );

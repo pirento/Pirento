@@ -17,6 +17,8 @@ import {Partner} from '../models/Partner.js';
 import {Client} from '../models/Client.js';
 import {SaleCommission} from '../models/SaleCommission.js';
 import {sweepSaleCommissions} from '../lib/one.js';
+import {remindGiftDates} from '../lib/giftox.js';
+import {GiftReminder} from '../models/GiftReminder.js';
 
 export const internalRoutes = Router();
 internalRoutes.use('/internal', requireInternal);
@@ -82,9 +84,29 @@ internalRoutes.post('/internal/forget', validate(z.object({userId: z.string().mi
     SaleCommission.updateMany({clientId: userId}, {$unset: {clientId: 1}}),
     // Who was whose client: theirs as a member and as a client.
     Client.deleteMany({$or: [{userId}, {partnerUserId: userId}]}),
+    // Giftox: their saved dates, and the people they sent gifts to (names, mobiles, emails and addresses).
+    GiftReminder.deleteMany({userId}),
+    Order.updateMany(
+      {userId, 'recipients.0': {$exists: true}},
+      {
+        $set: {'recipients.$[].name': 'Deleted account'},
+        $unset: {
+          'recipients.$[].mobile': 1,
+          'recipients.$[].email': 1,
+          'recipients.$[].address': 1,
+          'recipients.$[].pincode': 1,
+          'recipients.$[].linkHash': 1,
+        },
+      },
+    ),
   ]);
   await dropFiles(stored);
   res.json({data: {forgotten: true}});
+});
+
+/** Giftox's saved-date reminders at a chosen time: the daily job, run by the tests. */
+internalRoutes.post('/internal/giftox/run', validate(z.object({at: z.coerce.date().optional()})), async (req, res) => {
+  res.json({data: {reminded: await remindGiftDates(req.body.at ?? new Date())}});
 });
 
 /** Pirento One's wallet-sale commissions at a chosen time: the hourly job, run by the tests. */

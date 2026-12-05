@@ -1,8 +1,9 @@
 // Every notice the orders service sends, worded once: to the customer about their order, payment, refund, parcel
 // and planting; to Pirento One partners; and to the team about work waiting for them. Call sites name what
 // happened; the words and links live here. None of these ever fails the caller (see @pirento/shared/server).
-import {SALE_HOLD_DAYS, getProduct, oneLine} from '@pirento/shared';
-import {alertTeam, clearStaffNotices, notify, notifyStaff} from '@pirento/shared/server';
+import {GIFTOX, SALE_HOLD_DAYS, getProduct, oneLine} from '@pirento/shared';
+import {alertTeam, callService, clearStaffNotices, indiaDay, notify, notifyStaff} from '@pirento/shared/server';
+import {config} from '../config.js';
 
 const rupees = (paise) => `₹${Math.round(paise / 100).toLocaleString('en-IN')}`;
 const brandOf = (order) => getProduct(order.product)?.name ?? 'Pirento';
@@ -157,6 +158,8 @@ const parcelRow = (s, big, note) => ({
 /** A parcel's news for the person: booked and on its way, delivered, or a delivery that went wrong. */
 export function parcelNews(s, status, big) {
   if (!s.userId) return;
+  // A parcel to one of many recipients: the buyer follows them on the order and hears only of problems.
+  if (s.recipientId && !['failed', 'returned'].includes(status)) return;
   if (status === 'delivered') {
     return notify(s.userId, {
       event: 'shipment.delivered',
@@ -316,4 +319,72 @@ export const diyNews = (doc, big, note) =>
     big,
     note,
     link: '/legal/dashboard/make',
+  });
+
+// ── Giftox ──
+
+const fromOf = (order) => order.intake?.fromName || 'Someone';
+
+/** Asks a recipient for their address (they may have no account): SMS, and email when the buyer gave one. */
+export const addressAsked = (order, r, link) =>
+  callService(config.authUrl, '/internal/notify-to', {
+    phone: `+91${r.mobile}`,
+    ...(r.email && {email: r.email}),
+    event: 'giftox.address',
+    brand: 'Giftox',
+    label: 'A gift for you',
+    big: `From ${fromOf(order)}`.slice(0, 80),
+    note: `Tell us where to deliver it. The link works for ${GIFTOX.linkDays} days.`,
+    link,
+  }).catch((err) => console.error('gift address sms', order.orderNo, err.message));
+
+/** Tells a recipient their gift is on its way, never what it cost (the buyer chose this at checkout). */
+export const giftIncoming = (order, mobile, awb) =>
+  callService(config.authUrl, '/internal/notify-to', {
+    phone: `+91${mobile}`,
+    event: 'giftox.incoming',
+    brand: 'Giftox',
+    label: 'A gift for you',
+    big: 'On its way',
+    note: `From ${fromOf(order)}. Blue Dart waybill ${awb}.`.slice(0, 300),
+  }).catch((err) => console.error('gift incoming sms', order.orderNo, err.message));
+
+export const mockupReady = (order) =>
+  toCustomer(order, 'giftox.mockup', 'Mockup ready', 'See how your logo looks and approve it. Packing starts then.');
+
+/** A branded box needs the team: the logo arrived, or the customer asked for changes. */
+export const brandingNeedsTeam = (order, big, note) =>
+  notifyStaff('giftox', {
+    event: 'staff.giftox-branding',
+    label: label(order),
+    big,
+    note,
+    link: staffLink(order),
+    product: 'giftox',
+    key: `branding-${order._id}`,
+  });
+
+export const brandingTaken = (order) => clearStaffNotices(`branding-${order._id}`);
+
+/** A box or item at or under its warning level, or sold out: once a day each. */
+export const stockLow = (key, name, left) =>
+  notifyStaff('giftox', {
+    event: 'staff.giftox-stock',
+    label: name,
+    big: left > 0 ? `${left} left` : 'Sold out',
+    note: left > 0 ? 'Reorder from the vendor (admin → Giftox).' : 'It cannot be bought until stock is added.',
+    link: '/admin/giftox',
+    product: 'giftox',
+    once: `gift-stock-${key}-${left > 0 ? 'low' : 'out'}-${indiaDay()}`,
+  });
+
+export const giftDateSoon = (rem, on) =>
+  notify(rem.userId, {
+    event: 'giftox.reminder',
+    brand: 'Giftox',
+    label: rem.title,
+    big: `In ${GIFTOX.remindBefore} days`,
+    note: `${rem.title} is on ${new Date(`${on}T00:00:00Z`).toLocaleDateString('en-IN', {day: 'numeric', month: 'long', timeZone: 'UTC'})}. Send a gift box in time.`,
+    link: '/giftox/dashboard/services',
+    once: `gift-date-${rem._id}-${on}`,
   });

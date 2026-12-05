@@ -1,6 +1,6 @@
 // Order life cycle. Staff move an order forward; cancelling a paid order refunds it.
 import {intakeQuestions} from '../data/intake.js';
-import {STATE_NAMES} from './invoice.js';
+import {GIFT_QUESTION_IDS, deliverOnProblem, giftQuestions} from '../data/giftox.js';
 
 export const ORDER_STEPS = [
   {status: 'pending_payment', label: 'Awaiting payment'},
@@ -23,26 +23,20 @@ export const statusLabel = (status) =>
 /** Products whose orders are parcels: paying makes a Blue Dart shipment (admin → Shipments → Settings). */
 export const SHIPPABLE = ['giftox'];
 
-// A gift needs somewhere to go.
-const GIFT_DELIVERY = [
-  {id: 'recipientName', label: 'Recipient name', required: true},
-  {id: 'address', label: 'Delivery address', placeholder: 'House, street, area, city', required: true},
-  {id: 'pincode', label: 'PIN code', placeholder: '6 digits', pattern: '^[1-9]\\d{5}$'},
-  // The delivery state is the place of supply for GST on goods, and helps the courier.
-  {id: 'state', label: 'State', options: STATE_NAMES},
-];
-
-/** Phone is always asked; then the product's own questions, or the set an admin gave this service. */
-export function checkoutQuestions(product, slug, own) {
+/**
+ * Phone is always asked; then the product's own questions, or the set an admin gave this service. A Giftox order to
+ * many people (`bulk`) asks each one's address on the list instead.
+ */
+export function checkoutQuestions(product, slug, own, {bulk = false} = {}) {
   return [
     {id: 'phone', label: 'Phone number', placeholder: '10-digit mobile number', pattern: '^[6-9]\\d{9}$'},
-    ...(product === 'giftox' ? GIFT_DELIVERY : []),
+    ...(product === 'giftox' ? giftQuestions(slug, {bulk}) : []),
     ...(own ?? intakeQuestions(product, slug)),
   ];
 }
 
 /** Ids an admin's question may not take: checkout asks these itself. */
-export const FIXED_QUESTION_IDS = ['phone', ...GIFT_DELIVERY.map((q) => q.id)];
+export const FIXED_QUESTION_IDS = ['phone', ...GIFT_QUESTION_IDS];
 
 /** The questions before payment for a service as it sells now (see applyEdit in the catalogue). */
 export const serviceQuestions = (service) => checkoutQuestions(service.product, service.slug, service.questions);
@@ -101,12 +95,17 @@ export const validateFulfilment = (product, input) =>
  * keys, or {error}. Choice answers must be one of the options; free text is
  * optional unless `required`, and capped.
  */
-export const validateIntake = (service, input) => checkAnswers(serviceQuestions(service), input);
+export function validateIntake(service, input) {
+  const out = checkAnswers(serviceQuestions(service), input);
+  const late = out.answers?.deliverOn && deliverOnProblem(out.answers.deliverOn);
+  return late ? {error: late} : out;
+}
 
 export function checkAnswers(questions, input) {
   const answers = {};
   for (const q of questions) {
     const value = typeof input?.[q.id] === 'string' ? input[q.id].trim() : '';
+    if (q.optional && !value) continue;
     if (q.options) {
       if (!q.options.includes(value)) return {error: `Choose an answer for "${q.label}"`};
     } else if (q.pattern) {
@@ -114,8 +113,8 @@ export function checkAnswers(questions, input) {
         return {error: `Enter a valid ${q.label[0].toLowerCase()}${q.label.slice(1)}`};
     } else if (q.required && !value) {
       return {error: `Enter "${q.label}"`};
-    } else if (value.length > 500) {
-      return {error: `"${q.label}" must be 500 characters or fewer`};
+    } else if (value.length > (q.max ?? 500)) {
+      return {error: `"${q.label}" must be ${q.max ?? 500} characters or fewer`};
     }
     if (value) answers[q.id] = value;
   }

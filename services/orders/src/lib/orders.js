@@ -8,6 +8,7 @@ import {Partner} from '../models/Partner.js';
 import {takeUse} from './coupons.js';
 import {issueInvoice} from './invoices.js';
 import {autoShip} from './shipments.js';
+import {sendAddressLinks, takeStock} from './giftox.js';
 import {newOrder, orderPaid, referralCame} from './notices.js';
 
 /** Six-digit order numbers, starting at 100001. */
@@ -62,6 +63,10 @@ export async function markPaid(id, payment, note) {
   // Counted once per order (a wallet payment took it before debiting; then this is a no-op).
   if (paid) {
     await takeUse(paid, {strict: false});
+    if (paid.product === 'giftox') {
+      await takeStock(paid).catch((err) => console.error('gift stock', paid.orderNo, err.message));
+      sendAddressLinks(paid).catch((err) => console.error('gift links', paid.orderNo, err.message));
+    }
     // The invoice first, so a parcel booked right after can carry its number; both in the background.
     issueInvoice(paid)
       .then((invoice) => orderPaid(paid, invoice))

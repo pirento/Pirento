@@ -5,7 +5,7 @@ import {openTicket} from '../lib/tickets.js';
 import {z} from 'zod';
 import {ApiError, requireInternal, validate} from '@pirento/shared/server';
 import {PRODUCTS} from '@pirento/shared';
-import {Ticket} from '../models/Ticket.js';
+import {PRIORITIES, Ticket} from '../models/Ticket.js';
 import {WaChat} from '../models/WaChat.js';
 import {WaMessage} from '../models/WaMessage.js';
 import {Enquiry} from '../models/Enquiry.js';
@@ -67,18 +67,21 @@ internalRoutes.post(
       subject: z.string().trim().min(3).max(120),
       message: z.string().trim().min(2).max(4000),
       product: z.enum(PRODUCTS.map((p) => p.slug)).optional(),
-      // Who opened it: Pirento AI at the person's request, or the Bharat ID "This was not me" button.
-      via: z.enum(['ai', 'bharat-id']).default('ai'),
+      // Who opened it: Pirento AI at the person's request, the Bharat ID "This was not me" button, or a Giftox
+      // order's "report a problem" or "ask for a quote".
+      via: z.enum(['ai', 'bharat-id', 'giftox']).default('ai'),
+      orderNo: z.number().int().positive().optional(),
+      priority: z.enum(PRIORITIES).optional(),
     }),
   ),
   async (req, res) => {
-    const {userId, email, subject, message, product, via} = req.body;
+    const {userId, email, subject, message, product, via, orderNo, priority} = req.body;
     const since = new Date(Date.now() - 86_400_000);
     // shortcut: count then create may let a double click open a 4th; a counter if it ever matters.
     if ((await Ticket.countDocuments({userId, via, createdAt: {$gte: since}})) >= 3) {
       throw new ApiError(429, 'TOO_MANY', 'Three requests were already opened this way today');
     }
-    const ticket = await openTicket({userId, email, subject, message, product, via});
+    const ticket = await openTicket({userId, email, subject, message, product, via, orderNo, priority});
     res.status(201).json({data: {ticketNo: ticket.ticketNo, link: `/support/${ticket._id}`}});
   },
 );

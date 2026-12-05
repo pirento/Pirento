@@ -180,3 +180,5 @@ export {
   renderNotice,
 } from './data/notices.js';
 export {WA_MENU, WA_TEXT, WA_WORDS, waIntent} from './data/whatsapp.js';
+export * from './data/giftox.js';
+export {GIFT_BOXES} from './data/giftBoxes.js';

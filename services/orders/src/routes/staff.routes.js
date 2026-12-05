@@ -29,6 +29,7 @@ import {
 } from '@pirento/shared/server';
 import {PAID_STATUSES, config} from '../config.js';
 import {liveService} from '../lib/catalog.js';
+import {giftFields, mustHaveStock, returnStock} from '../lib/giftox.js';
 import {cancelInvoice} from '../lib/invoices.js';
 import {commissionFor, payCommission} from '../lib/commission.js';
 import {Order} from '../models/Order.js';
@@ -264,8 +265,10 @@ staffRoutes.post(
     if (error) throw badInput(error);
     const pack = packageOf(service, req.body.packageId);
     if (!pack) throw badInput('Choose one of the packages on offer');
+    if (service.product === 'giftox') await mustHaveStock({serviceSlug: service.slug, serviceName: service.name});
 
     const order = await Order.create({
+      ...giftFields(service.product, answers),
       orderNo: await nextOrderNo(),
       userId: customer.id,
       email: customer.email,
@@ -452,6 +455,9 @@ staffRoutes.patch(
       refunded(order, card, credit?.creditNote?.no);
     }
     audit(req, `order.${status}`, `#${order.orderNo}`, note);
+    if (status === 'cancelled' && order.product === 'giftox') {
+      await returnStock(order).catch((err) => console.error('gift stock back', order.orderNo, err.message));
+    }
     if (!retryRefund) {
       if (status === 'cancelled') orderTaken(order);
       orderUpdate(

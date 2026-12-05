@@ -12,6 +12,7 @@ export const Shipment = mongoose.model(
       shipmentNo: {type: Number, required: true, unique: true},
       orderId: String, // indexed below
       orderNo: Number,
+      recipientId: String, // one of a Giftox order's recipients (each gets their own parcel)
       userId: {type: String, index: true}, // who hears about it
       purpose: {type: String, maxlength: 120},
       to: {
@@ -41,5 +42,7 @@ export const Shipment = mongoose.model(
   )
     .index({status: 1, nextCheckAt: 1})
     // One automatic parcel per order, however many times payment, the sweep and a retry ask for it.
-    .index({orderId: 1}, {unique: true, partialFilterExpression: {auto: true}}),
+    .index({orderId: 1}, {unique: true, partialFilterExpression: {auto: true}})
+    // and one per recipient of a many-people gift order
+    .index({orderId: 1, recipientId: 1}, {unique: true, partialFilterExpression: {recipientId: {$exists: true}}}),
 );

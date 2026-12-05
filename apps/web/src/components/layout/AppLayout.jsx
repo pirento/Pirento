@@ -63,6 +63,8 @@ import {
   Lock,
   Scale,
   UserCog,
+  PackagePlus,
+  Send,
 } from 'lucide-react';
 import {PirentoLogo, SiteLogo, hasLogo} from './PirentoLogo';
 import {CommandPalette, openCommandPalette} from './CommandPalette';
@@ -125,6 +127,8 @@ const SECTION_ICONS = {
   college: School,
   apply: ClipboardList,
   credit: Gauge,
+  bulk: Send,
+  build: PackagePlus,
   approvals: CircleCheck,
   bills: ReceiptIndianRupee,
   p2p: HandCoins,

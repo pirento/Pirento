@@ -20,6 +20,8 @@ import {useApi} from '../../lib/api/useApi';
 import {usePageMeta} from '../../lib/page';
 import {useService} from '../../lib/prices';
 import {IntakeChat} from './IntakeChat';
+import {giftoxCopy} from '../../data/site';
+import {leftOf, useGiftShop} from '../giftox/shop';
 
 export function Checkout() {
   const {slug} = useParams();
@@ -35,6 +37,7 @@ export function Checkout() {
   const [busy, setBusy] = useState(false);
   const [coupon, setCoupon] = useState({code: '', applied: null, error: ''});
   const settings = useApi('/catalog/settings');
+  const shop = useGiftShop(service?.product === 'giftox');
   const ref = useRef(null);
   usePageMotion(ref, [slug]);
   usePageMeta({title: `Checkout · ${service?.name ?? ''} — Pirento`});
@@ -45,6 +48,10 @@ export function Checkout() {
   const pack = packages.find((p) => p.id === packageId) ?? packages[0];
   const questions = serviceQuestions(service);
   const paused = settings.data?.paused.includes(service.product);
+  const left = leftOf(shop, slug);
+  const soldOut = left !== null && left < quantity;
+  // Trees planted with a gift: the donation names the buyer's gift order (checked on the server).
+  const giftFor = params.get('giftFor') || undefined;
   const submit = async (e) => {
     e.preventDefault();
     setError('');
@@ -59,6 +66,7 @@ export function Checkout() {
           intake: answers,
           ref: savedRef(),
           coupon: applied?.code,
+          giftFor,
         },
       });
       navigate(`/orders/${order._id}`);
@@ -157,7 +165,17 @@ export function Checkout() {
               Orders for this product are paused for now. Please try again later.
             </p>
           )}
-          <Button type="submit" variant="accent" className="mt-8 w-full justify-center" disabled={busy || paused}>
+          {soldOut && (
+            <p role="status" className="mt-6 text-sm">
+              {left === 0 ? giftoxCopy.soldOut : giftoxCopy.left(left)}
+            </p>
+          )}
+          <Button
+            type="submit"
+            variant="accent"
+            className="mt-8 w-full justify-center"
+            disabled={busy || paused || soldOut}
+          >
             {busy ? 'Placing order' : 'Continue to payment'}
           </Button>
         </>

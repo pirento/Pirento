@@ -26,7 +26,11 @@ import {StatsRow} from '../../components/ui/Blocks';
 import {Button} from '../../components/ui/Button';
 import {DashSection} from '../../components/ui/DashSection';
 import {Heading} from '../../components/ui/Heading';
-import {green, legalDesk, orderDashboard as copy, productDashboards} from '../../data/site';
+import {giftoxCopy, green, legalDesk, orderDashboard as copy, productDashboards} from '../../data/site';
+import {BulkSend} from '../giftox/BulkSend';
+import {BuildBox} from '../giftox/BuildBox';
+import {ForCompanies} from '../giftox/ForCompanies';
+import {GiftDates} from '../giftox/GiftDates';
 import {GreenTrees} from './GreenTrees';
 import {CourtCases} from '../legal/desk/CourtCases';
 import {MakeDocument} from '../legal/desk/MakeDocument';
@@ -506,6 +510,31 @@ export function OrdersDashboard({product, section = 'overview'}) {
         <DashSection n={1} id="trees" label={green.trees.label} title={green.trees.title}>
           <p className="body -mt-2 mb-8">{green.trees.intro}</p>
           <GreenTrees mine={mine} loading={!orders.data} />
+        </DashSection>
+      )}
+
+      {section === 'bulk' && (
+        <DashSection n={1} id="bulk" label={giftoxCopy.bulk.label} title={giftoxCopy.bulk.title}>
+          <p className="body -mt-2 mb-8">{giftoxCopy.bulk.intro}</p>
+          <BulkSend />
+        </DashSection>
+      )}
+
+      {section === 'build' && (
+        <DashSection n={1} id="build" label={giftoxCopy.build.label} title={giftoxCopy.build.title}>
+          <BuildBox />
+        </DashSection>
+      )}
+
+      {section === 'dates' && (
+        <DashSection n={1} id="dates" label={giftoxCopy.dates.label} title={giftoxCopy.dates.title}>
+          <GiftDates />
+        </DashSection>
+      )}
+
+      {section === 'business' && (
+        <DashSection n={1} id="business" label={giftoxCopy.business.label} title={giftoxCopy.business.title}>
+          <ForCompanies />
         </DashSection>
       )}
 

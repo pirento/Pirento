@@ -31,6 +31,7 @@ export const ACCESS = {
   vault: ['support', 'staff', 'superadmin'], // Vault legacy cases: calls to the nominee, the death certificate
   vaultRelease: ['superadmin'], // releasing a vault to its nominee
   shipping: ['staff', 'superadmin'], // Blue Dart shipments: book, track
+  giftox: ['staff', 'finance', 'superadmin'], // Giftox stock, items, vendors and branded boxes (prices: ACCESS.pricing)
   notices: ['superadmin'], // which channels each notification uses, the delivery log
   whatsapp: ['support', 'staff', 'superadmin'], // the WhatsApp inbox: chats the bot hands over
   capital: ['staff', 'finance', 'superadmin'], // Pirento Capital: shops, profiles, bills, defaults, insurance

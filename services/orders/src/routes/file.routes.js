@@ -18,7 +18,7 @@ import {config} from '../config.js';
 import {Order} from '../models/Order.js';
 import {OrderFile, WITHOUT_BYTES} from '../models/OrderFile.js';
 import {findAccessible} from '../lib/orders.js';
-import {customerAnswered, teamSharedFile} from '../lib/notices.js';
+import {brandingNeedsTeam, customerAnswered, teamSharedFile} from '../lib/notices.js';
 
 export const fileRoutes = Router();
 fileRoutes.use(['/files', '/:id/files'], requireAuth);
@@ -78,7 +78,17 @@ fileRoutes.post(
     if (side === 'team') {
       audit(req, 'order.file', `#${order.orderNo}`, name);
       teamSharedFile(order, name);
-    } else customerAnswered(order, `A document (${name})`);
+    } else {
+      customerAnswered(order, `A document (${name})`);
+      // A branded box waiting for its logo: the first file the customer sends is it, and the team makes the mockup.
+      if (order.branding?.step === 'logo') {
+        const moved = await Order.updateOne(
+          {_id: order._id, 'branding.step': 'logo'},
+          {$set: {branding: {step: 'mockup', at: new Date()}}},
+        );
+        if (moved.modifiedCount) brandingNeedsTeam(order, 'Logo arrived', `${name}. Make the mockup and send it.`);
+      }
+    }
     const {_id, from, size, type, createdAt} = file;
     res.status(201).json({data: {_id, orderId: file.orderId, from, name, size, type, createdAt}});
   },

@@ -6,6 +6,7 @@ import {HOUR, callService, indiaDay, runEvery} from '@pirento/shared/server';
 import {config} from '../config.js';
 import {checkDiy} from './diy.js';
 import {sweepSaleCommissions} from './one.js';
+import {remindGiftDates} from './giftox.js';
 import {CourtCase} from '../models/CourtCase.js';
 import {DiyDoc} from '../models/DiyDoc.js';
 import {Invoice} from '../models/Invoice.js';
@@ -118,4 +119,5 @@ export function startNoticeJobs() {
     await checkSigning();
   });
   runEvery('pirento one sales', HOUR, () => sweepSaleCommissions()); // commissions on clients' wallet sales
+  runEvery('gift dates', 6 * HOUR, () => remindGiftDates()); // Giftox: saved dates coming up
 }

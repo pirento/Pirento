@@ -3,7 +3,7 @@
 import crypto from 'node:crypto';
 import {Router} from 'express';
 import {z} from 'zod';
-import {NO_COMMISSION, ONE_LINES, packageOf, panProblem, rateOf, validateIntake} from '@pirento/shared';
+import {GIFTOX, NO_COMMISSION, ONE_LINES, packageOf, panProblem, rateOf, validateIntake} from '@pirento/shared';
 import {
   ApiError,
   badInput,
@@ -20,6 +20,7 @@ import {
 import {config} from '../config.js';
 import {liveService} from '../lib/catalog.js';
 import {bookedByMember} from '../lib/notices.js';
+import {bulkOrderFields, giftFields, mustHaveStock} from '../lib/giftox.js';
 import {levelNow, lockClient, planOf, statementOf} from '../lib/one.js';
 import {nextOrderNo, questionsOf} from '../lib/orders.js';
 import {buyPlan} from '../lib/plans.js';
@@ -229,6 +230,7 @@ partnerRoutes.post(
       name: z.string().trim().min(2).max(80),
       email: z.email().toLowerCase(),
       intake: z.record(z.string(), z.string()).default({}),
+      recipients: z.array(z.record(z.string(), z.string())).max(GIFTOX.maxRecipients).optional(), // gift boxes to many
       consent: z.literal(true, {error: 'Confirm the client agreed to the terms and to be booked'}),
     }),
   ),
@@ -244,10 +246,23 @@ partnerRoutes.post(
     if (settings?.paused.includes(service.product)) {
       throw new ApiError(503, 'PAUSED', 'Orders for this product are paused for now');
     }
-    const {answers, error} = validateIntake(service, req.body.intake);
-    if (error) throw badInput(error);
     const pack = packageOf(service, req.body.packageId);
     if (!pack) throw badInput('Choose one of the packages on offer');
+    // A company's gift boxes to many people, or one service as at checkout.
+    let fields;
+    if (req.body.recipients) fields = await bulkOrderFields(service, pack, req.body.recipients, req.body.intake);
+    else {
+      const {answers, error} = validateIntake(service, req.body.intake);
+      if (error) throw badInput(error);
+      if (service.product === 'giftox') await mustHaveStock({serviceSlug: service.slug, serviceName: service.name});
+      fields = {
+        quantity: 1,
+        amount: pack.price * 100,
+        intake: answers,
+        ...questionsOf(service),
+        ...giftFields(service.product, answers),
+      };
+    }
     const {bookingsPerDay} = await readOneSettings();
     if (!(await takeOne(`book-${partner.userId}-${indiaDay()}`, bookingsPerDay))) {
       throw conflict('TOO_MANY', `Up to ${bookingsPerDay} bookings a day`);
@@ -270,10 +285,7 @@ partnerRoutes.post(
       serviceSlug: service.slug,
       serviceName: service.name,
       package: {id: pack.id, name: pack.name},
-      quantity: 1,
-      amount: pack.price * 100,
-      intake: answers,
-      ...questionsOf(service),
+      ...fields,
       ref: partner.code,
       bookedBy: {id: partner.userId, email: req.user.email, partner: true},
       timeline: [{status: 'pending_payment', note: 'Booked for you by your Pirento One member'}],

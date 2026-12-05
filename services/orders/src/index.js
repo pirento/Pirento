@@ -18,6 +18,7 @@ import {startShipmentTracker} from './lib/shipments.js';
 import {startInvoiceSweep} from './lib/invoices.js';
 import {invoiceRoutes} from './routes/invoice.routes.js';
 import {legalRoutes} from './routes/legal.routes.js';
+import {giftoxRoutes} from './routes/giftox.routes.js';
 import {startNoticeJobs} from './lib/noticeJobs.js';
 
 const app = createApp('orders');
@@ -29,6 +30,7 @@ app.use(
   shipmentRoutes, // likewise /staff/shipments
   invoiceRoutes, // and /staff/invoices
   legalRoutes, // /staff/legal/… and /legal/…, before /staff/:id and /:id
+  giftoxRoutes, // /giftox/…, /gift/:token, /staff/giftox/…, likewise
   publicRoutes,
   partnerRoutes,
   oneRoutes, // /staff/one/…, before /staff/:id
