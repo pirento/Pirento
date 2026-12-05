@@ -9,6 +9,7 @@ import {api} from '../../lib/api/client';
 import {useApi} from '../../lib/api/useApi';
 import {formatDate} from '../../lib/format';
 import {PriceChart} from './PriceChart';
+import {MarketWatch} from './plus/MarketWatch';
 import {credits, rupees} from './money';
 
 const copy = green.market;
@@ -159,6 +160,8 @@ export function Market() {
       <p className="flex gap-3 text-sm text-muted">
         <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" /> {copy.caveat}
       </p>
+      <p className="text-sm text-muted">{copy.registry}</p>
+      <MarketWatch onTraded={reload} />
       <div>
         <p className="eyebrow">{copy.trades}</p>
         {mine?.trades.length === 0 ? (

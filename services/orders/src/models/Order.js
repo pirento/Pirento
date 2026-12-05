@@ -111,6 +111,26 @@ export const Order = mongoose.model(
       stockTaken: Boolean, // its boxes or items came off the stock (once, on payment)
       giftFor: {_id: false, id: String, orderNo: Number}, // a tree donation planted with a gift order
       problem: {_id: false, ticketNo: Number, at: Date}, // the customer reported a problem with the gift
+      // Green: the team's survival checks of the planting (months after it, trees alive, a note, the photo's file)
+      checks: {
+        type: [
+          {
+            _id: false,
+            at: Date,
+            months: Number,
+            alive: Number,
+            note: String,
+            lat: Number,
+            lng: Number,
+            fileId: String,
+            by: String,
+          },
+        ],
+        default: undefined,
+      },
+      // trees given to someone: their page's token (only the buyer sees it, to share) and when we texted it
+      greenGift: {_id: false, token: {type: String, index: true, sparse: true}, sentAt: Date},
+      planId: String, // placed by a monthly tree plan
     },
     {
       timestamps: true,

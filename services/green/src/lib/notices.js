@@ -42,3 +42,21 @@ export const sellOwed = (t, reason) =>
     link: '/admin/green',
     once: `green-owed-${t._id}-${new Date().toISOString().slice(0, 10)}`,
   });
+
+export const alertHit = (a, price) =>
+  toOwner(a.userId, {
+    event: 'green.price',
+    big: `${rupees(price)} a credit`,
+    note: `The price is ${a.dir === 'above' ? 'at or above' : 'at or under'} your alert of ${rupees(a.price)}.`,
+    once: `green-alert-${a._id}`,
+  });
+
+export const limitDone = (o, price, failed) =>
+  toOwner(o.userId, {
+    event: 'green.price',
+    big: failed
+      ? `Limit order not traded`
+      : `${o.side === 'buy' ? 'Bought' : 'Sold'} ${credits(o.units)} credits at ${rupees(price)}`,
+    note: failed ? `${failed}.`.slice(0, 300) : `Your limit order of ${rupees(o.limit)} a credit traded.`,
+    once: `green-limit-${o._id}`,
+  });

@@ -89,6 +89,22 @@ drives and when, and what is still being planted. Do not estimate CO2, oxygen or
 and notes given only, with headings. No figures beyond those given; mark anything the company must add as [_____].`,
     z.object({title: z.string(), sections: z.array(z.object({heading: z.string(), body: z.string()}))}),
   ),
+  // Green
+  footprint: job(
+    `Job: give a rough estimate of one person's yearly carbon footprint in India from their own answers (home power and
+cooking, travel, food, flights). Use widely published average emission factors for India and say each one you used as
+an assumption; give ranges, never false precision; tonnes of CO2e a year. It is an estimate for learning, not a
+measurement or a certified figure. Suggest up to 4 practical ways to cut it, biggest first. Never say trees or credits
+"offset", "neutralise" or make anyone "carbon neutral"; planting trees may be named as one good thing to do alongside
+cutting emissions.`,
+    z.object({
+      headline: z.string(),
+      total: z.string(),
+      parts: z.array(z.object({area: z.string(), estimate: z.string(), why: z.string()})),
+      assumptions: lines,
+      cut: lines,
+    }),
+  ),
   // 12
   giftMessage: job(
     `Job: write three short gift-card messages (at most 40 words each) for the occasion, recipient and tone given, in

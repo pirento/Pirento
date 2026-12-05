@@ -7,6 +7,7 @@ import {config} from '../config.js';
 import {checkDiy} from './diy.js';
 import {sweepSaleCommissions} from './one.js';
 import {remindGiftDates} from './giftox.js';
+import {remindEvents, runPlans, tellAnniversaries, tellChecksDue} from './greenPlus.js';
 import {CourtCase} from '../models/CourtCase.js';
 import {DiyDoc} from '../models/DiyDoc.js';
 import {Invoice} from '../models/Invoice.js';
@@ -120,4 +121,10 @@ export function startNoticeJobs() {
   });
   runEvery('pirento one sales', HOUR, () => sweepSaleCommissions()); // commissions on clients' wallet sales
   runEvery('gift dates', 6 * HOUR, () => remindGiftDates()); // Giftox: saved dates coming up
+  runEvery('green plans', HOUR, () => runPlans()); // Green: monthly trees paid from the wallet
+  runEvery('green days', HOUR, async () => {
+    await tellAnniversaries();
+    await remindEvents();
+    await tellChecksDue();
+  }); // Green: anniversaries, planting days tomorrow, survival checks due
 }

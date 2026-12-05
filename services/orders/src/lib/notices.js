@@ -388,3 +388,97 @@ export const giftDateSoon = (rem, on) =>
     link: '/giftox/dashboard/services',
     once: `gift-date-${rem._id}-${on}`,
   });
+
+// ── Pirento Green, beyond the planting ──
+
+const trees = (n) => `${n} tree${n === 1 ? '' : 's'}`;
+const driveOf = (order) => order.serviceName.replace(/^Sponsor trees · /, '');
+
+export const greenChecked = (order, check) =>
+  toCustomer(
+    order,
+    'green.check',
+    `${check.alive} of ${order.quantity} alive`,
+    `Checked ${check.months} months after planting${check.fileId ? '; the photo is on your order' : ''}.`,
+  );
+
+export const greenAnniversary = (order, years) =>
+  toCustomer(
+    order,
+    'green.anniversary',
+    `${years} year${years === 1 ? '' : 's'} in the ground`,
+    `${trees(order.quantity)} · ${driveOf(order)}.`,
+    {link: '/green/dashboard/trees', once: `green-anniv-${order._id}-${years}`},
+  );
+
+/** The person someone planted trees for gets their page's link by SMS (never the price). */
+export const greenGiftSent = (order, mobile, link) =>
+  callService(config.authUrl, '/internal/notify-to', {
+    phone: `+91${mobile}`,
+    event: 'green.gift',
+    brand: 'Pirento Green',
+    label: 'Trees for you',
+    big: `From ${order.intake?.giftFrom || 'a friend'}`.slice(0, 80),
+    note: `${trees(order.quantity)} planted for you on the ${driveOf(order)}.`.slice(0, 300),
+    link,
+  }).catch((err) => console.error('green gift sms', order.orderNo, err.message));
+
+const toPlanOwner = (plan, big, note, extra = {}) =>
+  notify(plan.userId, {
+    event: 'green.plan',
+    brand: 'Pirento Green',
+    label: 'Monthly trees',
+    big,
+    note,
+    link: '/green/dashboard/monthly',
+    ...extra,
+  });
+
+export const planPaid = (plan, order) =>
+  toPlanOwner(
+    plan,
+    `${trees(order.quantity)} paid`,
+    `${rupees(order.amount)} from your wallet · order #${order.orderNo}.`,
+  );
+
+export const planFailed = (plan, reason, stopped) =>
+  toPlanOwner(
+    plan,
+    stopped ? 'Monthly trees stopped' : 'Monthly trees not paid',
+    `${reason}.${stopped ? ' Add money and start the plan again.' : ' We try again tomorrow.'}`.slice(0, 300),
+    {once: `green-plan-fail-${plan._id}-${indiaDay()}`},
+  );
+
+export const eventSoon = (seat, event, when) =>
+  notify(seat.userId, {
+    event: 'green.event',
+    brand: 'Pirento Green',
+    label: event.title.slice(0, 60),
+    big: when,
+    note: `${event.place}.${event.notes ? ` ${event.notes}` : ''}`.slice(0, 300),
+    link: '/green/dashboard/events',
+    once: `green-event-${event._id}-${seat.userId}`,
+  });
+
+export const eventCancelled = (seat, event) =>
+  notify(seat.userId, {
+    event: 'green.event',
+    brand: 'Pirento Green',
+    label: event.title.slice(0, 60),
+    big: 'Cancelled',
+    note: 'The team cancelled this planting day. We are sorry; watch Events for the next one.',
+    link: '/green/dashboard/events',
+    once: `green-event-off-${event._id}-${seat.userId}`,
+  });
+
+/** The team hears once a day how many plantings are due a survival check. */
+export const checksDueToTeam = (count) =>
+  notifyStaff('orders', {
+    event: 'staff.green-checks',
+    label: 'Pirento Green',
+    big: `${count} check${count === 1 ? '' : 's'} due`,
+    note: 'Visit the sites, count the trees alive and add a photo to each order.',
+    link: '/admin/green',
+    product: 'green',
+    once: `green-checks-${indiaDay()}`,
+  });

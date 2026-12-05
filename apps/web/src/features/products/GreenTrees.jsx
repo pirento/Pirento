@@ -8,9 +8,9 @@ import {api} from '../../lib/api/client';
 import {useApi} from '../../lib/api/useApi';
 import {formatDay} from '../../lib/format';
 import {credits} from '../green/money';
+import {TreeExtras} from '../green/plus/TreeExtras';
 
 const PAID = ['paid', 'in_progress', 'completed'];
-const mapUrl = ({lat, lng}) => `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=15/${lat}/${lng}`;
 const trees = (n) => `${n} tree${n === 1 ? '' : 's'}`;
 
 /** What a planted sponsorship has grown, and a button that moves it into the person's credits. */
@@ -116,11 +116,6 @@ export function GreenTrees({mine, loading}) {
                     {' · '}Order #{o.orderNo}
                   </p>
                   <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-                    {f?.lat && f?.lng && (
-                      <a href={mapUrl(f)} target="_blank" rel="noreferrer" className="underline underline-offset-4">
-                        See the spot on the map
-                      </a>
-                    )}
                     {treeOf(o) && <Grown tree={treeOf(o)} onClaimed={growth.reload} />}
                     {o.code && (
                       <Link to={`/verify/${o.code}`} className="underline underline-offset-4">
@@ -128,6 +123,7 @@ export function GreenTrees({mine, loading}) {
                       </Link>
                     )}
                   </p>
+                  <TreeExtras order={o} />
                 </div>
               </li>
             );

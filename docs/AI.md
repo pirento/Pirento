@@ -17,6 +17,7 @@ Without `ANTHROPIC_API_KEY` every tool answers 503 and the rule-based parts keep
 | 8   | Explain a tax notice        | Black dashboard → Pirento AI                       | `explainDoc` with `product: black`                                                          |
 | 9   | My planting report          | Green dashboard → Pirento AI                       | `greenImpact` (own Green orders, no invented figures)                                       |
 | 10  | CSR section draft           | Green dashboard → Pirento AI                       | `csrReport`                                                                                 |
+| 10b | Carbon footprint estimate   | Green dashboard → Pirento AI                       | `footprint` (an estimate with its assumptions; never "offset" or "carbon neutral")          |
 | 11  | Find the right gift         | Giftox dashboard → Pirento AI                      | `recommend` with `product: giftox`, budget                                                  |
 | 12  | Gift message                | Giftox dashboard → Pirento AI                      | `giftMessage`                                                                               |
 | 13  | AI tutor                    | Intern → Learn → a lesson                          | `tutor` (explanation + practice)                                                            |

@@ -171,6 +171,18 @@ export const ASSISTS = {
       input: {...b, greenOrders: ((await area('orders', req.user.sub)) ?? []).filter((o) => o.product === 'green')},
     }),
   },
+  footprint: {
+    // Green: an estimate of a person's yearly carbon footprint from their own answers; nothing is stored
+    input: z.object({
+      language: lang,
+      city: text(80).default(''),
+      home: text(400).min(2),
+      travel: text(400).min(2),
+      food: text(200).default(''),
+      flights: text(200).default(''),
+    }),
+    gather: (_req, b) => ({input: b}),
+  },
   giftMessage: {
     // 12
     input: z.object({

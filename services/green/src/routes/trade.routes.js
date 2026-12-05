@@ -1,16 +1,16 @@
 // A signed-in person's side of the market: their credits, trades and trees, buying, selling and claiming.
 import {Router} from 'express';
 import {z} from 'zod';
-import {ApiError, badInput, conflict, notFound, validate} from '@pirento/shared/server';
-import {costOf, credits} from '../lib/credits.js';
-import {debit, payOwed} from '../lib/money.js';
+import {badInput, conflict, notFound, validate} from '@pirento/shared/server';
+import {costOf} from '../lib/credits.js';
+import {payOwed} from '../lib/money.js';
+import {mustBeOpen, trade} from '../lib/trade.js';
 import {growing} from '../lib/trees.js';
 import {Claim} from '../models/Claim.js';
 import {Holding} from '../models/Holding.js';
 import {market} from '../models/Market.js';
 import {Trade} from '../models/Trade.js';
 import {tradingOpen} from './market.routes.js';
-import {bought} from '../lib/notices.js';
 
 export const tradeRoutes = Router();
 
@@ -42,42 +42,8 @@ tradeRoutes.post(
     const userId = req.user.sub;
     const {side, units} = req.body;
     const m = await market();
-    if (!tradingOpen(m)) throw conflict('MARKET_CLOSED', 'The carbon market is closed just now');
-    const amount = costOf(units, m.price, side);
-    if (amount < 1) throw badInput('That is too few credits to trade');
-
-    if (side === 'buy') {
-      // The trade is saved first, so its id makes the wallet debit happen once whatever the retries.
-      const trade = await Trade.create({userId, side, units, price: m.price, amount, status: 'pending'});
-      try {
-        await debit(trade);
-      } catch (err) {
-        await Trade.updateOne({_id: trade._id, status: 'pending'}, {$set: {status: 'failed'}});
-        throw err;
-      }
-      // shortcut: a crash between the debit and here leaves the trade pending with money taken; add a sweep that
-      // re-runs debit (a no-op by ref) and finishes pending trades before going past a demo.
-      const won = await Trade.updateOne({_id: trade._id, status: 'pending'}, {$set: {status: 'done'}});
-      if (won.modifiedCount) {
-        await Holding.updateOne({userId}, {$inc: {units, cost: amount}}, {upsert: true});
-        bought(trade);
-      }
-      return res.status(201).json({data: {...trade.toObject(), status: 'done'}});
-    }
-
-    // Sell: the credits leave in one conditional update (never below zero), with their share of the cost.
-    const held = await Holding.findOneAndUpdate({userId, units: {$gte: units}}, [
-      {
-        $set: {
-          cost: {$subtract: ['$cost', {$round: [{$multiply: ['$cost', {$divide: [units, '$units']}]}, 0]}]},
-          units: {$subtract: ['$units', units]},
-        },
-      },
-    ]);
-    if (!held) throw new ApiError(400, 'NOT_ENOUGH_CREDITS', `You hold fewer than ${credits(units)} credits`);
-    const trade = await Trade.create({userId, side, units, price: m.price, amount, status: 'owed'});
-    await payOwed(userId);
-    res.status(201).json({data: await Trade.findById(trade._id).lean()});
+    mustBeOpen(tradingOpen(m));
+    res.status(201).json({data: await trade(userId, side, units, m)});
   },
 );
 

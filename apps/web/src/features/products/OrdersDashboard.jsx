@@ -26,7 +26,7 @@ import {StatsRow} from '../../components/ui/Blocks';
 import {Button} from '../../components/ui/Button';
 import {DashSection} from '../../components/ui/DashSection';
 import {Heading} from '../../components/ui/Heading';
-import {giftoxCopy, green, legalDesk, orderDashboard as copy, productDashboards} from '../../data/site';
+import {giftoxCopy, green, greenPlus, legalDesk, orderDashboard as copy, productDashboards} from '../../data/site';
 import {BulkSend} from '../giftox/BulkSend';
 import {BuildBox} from '../giftox/BuildBox';
 import {ForCompanies} from '../giftox/ForCompanies';
@@ -38,6 +38,9 @@ import {Market} from '../green/Market';
 import {Snapshot} from '../green/Snapshot';
 import {Portfolio} from '../green/Portfolio';
 import {Certificates} from '../green/Certificates';
+import {Events} from '../green/plus/Events';
+import {MonthlyTrees} from '../green/plus/MonthlyTrees';
+import {Teams} from '../green/plus/Teams';
 import {AI_TOOLS_FOR} from '../../data/aiTools';
 import {AiToolBox} from '../ai/AiTool';
 import {useSignedIn} from '../auth/useSignedIn';
@@ -510,6 +513,24 @@ export function OrdersDashboard({product, section = 'overview'}) {
         <DashSection n={1} id="trees" label={green.trees.label} title={green.trees.title}>
           <p className="body -mt-2 mb-8">{green.trees.intro}</p>
           <GreenTrees mine={mine} loading={!orders.data} />
+        </DashSection>
+      )}
+
+      {section === 'monthly' && (
+        <DashSection n={1} id="monthly" label={greenPlus.monthly.label} title={greenPlus.monthly.title}>
+          <MonthlyTrees />
+        </DashSection>
+      )}
+
+      {section === 'events' && (
+        <DashSection n={1} id="events" label={greenPlus.events.label} title={greenPlus.events.title}>
+          <Events />
+        </DashSection>
+      )}
+
+      {section === 'teams' && (
+        <DashSection n={1} id="teams" label={greenPlus.teams.label} title={greenPlus.teams.title}>
+          <Teams />
         </DashSection>
       )}
 

@@ -1,6 +1,11 @@
 // Called by the auth service when an account is deleted. Orders stay for accounts and tax records,
 // but without the person: their email, their checkout answers, their messages and their documents go.
 import {Router} from 'express';
+import {GreenMember} from '../models/GreenMember.js';
+import {GreenPlan} from '../models/GreenPlan.js';
+import {GreenSeat} from '../models/GreenSeat.js';
+import {GreenTeam} from '../models/GreenTeam.js';
+import {remindEvents, runPlans, tellAnniversaries, tellChecksDue} from '../lib/greenPlus.js';
 import {z} from 'zod';
 import {GREEN_DONATION} from '@pirento/shared';
 import {dropFiles, isId, notFound, requireInternal, validate} from '@pirento/shared/server';
@@ -99,9 +104,35 @@ internalRoutes.post('/internal/forget', validate(z.object({userId: z.string().mi
         },
       },
     ),
+    // Green: their monthly plan (it holds their answers), seats at planting days, teams, and gift pages.
+    GreenPlan.deleteMany({userId}),
+    GreenSeat.deleteMany({userId}),
+    GreenMember.deleteMany({userId}),
+    GreenTeam.find({ownerId: userId}, {_id: 1})
+      .lean()
+      .then((teams) =>
+        Promise.all([
+          GreenMember.deleteMany({teamId: {$in: teams.map((t) => String(t._id))}}),
+          GreenTeam.deleteMany({ownerId: userId}),
+        ]),
+      ),
+    Order.updateMany({userId, greenGift: {$exists: true}}, {$unset: {greenGift: 1}}),
   ]);
   await dropFiles(stored);
   res.json({data: {forgotten: true}});
+});
+
+/** Pirento Green's timed work at a chosen time: monthly plans, anniversaries, planting days, checks due. */
+internalRoutes.post('/internal/green/run', validate(z.object({at: z.coerce.date().optional()})), async (req, res) => {
+  const at = req.body.at ?? new Date();
+  res.json({
+    data: {
+      plans: await runPlans(at),
+      anniversaries: await tellAnniversaries(at),
+      events: await remindEvents(at),
+      checks: await tellChecksDue(at),
+    },
+  });
 });
 
 /** Giftox's saved-date reminders at a chosen time: the daily job, run by the tests. */

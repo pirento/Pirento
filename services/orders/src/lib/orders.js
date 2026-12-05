@@ -9,6 +9,7 @@ import {takeUse} from './coupons.js';
 import {issueInvoice} from './invoices.js';
 import {autoShip} from './shipments.js';
 import {sendAddressLinks, takeStock} from './giftox.js';
+import {sendGreenGift} from './greenPlus.js';
 import {newOrder, orderPaid, referralCame} from './notices.js';
 
 /** Six-digit order numbers, starting at 100001. */
@@ -67,6 +68,8 @@ export async function markPaid(id, payment, note) {
       await takeStock(paid).catch((err) => console.error('gift stock', paid.orderNo, err.message));
       sendAddressLinks(paid).catch((err) => console.error('gift links', paid.orderNo, err.message));
     }
+    // Trees planted for someone: their page, and an SMS when the buyer gave their mobile.
+    sendGreenGift(paid).catch((err) => console.error('green gift', paid.orderNo, err.message));
     // The invoice first, so a parcel booked right after can carry its number; both in the background.
     issueInvoice(paid)
       .then((invoice) => orderPaid(paid, invoice))

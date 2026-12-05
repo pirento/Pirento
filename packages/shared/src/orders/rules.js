@@ -1,6 +1,7 @@
 // Order life cycle. Staff move an order forward; cancelling a paid order refunds it.
 import {intakeQuestions} from '../data/intake.js';
 import {GIFT_QUESTION_IDS, deliverOnProblem, giftQuestions} from '../data/giftox.js';
+import {GREEN_GIFT_IDS, greenGiftQuestions} from '../data/greenPlus.js';
 
 export const ORDER_STEPS = [
   {status: 'pending_payment', label: 'Awaiting payment'},
@@ -31,12 +32,13 @@ export function checkoutQuestions(product, slug, own, {bulk = false} = {}) {
   return [
     {id: 'phone', label: 'Phone number', placeholder: '10-digit mobile number', pattern: '^[6-9]\\d{9}$'},
     ...(product === 'giftox' ? giftQuestions(slug, {bulk}) : []),
+    ...(product === 'green' ? greenGiftQuestions() : []),
     ...(own ?? intakeQuestions(product, slug)),
   ];
 }
 
 /** Ids an admin's question may not take: checkout asks these itself. */
-export const FIXED_QUESTION_IDS = ['phone', ...GIFT_QUESTION_IDS];
+export const FIXED_QUESTION_IDS = ['phone', ...GIFT_QUESTION_IDS, ...GREEN_GIFT_IDS];
 
 /** The questions before payment for a service as it sells now (see applyEdit in the catalogue). */
 export const serviceQuestions = (service) => checkoutQuestions(service.product, service.slug, service.questions);
