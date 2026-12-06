@@ -315,12 +315,14 @@ function Sidebar({onNavigate}) {
             {title}
           </>
         ) : (
-          // Pirento's own shells (ecosystem, admin): the logo, then which one this is.
+          // Pirento's own shells: the logo; the ecosystem names itself, admin shows the role badge below instead.
           <>
             <PirentoLogo alt="Pirento" className="h-6 w-auto" />
-            <span className="text-xs font-medium normal-case tracking-normal text-muted">
-              {title.replace('Pirento ', '')}
-            </span>
+            {!role && (
+              <span className="text-xs font-medium normal-case tracking-normal text-muted">
+                {title.replace('Pirento ', '')}
+              </span>
+            )}
           </>
         )}
       </Link>
