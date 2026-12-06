@@ -38,12 +38,23 @@ export async function refresh() {
 // On these a 401 means a wrong password or a dead cookie, not an expired token, so they never retry.
 const NO_RETRY = ['/api/auth/refresh', '/api/auth/password/login', '/api/auth/staff/login', '/api/auth/google'];
 
+// Headers every call under a path carries for this tab: a professional's chosen client on Pirento Black.
+const scoped = new Map(); // prefix → {name, value}
+export const setScopedHeader = (prefix, name, value) =>
+  value ? scoped.set(prefix, {name, value}) : scoped.delete(prefix);
+const scopedFor = (url) =>
+  Object.fromEntries([...scoped].filter(([p]) => url.startsWith(p)).map(([, h]) => [h.name, h.value]));
+
 /** fetch with the access token, refreshing once on 401. */
 export async function authFetch(url, init = {}) {
   const send = () =>
     fetch(url, {
       ...init,
-      headers: {...init.headers, ...(accessToken ? {Authorization: `Bearer ${accessToken}`} : {})},
+      headers: {
+        ...scopedFor(url),
+        ...init.headers,
+        ...(accessToken ? {Authorization: `Bearer ${accessToken}`} : {}),
+      },
     });
   let res = await send();
   if (res.status === 401 && !NO_RETRY.includes(url) && hasFlag()) {

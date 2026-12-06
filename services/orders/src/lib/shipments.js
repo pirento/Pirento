@@ -1,7 +1,7 @@
 // Blue Dart parcels end to end: the shipping settings, booking a parcel (and writing its waybill on the order),
 // making one by itself when a shippable order is paid (Pirento AI checks the address first), following live parcels
 // every hour, and the notice the customer gets at each change.
-import {SHIPPABLE, editedServicesFor} from '@pirento/shared';
+import {CUSTOM_BOX, SHIPPABLE, editedServicesFor, tellsRecipient} from '@pirento/shared';
 import {callService, nextSeq} from '@pirento/shared/server';
 import {bluedartOn, config} from '../config.js';
 import {Invoice} from '../models/Invoice.js';
@@ -9,7 +9,8 @@ import {Order} from '../models/Order.js';
 import {LIVE_SHIPMENTS, Shipment} from '../models/Shipment.js';
 import {DEFAULT_PARCEL, ShipProduct, ShipSettings} from '../models/ShipSettings.js';
 import {bookWaybill, trackWaybill} from './bluedart.js';
-import {parcelBooked, parcelNeedsLook, parcelNews} from './notices.js';
+import {giftIncoming, parcelBooked, parcelNeedsLook, parcelNews} from './notices.js';
+import {shipReady} from './giftox.js';
 
 export const HOUR = 3_600_000;
 export const WORDS = {
@@ -37,8 +38,10 @@ export async function shippableServices() {
     .then((j) => j.data ?? {})
     .catch(() => ({}));
   const rows = await ShipProduct.find().lean();
+  // A box the customer puts together has no catalogue entry, but has a parcel like any other.
+  const extra = {giftox: [{...CUSTOM_BOX, price: null}]};
   return SHIPPABLE.flatMap((product) =>
-    editedServicesFor(product, edits).map((s) => ({
+    [...editedServicesFor(product, edits), ...(extra[product] ?? [])].map((s) => ({
       slug: s.slug,
       name: s.name,
       product,
@@ -72,13 +75,20 @@ export async function bookShipment(shipment, by = 'system') {
   if (!done) return Shipment.findById(shipment._id).lean();
   let product;
   if (done.orderId) {
+    // A many-people order keeps one record per parcel on its recipients, not one waybill for the order.
     const order = await Order.findOneAndUpdate(
       {_id: done.orderId, status: {$in: LIVE_ORDERS}},
-      {$set: {fulfilment: {courier: 'Blue Dart', tracking: awb, by, at: new Date()}}},
-      {new: true, projection: {product: 1}},
+      done.recipientId ? {} : {$set: {fulfilment: {courier: 'Blue Dart', tracking: awb, by, at: new Date()}}},
+      {new: true, projection: {product: 1, orderNo: 1, intake: 1}},
     );
     product = order?.product;
-    await Invoice.updateOne({orderId: done.orderId}, {$set: {shipping: {courier: 'Blue Dart', awb}}});
+    if (!done.recipientId)
+      await Invoice.updateOne({orderId: done.orderId}, {$set: {shipping: {courier: 'Blue Dart', awb}}});
+    // The buyer chose at checkout whether the recipient hears it is coming.
+    if (order && tellsRecipient(order.intake)) {
+      const mobile = done.recipientId ? done.to?.mobile : order.intake.recipientMobile;
+      if (mobile) giftIncoming(order, mobile, awb);
+    }
   }
   parcelBooked(done);
   parcelNews({...done, product}, 'booked', WORDS.booked);
@@ -99,7 +109,8 @@ export function reviewOf(intake = {}, ai = null) {
     name: String(intake.recipientName ?? '').trim(),
     address: String(intake.address ?? '').trim(),
     pincode: String(intake.pincode ?? '').trim(),
-    mobile: String(intake.phone ?? '').trim(),
+    // the recipient's own mobile when the buyer gave it, else the buyer's, for the courier to call
+    mobile: String(intake.recipientMobile || intake.phone || '').trim(),
   };
   const to = {
     name: (ai?.name || given.name).slice(0, 80),
@@ -121,7 +132,7 @@ export async function checkAddress(intake = {}) {
     name: intake.recipientName ?? '',
     address: intake.address ?? '',
     pincode: intake.pincode ?? '',
-    mobile: intake.phone ?? '',
+    mobile: intake.recipientMobile || intake.phone || '',
     state: intake.state ?? '',
   };
   const ai = await callService(config.aiUrl, '/internal/jobs/shipAddress', {input}, {timeoutMs: 60_000}).catch(
@@ -134,12 +145,15 @@ export async function checkAddress(intake = {}) {
  * The parcel for a paid order, made once (a unique index on automatic parcels), when shipping is on for its
  * service. A clean address books at once; one with problems waits in admin → Shipments for the team.
  */
-export async function autoShip(order) {
+export async function autoShip(order, now = new Date()) {
   if (!SHIPPABLE.includes(order.product) || !LIVE_ORDERS.includes(order.status)) return null;
+  // A branded box waits for the approved mockup; a parcel asked for on a date waits for its booking day.
+  if (!shipReady(order, now)) return null;
   const settings = await shipSettings();
   if (!settings.auto) return null;
   const row = {...DEFAULT_PARCEL, ...((await ShipProduct.findOne({slug: order.serviceSlug}).lean()) ?? {})};
   if (!row.autoShip) return null;
+  if (order.recipients?.length) return shipRecipients(order, row);
   if (await Shipment.exists({orderId: String(order._id), auto: true})) return null;
   const {to, review} = await checkAddress(order.intake);
   // Goods worth more than ₹50,000 travel with an e-way bill, which the team makes on the GST portal first.
@@ -173,18 +187,77 @@ export async function autoShip(order) {
   return bookShipment(shipment);
 }
 
+/**
+ * One parcel per recipient of a many-people order whose address is in (claimed ready → shipping on the recipient,
+ * and a unique index on order and recipient). Returns how many parcels it made.
+ */
+async function shipRecipients(order, row) {
+  const value = Math.round(order.amount / order.recipients.length / 100);
+  let made = 0;
+  for (const r of order.recipients) {
+    if (r.status !== 'ready') continue;
+    const claimed = await Order.updateOne(
+      {_id: order._id, recipients: {$elemMatch: {_id: r._id, status: 'ready'}}},
+      {$set: {'recipients.$.status': 'shipping'}},
+    );
+    if (!claimed.modifiedCount) continue;
+    const {to, review} = await checkAddress({
+      recipientName: r.name,
+      address: r.address,
+      pincode: r.pincode,
+      state: r.state,
+      phone: r.mobile,
+    });
+    let shipment;
+    try {
+      shipment = (
+        await Shipment.create({
+          shipmentNo: (await nextSeq('shipment')) + 1000,
+          orderId: String(order._id),
+          orderNo: order.orderNo,
+          recipientId: String(r._id),
+          userId: order.userId,
+          purpose: order.serviceName,
+          to,
+          weightKg: row.weightKg,
+          size: {lengthCm: row.lengthCm, breadthCm: row.breadthCm, heightCm: row.heightCm},
+          value,
+          review,
+          createdBy: 'automatic',
+        })
+      ).toObject();
+    } catch (err) {
+      if (err.code === 11000) continue;
+      throw err;
+    }
+    await Order.updateOne(
+      {_id: order._id, 'recipients._id': r._id},
+      {$set: {'recipients.$.shipmentId': String(shipment._id)}},
+    );
+    made++;
+    if (review.length) parcelNeedsLook(shipment);
+    else if (bluedartOn()) await bookShipment(shipment);
+  }
+  return made || null;
+}
+
 /** Paid shippable orders of the last week that have no parcel yet (a missed hook, a restart): ship them now. */
 export async function sweepOrders(now = new Date()) {
   const orders = await Order.find({
     product: {$in: SHIPPABLE},
     status: {$in: ['paid', 'in_progress']},
-    updatedAt: {$gte: new Date(now.getTime() - 7 * 24 * HOUR)},
+    $or: [
+      {updatedAt: {$gte: new Date(now.getTime() - 7 * 24 * HOUR)}},
+      // a date's booking day came, or a recipient's address is in and their parcel not made yet
+      {shipFrom: {$lte: now, $gte: new Date(now.getTime() - 7 * 24 * HOUR)}},
+      {'recipients.status': 'ready'},
+    ],
   })
     .limit(200)
     .lean();
   let made = 0;
   for (const order of orders) {
-    if (await autoShip(order).catch((err) => console.error('autoship', order.orderNo, err.message))) made++;
+    if (await autoShip(order, now).catch((err) => console.error('autoship', order.orderNo, err.message))) made++;
   }
   return made;
 }

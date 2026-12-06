@@ -3,6 +3,7 @@
 import {bankForSlug} from '@pirento/shared/exam';
 import {SANDBOX_AUTH, TEST_BHARAT_IDS, verhoeffCheckDigit} from '@pirento/shared';
 import crypto from 'node:crypto';
+import {quizOf} from '../services/orders/src/lib/training.js';
 
 const B = process.env.API_URL ?? 'http://127.0.0.1:4000/api';
 let ok = 0,
@@ -2329,6 +2330,92 @@ await call(`/orders/staff/partner-plans/${proP._id}`, {
 });
 check('a retired plan is not offered', !(await call('/orders/partner-plans')).data?.some((p) => p._id === proP._id));
 
+// Pirento One selling: a client opened through a link stays with the first member; quizzes before booking; a booking
+// lands unpaid in the client's account; the PAN for TDS; the team's settings, leaderboard and TDS report.
+const ORDERS = process.env.ORDERS_URL ?? 'http://127.0.0.1:4004';
+const runOne = (daysAhead) =>
+  fetch(ORDERS + '/internal/one/run', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-internal-key': process.env.INTERNAL_KEY ?? 'dev-only-internal-key',
+    },
+    body: JSON.stringify({at: new Date(Date.now() + daysAhead * 86_400_000).toISOString()}),
+  }).then((r) => r.json());
+const oneClient = await login(`client${Date.now()}@example.com`);
+{
+  const claim = (tok, code) => call('/orders/one/claim', {method: 'POST', token: tok, body: {code}});
+  check('a link makes a client', (await claim(oneClient, partner.code)).data?.linked === true);
+  check('another code cannot take them during the year', (await claim(oneClient, 'P000000')).data?.linked === false);
+  check('a member is never their own client', (await claim(user, partner.code)).data?.linked === false);
+  const me = (await call('/orders/partner/me', {token: user})).data;
+  check(
+    'the member counts their clients',
+    (me?.clients?.link ?? 0) >= 1 && (me?.clients?.order ?? 0) >= 1,
+    me?.clients,
+  );
+  check(
+    'every line has a rate, Pirento Capital none',
+    me?.rates?.find((r) => r.key === 'giftox')?.pct === 15 && !me.rates.some((r) => r.product === 'capital'),
+    me?.rates,
+  );
+
+  const booking = {
+    serviceSlug: 'giftox-welcome-kit',
+    name: 'Asha Client',
+    email: `booked${Date.now()}@example.com`,
+    intake: gift,
+    consent: true,
+  };
+  const book = (body) => call('/orders/partner/book', {method: 'POST', token: user, body});
+  check('booking waits for the product quiz', (await book(booking)).error?.code === 'TRAINING');
+  const list = (await call('/orders/partner/training', {token: user})).data ?? [];
+  check(
+    'quizzes come without answers',
+    list.some((q) => q.slug === 'giftox') && !JSON.stringify(list).includes('"answer"'),
+    list,
+  );
+  const quiz = quizOf('giftox');
+  const take = (answers) => call('/orders/partner/training/giftox', {method: 'POST', token: user, body: {answers}});
+  check(
+    'a wrong answer does not pass',
+    (await take(quiz.questions.map((q) => (q.answer + 1) % q.options.length))).data?.passed === false,
+  );
+  check('the right answers pass', (await take(quiz.questions.map((q) => q.answer))).data?.passed === true);
+  check('booking needs the client’s agreement', (await book({...booking, consent: false})).status === 400);
+  const self = (await call('/auth/me', {token: user})).data?.email;
+  check('a member cannot book for themselves', (await book({...booking, email: self})).status === 400);
+  const booked = (await book(booking)).data;
+  check('the member books for a client', booked?.orderNo > 0 && booked.amount > 0, booked);
+  const row = (await call('/orders/partner/me', {token: user})).data?.orders.find((o) => o.orderNo === booked?.orderNo);
+  check('the booking carries the member code, unpaid', row?.status === 'pending_payment' && row.bookedBy?.partner, row);
+
+  check(
+    'a PAN is checked',
+    (await call('/orders/partner/pan', {method: 'PUT', token: user, body: {name: 'Test User', pan: 'ABC123'}}))
+      .status === 400,
+  );
+  const pan = (
+    await call('/orders/partner/pan', {method: 'PUT', token: user, body: {name: 'Test User', pan: 'abcde1234f'}})
+  ).data;
+  check('the PAN is kept, shown by its last four', pan?.last4 === '234F', pan);
+  check(
+    'the PAN never comes back whole',
+    !JSON.stringify((await call('/orders/partner/me', {token: user})).data).includes('ABCDE1234F'),
+  );
+
+  check(
+    'only finance changes Pirento One settings',
+    (await call('/orders/staff/one/settings', {method: 'PUT', token: staffToken, body: {}})).status === 403,
+  );
+  const board = (await call('/orders/staff/one/leaderboard', {token: boss})).data;
+  check(
+    'the leaderboard lists the member with clients and the PAN',
+    board?.rows.some((r) => r.code === partner.code && r.clients >= 2 && r.pan && r.trained >= 1),
+    board,
+  );
+}
+
 // ── Admin: coupons ──────────────────────────────────────────────────────
 const code = `E2E${Date.now().toString().slice(-6)}`;
 check(
@@ -4636,6 +4723,51 @@ check('paid once', (await call('/wallet', {token: user})).data.balance === aiWal
 await call(`/ai/plans/${aiPlan._id}/buy`, {method: 'POST', token: user});
 check('a double click pays once', (await call('/wallet', {token: user})).data.balance === aiWalletBefore - 9900);
 check('the plan raises the allowance', (await call('/ai/usage', {token: user})).data?.limit === 200);
+// Pirento One: a client buys a plan from the wallet; with TDS on, the member gets their share less TDS after the wait.
+{
+  await call('/orders/staff/one/settings', {
+    method: 'PUT',
+    token: boss,
+    body: {tds: {on: true, pct: 2, noPanPct: 20}, levels: [], bookingsPerDay: 20},
+  });
+  await call('/wallet/topup', {method: 'POST', token: oneClient, body: {amount: 99}});
+  await call(`/ai/plans/${aiPlan._id}/buy`, {method: 'POST', token: oneClient});
+  let invoiced = false;
+  for (let i = 0; i < 40 && !invoiced; i++) {
+    invoiced = ((await call('/orders/invoices/mine', {token: oneClient})).data ?? []).some((x) => x.product === 'ai');
+    if (!invoiced) await new Promise((r) => setTimeout(r, 250));
+  }
+  const before = (await call('/wallet', {token: user})).data.balance;
+  const now = await runOne(0);
+  const held = (await call('/orders/partner/me', {token: user})).data?.sales?.find((r) => r.key === 'ai');
+  const gross = Math.floor((9900 * 15) / 100);
+  const tds = Math.floor((gross * 2) / 100);
+  check(
+    'a client’s wallet sale earns, held first',
+    now.data?.made >= 1 && held?.status === 'held' && held.amount === gross && held.tds === tds,
+    {now, held},
+  );
+  check('nothing is paid before the wait', (await call('/wallet', {token: user})).data.balance === before);
+  await runOne(8);
+  const after = (await call('/wallet', {token: user})).data.balance;
+  check('after the wait the share less TDS reaches the wallet', after - before === gross - tds, {before, after});
+  await runOne(9);
+  check('a sale pays once', (await call('/wallet', {token: user})).data.balance === after);
+  const st = (await call('/orders/partner/statement', {token: user})).data;
+  check('the statement shows commission and TDS', st?.total.gross >= gross && st.total.tds >= tds, st?.total);
+  const report = (await call('/orders/staff/one/tds', {token: boss})).data;
+  check(
+    'the TDS report names the PAN',
+    report?.rows.some((r) => r.code === partner.code && r.pan === 'ABCDE1234F' && r.tds >= tds),
+    report,
+  );
+  check('the TDS report is for finance', (await call('/orders/staff/one/tds', {token: staffToken})).status === 403);
+  await call('/orders/staff/one/settings', {
+    method: 'PUT',
+    token: boss,
+    body: {tds: {on: false, pct: 2, noPanPct: 20}, levels: [], bookingsPerDay: 20},
+  });
+}
 // ── Invoices for what is paid from the wallet ──
 {
   const salesOf = async (tok) => ((await call('/orders/invoices/mine', {token: tok})).data ?? []).filter((i) => i.ref);
@@ -4961,6 +5093,7 @@ check('AI needs sign-in', (await call('/ai/status')).status === 401);
 // Two Bharat ID holders: a shop owner and a customer. The shop finds the customer, the customer reads out the
 // OTP, the shop adds udhar, the customer approves with the PIN; the month-end bill is signed and collected from
 // the wallet, the shop is paid less the fee; an unpaid bill becomes a default that suspends the ID until paid.
+let caHolder; // a CA with an issued Bharat ID, for Pirento Black's professionals below
 {
   const CAPITAL = process.env.CAPITAL_URL ?? 'http://127.0.0.1:4011';
   const until = async (fn, tries = 40) => {
@@ -4993,12 +5126,12 @@ check('AI needs sign-in', (await call('/ai/status')).status === 401);
   async function holder(tag, name, mobile) {
     const email = `cap-${tag}-${Date.now()}@example.com`;
     const token = await login(email);
-    const aadhaar = `3${n}${tag === 'shop' ? '1234' : '5678'}`.slice(0, 11);
+    const aadhaar = `3${n}${{shop: '1234', cust: '5678', ca: '9012'}[tag]}`.slice(0, 11);
     const s = {
       contact: {mobile},
       personal: {fullName: name, fatherName: 'Mohan Lal', dob: '1988-03-04', gender: 'Male'},
       documents: {
-        pan: `ABCDE${n.slice(0, 4)}${tag === 'shop' ? 'F' : 'G'}`,
+        pan: `ABCDE${n.slice(0, 4)}${{shop: 'F', cust: 'G', ca: 'H'}[tag]}`,
         aadhaar: aadhaar + verhoeffCheckDigit(aadhaar),
       },
       address: {line: '4 Station Road', city: 'Lucknow', state: 'Uttar Pradesh', pincode: '226001'},
@@ -5031,6 +5164,7 @@ check('AI needs sign-in', (await call('/ai/status')).status === 401);
   }
   const shop = await holder('shop', 'Ramesh Gupta', '9876533333');
   const cust = await holder('cust', 'Kavita Singh', '9876544444');
+  caHolder = await holder('ca', 'Asha Verma', '9876555555');
   check('capital: both hold a Bharat ID', /^\d{10}$/.test(shop.bharatId ?? '') && /^\d{10}$/.test(cust.bharatId ?? ''));
 
   const me0 = (await call('/capital/me', {token: cust.token})).data;
@@ -5613,6 +5747,164 @@ check('AI needs sign-in', (await call('/ai/status')).status === 401);
     'capital: every bill settled',
     (await call('/capital/me', {token: cust.token})).data?.bills.every((b) => b.status === 'paid'),
   );
+}
+
+// Pirento Black for professionals: checked by the team, a client's books kept apart, work charged to the day and
+// billed the next day from the wallet; then a GST and an income tax return filed through the GSP and ERI stand-ins.
+{
+  const BLACK = process.env.BLACK_URL ?? 'http://127.0.0.1:4012';
+  const blackJobs = (at) =>
+    fetch(BLACK + '/internal/run-jobs', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-internal-key': process.env.INTERNAL_KEY ?? 'dev-only-internal-key',
+      },
+      body: JSON.stringify({at: at.toISOString()}),
+    }).then((r) => r.json());
+  const caBody = {kind: 'ca', name: 'Asha Verma', regNo: '512345', pan: 'ABCPV1234K'};
+  const noId = await login(`ca${Date.now()}@example.com`);
+  check(
+    'black: no Bharat ID, no professional account',
+    (await call('/black/pro/apply', {method: 'POST', token: noId, body: caBody})).error?.code === 'NEEDS_BHARAT_ID',
+  );
+  const pro = caHolder.token;
+  const applied = await call('/black/pro/apply', {method: 'POST', token: pro, body: caBody});
+  check('black: a CA asks to work for clients', applied.data?.status === 'requested', applied);
+  const ok1 = await call(`/black/staff/pros/${applied.data?._id}`, {
+    method: 'PATCH',
+    token: boss,
+    body: {status: 'approved'},
+  });
+  check('black: the team approves with a code', ok1.data?.code?.length === 8, ok1);
+  await call('/black/staff/settings', {method: 'PUT', token: boss, body: {workPrices: {invoice: 1000, gstFile: 2000}}});
+  const client = (
+    await call('/black/pro/clients', {
+      method: 'POST',
+      token: pro,
+      body: {name: 'Sharma Traders', type: 'proprietor', pan: 'ABCPS1234K', services: ['books', 'gst', 'itr']},
+    })
+  ).data;
+  check('black: a client card with its services', client?.services?.length === 3, client);
+  const itrDue = (await call('/black/pro/overview', {token: pro})).data?.[0]?.due.find((d) => d.kind === 'itr');
+  check('black: the tracker shows the client’s income tax return', itrDue?.state === 'todo', itrDue);
+  await call('/black/filings/outside', {
+    method: 'POST',
+    token: pro,
+    headers: {'x-black-client': client?._id},
+    body: {kind: 'itr', period: itrDue?.period, ack: '123456789012345'},
+  });
+  check(
+    'black: a return filed elsewhere counts on the tracker',
+    (await call('/black/pro/overview', {token: pro})).data?.[0]?.due.find((d) => d.kind === 'itr')?.state === 'filed',
+  );
+  check(
+    'black: a company’s PAN is checked',
+    (
+      await call('/black/pro/clients', {
+        method: 'POST',
+        token: pro,
+        body: {name: 'Sharma Pvt Ltd', type: 'company', pan: 'ABCPS1234K'},
+      })
+    ).status === 400,
+  );
+  const as = {'x-black-client': client?._id};
+  await call('/black/books/business', {
+    method: 'PUT',
+    token: pro,
+    headers: as,
+    body: {name: 'Sharma Traders', gstin: '09ABCPS1234K1Z5', address: 'Kanpur', prefix: 'ST'},
+  });
+  const buyer = (
+    await call('/black/books/clients', {
+      method: 'POST',
+      token: pro,
+      headers: as,
+      body: {name: 'Walk-in', state: 'Uttar Pradesh'},
+    })
+  ).data;
+  const month = new Date(Date.now() - 32 * 86_400_000).toISOString().slice(0, 7);
+  const inv = await call('/black/books/invoices', {
+    method: 'POST',
+    token: pro,
+    headers: as,
+    body: {clientId: buyer?._id, date: `${month}-05`, lines: [{desc: 'Goods', qty: 1, rate: 100000, gst: 18}]},
+  });
+  check('black: an invoice on the client’s books', inv.data?.number?.startsWith('ST/'), inv);
+  check('black: own books untouched', (await call('/black/books/business', {token: pro})).data === null);
+  check(
+    'black: someone who is not an approved professional cannot use Black',
+    (await call('/black/books/business', {token: user})).error?.code === 'NOT_PRO' &&
+      (await call('/black/books/business', {token: user, headers: as})).error?.code === 'NOT_PRO',
+  );
+  const today = (await call('/black/pro/me', {token: pro})).data?.today;
+  check('black: the work is charged to today', today?.amount === 1000 && today.count === 1, today);
+  await blackJobs(new Date(Date.now() + 86_400_000));
+  const [bill] = (await call('/black/pro/bills', {token: pro})).data ?? [];
+  check('black: next day, an unpaid bill holds the CA', bill?.status === 'failed', bill);
+  check(
+    'black: held from more work',
+    (
+      await call('/black/books/invoices', {
+        method: 'POST',
+        token: pro,
+        headers: as,
+        body: {clientId: buyer?._id, date: `${month}-06`, lines: [{desc: 'More', qty: 1, rate: 100, gst: 18}]},
+      })
+    ).error?.code === 'PRO_HELD',
+  );
+  await call('/wallet/topup', {method: 'POST', token: pro, body: {amount: 100}});
+  const paid = await call(`/black/pro/bills/${bill?._id}/pay`, {method: 'POST', token: pro});
+  check('black: paid from the wallet', paid.data?.status === 'paid' && paid.data.via === 'wallet', paid);
+  check('black: the hold is lifted', (await call('/black/pro/me', {token: pro})).data?.pro?.held === false);
+
+  const filings = (await call('/black/filings', {token: pro, headers: as})).data;
+  if (filings?.gsp && filings?.eri) {
+    let g = (
+      await call('/black/filings/gst', {
+        method: 'POST',
+        token: pro,
+        headers: as,
+        body: {gstin: '09ABCPS1234K1Z5', username: 'sharma', pan: 'ABCPS1234K', month, form: 'gstr1'},
+      })
+    ).data;
+    g = (await call(`/black/filings/${g?._id}/otp`, {method: 'POST', token: pro, headers: as, body: {otp: '123456'}}))
+      .data;
+    check('black: GST session opened with the OTP', g?.status === 'ready', g);
+    g = (await call(`/black/filings/${g?._id}/submit`, {method: 'POST', token: pro, headers: as, body: {}})).data;
+    check('black: GSTR-1 saved and submitted', g?.status === 'submitted', g);
+    g = (await call(`/black/filings/${g?._id}/otp`, {method: 'POST', token: pro, headers: as, body: {otp: '123456'}}))
+      .data;
+    check('black: filed with the EVC, ARN back', g?.status === 'filed' && Boolean(g.ack), g);
+    const fy = (() => {
+      const d = new Date(Date.now() - 400 * 86_400_000);
+      const y = d.getUTCMonth() >= 3 ? d.getUTCFullYear() : d.getUTCFullYear() - 1;
+      return `${String(y).slice(2)}-${String(y + 1).slice(2)}`;
+    })();
+    const person = (
+      await call('/black/pro/clients', {
+        method: 'POST',
+        token: pro,
+        body: {name: 'Ravi Kumar', type: 'individual', pan: 'ABCPK1234L', services: ['itr']},
+      })
+    ).data;
+    const forRavi = {token: pro, headers: {'x-black-client': person?._id}};
+    let t = (
+      await call('/black/filings/itr', {method: 'POST', ...forRavi, body: {pan: 'ABCPK1234L', dob: '1990-01-01', fy}})
+    ).data;
+    t = (await call(`/black/filings/${t?._id}/otp`, {method: 'POST', ...forRavi, body: {otp: '123456'}})).data;
+    check('black: the department’s prefill comes back', t?.prefill?.salary === 90000000, t);
+    t = (
+      await call(`/black/filings/${t?._id}/submit`, {
+        method: 'POST',
+        ...forRavi,
+        body: {input: t?.prefill, regime: 'new'},
+      })
+    ).data;
+    check('black: income tax return submitted as ITR-1', t?.status === 'submitted' && t.summary?.form === 'ITR-1', t);
+    t = (await call(`/black/filings/${t?._id}/otp`, {method: 'POST', ...forRavi, body: {otp: '123456'}})).data;
+    check('black: e-verified with an acknowledgement', t?.status === 'filed' && Boolean(t.ack), t);
+  }
 }
 
 console.log(`${ok} passed, ${bad} failed`);

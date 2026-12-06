@@ -183,7 +183,22 @@ const ORDER_FIELDS = {
   payment: 1,
   timeline: 1,
   createdAt: 1,
+  intake: 1, // a gift's card: who it is from and the message
+  items: 1,
+  recipients: 1,
 };
+
+/** The card inside a gift box: who it is for and from, the message, what is inside and any trees; never a price. */
+const giftCard = (order, s, trees) => ({
+  to: s.to?.name ?? '',
+  from: order.intake?.fromName ?? '',
+  message: order.intake?.message ?? '',
+  box: order.serviceName,
+  items: order.items?.map((i) => `${i.name}${i.qty > 1 ? ` × ${i.qty}` : ''}`) ?? [],
+  trees: trees
+    .filter((t) => t.giftFor.id === String(order._id))
+    .map((t) => ({count: t.quantity ?? 1, certificate: `PF-${t.orderNo}`})),
+});
 
 /** What a parcel's label and invoice print: the parcel, its order (if any) and the pickup address. */
 async function printable(shipments) {
@@ -195,15 +210,24 @@ async function printable(shipments) {
         Invoice.find({orderId: {$in: ids}}).lean(),
       ])
     : [[], []];
+  // Trees planted with a gift go on its card, with the certificate the recipient can check.
+  const trees = ids.length
+    ? await Order.find(
+        {'giftFor.id': {$in: ids}, status: {$in: ['paid', 'in_progress', 'completed']}},
+        {giftFor: 1, orderNo: 1, quantity: 1},
+      ).lean()
+    : [];
   return shipments.map((s) => {
     const order = orders.find((o) => String(o._id) === s.orderId);
     return {
+      card: order?.product === 'giftox' ? giftCard(order, s, trees) : null,
       shipment: s,
       shipper,
       invoice: invoices.find((i) => i.orderId === s.orderId) ?? null,
       order: order && {
         ...order,
         timeline: undefined,
+        recipients: undefined,
         payment: order.payment && {method: order.payment.method, razorpayPaymentId: order.payment.razorpayPaymentId},
         productName: getProduct(order.product)?.name,
         paidAt: order.timeline?.find((t) => t.status === 'paid')?.at,

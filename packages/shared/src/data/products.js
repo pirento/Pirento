@@ -20,11 +20,24 @@ const signIn = {
 const SITE = {
   legal: {
     pill: 'Accepting clients',
+    // `time`: how long the step usually takes, shown beside it on the home page.
     steps: [
-      {title: 'Pick a service', body: 'Every service shows its price and usual time before you start.'},
-      signIn,
-      {title: 'Answer a few questions', body: 'Your state, your setup and what you need. It takes a minute.'},
-      {title: 'We do the work', body: 'Pay once; follow each step and our notes in your dashboard.'},
+      {
+        title: 'Pick a service',
+        body: 'Every service shows its price and usual time before you start.',
+        time: 'A few minutes',
+      },
+      {...signIn, time: 'About a minute'},
+      {
+        title: 'Answer a few questions',
+        body: 'Your state, your setup and what you need. It takes a minute.',
+        time: 'About a minute',
+      },
+      {
+        title: 'We do the work',
+        body: 'Pay once; follow each step and our notes in your dashboard.',
+        time: 'The usual time shown on the service',
+      },
     ],
     faq: [
       {
@@ -42,21 +55,41 @@ const SITE = {
     ],
   },
   black: {
-    pill: 'Filing season open',
+    pill: 'Professionals only',
     steps: [
-      {title: 'Choose the filing', body: 'GST, ITR, TDS, accounting or documents, each with a fixed price.'},
-      signIn,
-      {title: 'Share your details', body: 'Tell us who you are filing for and when it is due.'},
-      {title: 'Track and verify', body: 'Follow the work in your dashboard; finished work gets a BLK- code.'},
+      {
+        title: 'Get your Bharat ID',
+        body: 'Every professional on Pirento Black works under their own issued Bharat ID.',
+      },
+      {
+        title: 'Send your registration',
+        body: 'Your ICAI membership, Bar Council enrolment or tax practitioner number; our team checks it.',
+      },
+      {
+        title: 'Add your clients',
+        body: 'A card per client: PAN, GSTIN, address, GST frequency and the services you give them.',
+      },
+      {
+        title: 'Do the work, file the returns',
+        body: 'Their books, documents and returns, with every client’s due dates in one list. Work is billed to you once a day.',
+      },
     ],
     faq: [
       {
-        q: 'Do you file with GSTN automatically?',
-        a: 'No. Our team prepares and files the work; there is no automatic GSTN filing.',
+        q: 'Who can use Pirento Black?',
+        a: 'Only CAs, advocates and tax professionals our team has approved, each with their own issued Bharat ID. It is not a self-service app for taxpayers.',
+      },
+      {
+        q: 'Whose data goes in?',
+        a: 'Your clients’. You put in each client’s details, invoices, bills and bank statements, and you answer to them for it.',
+      },
+      {
+        q: 'Does it file with the GST portal and the income tax department?',
+        a: 'Through a GSP and an ERI with the OTPs from the portal, once those providers are connected; until then you file on the portal and mark the return filed here with its acknowledgement.',
       },
       {
         q: 'Are drafts ready to use as they are?',
-        a: 'Drafts need review by a qualified person before you rely on them.',
+        a: 'No. Pirento AI drafts from the answers you give; you check every document and figure before you rely on it.',
       },
     ],
   },
@@ -381,14 +414,25 @@ export const PRODUCTS = [
     slug: 'black',
     name: 'Pirento Black',
     short: 'Black',
-    quote: 'Document and filing workflows.',
-    overview: 'GST, ITR, TDS, accounting and business documents, done by our team at a fixed price.',
+    quote: 'For CAs, advocates and tax professionals.',
+    overview:
+      'The workspace for CAs, advocates and tax professionals: put in your clients’ details, keep their books, make their documents and prepare and file their returns, with every client’s due dates in one list.',
     highlights: [
-      {title: 'Tax filing', body: 'GST, ITR and TDS filing with the price shown before you start.'},
-      {title: 'Books and documents', body: 'Accounting, bookkeeping and business document drafting.'},
-      {title: 'Completion code', body: 'Finished work gets a BLK- code anyone can check.'},
+      {
+        title: 'Your clients in one place',
+        body: 'A card per client with PAN, GSTIN and the services you give, and their GSTR-1, GSTR-3B and income tax return due dates in one list.',
+      },
+      {
+        title: 'Their books and returns',
+        body: 'GST invoices, purchase bills and bank statements read for you, profit and loss, GSTR-1 and GSTR-3B from the books, and the income tax worked in both regimes.',
+      },
+      {
+        title: 'Their documents',
+        body: 'Agreements, affidavits, notices and letters in the usual Indian format, with e-stamp and Aadhaar eSign through Digio and your “Drafted by” line.',
+      },
     ],
-    caveat: 'Drafts need qualified review. There is no automatic GSTN filing. Stamps and e-Sign are not available yet.',
+    caveat:
+      'Only for professionals our team has approved. Pirento AI drafts from your answers; you check every document and figure. Filing through a GSP and an ERI runs once those providers are connected.',
     status: 'now',
   },
   {
@@ -488,13 +532,15 @@ export const PRODUCTS = [
     name: 'Pirento One',
     short: 'One',
     quote: 'Alone we can do so little; together we can do so much.',
-    overview: 'Get a partner code, share it, and see every order it brings in.',
+    overview:
+      'A membership for selling every Pirento product: a link for each, clients who stay yours, and commission on what they buy.',
     highlights: [
-      {title: 'Partner code', body: 'One code and link to share with your clients.'},
-      {title: 'Referred orders', body: 'See each order placed with your code and its status.'},
-      {title: 'Client privacy', body: 'You see the order, never your client’s contact details or answers.'},
+      {title: 'Sell every product', body: 'A link and QR for each product, and booking a service for a client.'},
+      {title: 'Clients stay yours', body: 'Whoever opens your link first stays your client for a year.'},
+      {title: 'Clear earnings', body: 'A rate for each line, a monthly statement and TDS shown against your PAN.'},
     ],
-    caveat: 'Commission depends on your plan’s rate and on orders being completed. No income is guaranteed.',
+    caveat:
+      'Commission depends on your plan’s rates and on sales not being cancelled or refunded; Pirento Capital earns none. No income is guaranteed.',
     status: 'now',
   },
   {

@@ -1,8 +1,9 @@
 // Pirento Green's home: the live planting record, counted from paid sponsorships by the orders service.
+import {Link} from 'react-router-dom';
 import {MapPin} from 'lucide-react';
 import {StatsRow} from '../../components/ui/Blocks';
 import {Section, SectionHeader} from '../../components/ui/Heading';
-import {green as copy} from '../../data/site';
+import {green as copy, greenPlus} from '../../data/site';
 import {useApi} from '../../lib/api/useApi';
 import {formatDay} from '../../lib/format';
 
@@ -24,6 +25,13 @@ export function GreenImpact({n}) {
         />
       </div>
       {data && data.trees === 0 && <p className="mt-8 text-muted">{copy.impact.empty}</p>}
+      <p className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+        {greenPlus.impactLinks.map(([label, to]) => (
+          <Link key={to} to={to} className="underline underline-offset-4">
+            {label}
+          </Link>
+        ))}
+      </p>
       {data?.drives.length > 0 && (
         <ul className="mt-12 border-t border-rule">
           {data.drives.map((d) => (
@@ -32,7 +40,9 @@ export function GreenImpact({n}) {
               className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-rule py-4"
               data-reveal
             >
-              <span className="font-medium">{d.name.replace(/^Sponsor trees · /, '')}</span>
+              <Link to={`/green/drives/${d.slug}`} className="font-medium underline-offset-4 hover:underline">
+                {d.name.replace(/^Sponsor trees · /, '')}
+              </Link>
               <span className="text-sm tabular-nums text-muted">
                 {d.trees.toLocaleString('en-IN')} sponsored · {d.planted.toLocaleString('en-IN')} planted
               </span>

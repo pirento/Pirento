@@ -5,7 +5,8 @@ import {ArrowLeft, Printer} from 'lucide-react';
 import {QRCodeSVG} from 'qrcode.react';
 import {greenCertNo, hasGreenCert, isDonation} from '@pirento/shared';
 import {SiteLogo} from '../../components/layout/PirentoLogo';
-import {brand, green} from '../../data/site';
+import {brand, green, greenPlus} from '../../data/site';
+import {ShareCard} from './plus/ShareCard';
 import {useSignedIn} from '../auth/useSignedIn';
 import {NotFound} from '../ecosystem/NotFoundPage';
 import {useApi} from '../../lib/api/useApi';
@@ -36,12 +37,20 @@ export function Certificate() {
         >
           <ArrowLeft aria-hidden className="size-4" /> Back
         </Link>
-        <button
-          onClick={() => window.print()}
-          className="inline-flex items-center gap-2 rounded-full border border-rule px-5 py-2.5 text-sm hover:border-ink"
-        >
-          <Printer aria-hidden className="size-4" /> Download as PDF
-        </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <ShareCard
+            trees={order.quantity}
+            drive={order.serviceName.replace(/^Sponsor trees · /, '')}
+            site={f.site}
+            number={number}
+          />
+          <button
+            onClick={() => window.print()}
+            className="inline-flex items-center gap-2 rounded-full border border-rule px-5 py-2.5 text-sm hover:border-ink"
+          >
+            <Printer aria-hidden className="size-4" /> Download as PDF
+          </button>
+        </div>
       </div>
 
       <article className="mx-auto max-w-3xl rounded-[22px] border-2 border-ink bg-paper p-6 text-center sm:p-12">
@@ -49,7 +58,12 @@ export function Certificate() {
         <p className="eyebrow mt-8">{kind.issuer}</p>
         <h1 className="mt-3 text-[clamp(1.75rem,4vw,2.75rem)] leading-tight">{kind.title}</h1>
         <p className="mt-10 text-muted">This certifies that</p>
-        <p className="display mt-3 text-[clamp(1.75rem,4vw,2.5rem)] break-words">{user.name || order.email}</p>
+        <p className="display mt-3 text-[clamp(1.75rem,4vw,2.5rem)] break-words">
+          {order.intake?.giftName || user.name || order.email}
+        </p>
+        {order.intake?.giftName && (
+          <p className="mt-2 text-muted">{greenPlus.gift.from(order.intake.giftFrom || user.name || order.email)}</p>
+        )}
         <p className="mt-6 text-muted">{kind.line}</p>
         <p className="mt-3 text-xl font-medium">
           {order.quantity} tree{order.quantity === 1 ? '' : 's'} · {order.serviceName.replace(/^Sponsor trees · /, '')}

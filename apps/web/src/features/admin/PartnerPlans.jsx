@@ -1,5 +1,6 @@
 // Pirento One plans in admin: finance sees them; a superadmin makes a free or paid plan and changes or retires it.
 import {useState} from 'react';
+import {ONE_LINES} from '@pirento/shared';
 import {Button} from '../../components/ui/Button';
 import {Field} from '../../components/ui/Field';
 import {TextArea} from '../../components/ui/TextArea';
@@ -14,18 +15,25 @@ const BLANK = {
   price: 0,
   months: 0,
   commissionPct: 0,
+  rates: {},
   features: '',
   recommended: false,
   active: true,
   sort: 0,
 };
 // The form keeps rupees and one feature per line; the server stores paise and a list.
-const toForm = (p) => ({...p, price: p.price / 100, features: p.features.join('\n')});
+const toForm = (p) => ({...p, rates: p.rates ?? {}, price: p.price / 100, features: p.features.join('\n')});
 const toBody = (f) => ({
   name: f.name,
   price: Number(f.price) || 0,
   months: Number(f.months) || 0,
   commissionPct: Number(f.commissionPct) || 0,
+  // A blank line rate means the plan's default.
+  rates: Object.fromEntries(
+    Object.entries(f.rates)
+      .filter(([, v]) => v !== '' && v != null)
+      .map(([k, v]) => [k, Number(v)]),
+  ),
   features: f.features
     .split('\n')
     .map((l) => l.trim())
@@ -69,6 +77,26 @@ function PlanForm({plan, onDone}) {
           onChange={set('commissionPct')}
         />
       </div>
+      <fieldset>
+        <legend className="text-sm font-medium">Rate per line (blank = the commission % above)</legend>
+        <div className="mt-2 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {ONE_LINES.map((l) => (
+            <Field
+              key={l.key}
+              label={l.name}
+              type="number"
+              min={0}
+              max={50}
+              step={0.5}
+              value={f.rates[l.key] ?? ''}
+              onChange={(e) => setF((x) => ({...x, rates: {...x.rates, [l.key]: e.target.value}}))}
+            />
+          ))}
+        </div>
+        <p className="mt-2 text-xs text-muted">
+          Pirento Capital never earns commission. Check Bar Council rules before paying on Legal services.
+        </p>
+      </fieldset>
       <TextArea
         label="What it includes (one per line, up to 8)"
         required={false}

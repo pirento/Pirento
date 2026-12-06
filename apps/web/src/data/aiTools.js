@@ -100,6 +100,19 @@ export const AI_TOOLS = {
       ['notes', 'Anything to add (optional)', 'area'],
     ],
   },
+  footprint: {
+    title: 'My carbon footprint, estimated',
+    intro:
+      'A rough yearly estimate from your answers, with the assumptions shown. Not a measurement; nothing is saved.',
+    fields: [
+      ['city', 'City or town (optional)'],
+      ['home', 'Home: power bill a month, cooking gas, AC', 'area'],
+      ['travel', 'Daily travel: how and how far', 'area'],
+      ['food', 'Food: vegetarian, eggs, meat? (optional)'],
+      ['flights', 'Flights a year (optional)'],
+      LANG,
+    ],
+  },
   giftMessage: {
     title: 'Write the gift message',
     intro: 'Three short messages to choose from.',
@@ -240,7 +253,7 @@ export const AI_TOOLS_FOR = {
     ['companyCompliance'],
   ],
   black: [['explainDoc', {product: 'black'}], ['compliance'], ['recommend', {product: 'black'}]],
-  green: [['greenImpact'], ['csrReport']],
+  green: [['greenImpact'], ['footprint'], ['csrReport']],
   giftox: [['giftPick', {product: 'giftox'}], ['giftMessage']],
   vault: [['willDraft']],
 };

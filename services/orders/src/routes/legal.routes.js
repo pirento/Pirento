@@ -30,6 +30,7 @@ import {CourtCase} from '../models/CourtCase.js';
 import {DiyDoc} from '../models/DiyDoc.js';
 import {Expert} from '../models/Expert.js';
 import {Order} from '../models/Order.js';
+import {Shipment} from '../models/Shipment.js';
 
 export const legalRoutes = Router();
 const staff = [requireAuth, requireRole(...ACCESS.orders)];
@@ -152,7 +153,10 @@ legalRoutes.post(
   validate(z.object({stars: z.number().int().min(1).max(5), comment: z.string().trim().max(500).default('')})),
   async (req, res) => {
     const order = await findOwn(req);
-    if (order.status !== 'completed') throw badInput('Rate an order once it is completed');
+    // A gift may be rated once a parcel of it arrived, even while the team has not closed the order.
+    const arrived =
+      order.product === 'giftox' && (await Shipment.exists({orderId: String(order._id), status: 'delivered'}));
+    if (order.status !== 'completed' && !arrived) throw badInput('Rate an order once it is completed');
     const rated = await Order.findOneAndUpdate(
       {_id: order._id, rating: {$exists: false}},
       {$set: {rating: {...req.body, at: new Date()}}},

@@ -12,9 +12,11 @@ export const verifyPath = (code) =>
     ? `/identity/verify/${code}`
     : code.startsWith('PC-')
       ? `/learning/verify/${code}`
-      : isGreen(code)
-        ? `/orders/green/certificates/${code}`
-        : `/orders/verify/${code}`;
+      : code.startsWith('PB-')
+        ? `/black/verify/${code}`
+        : isGreen(code)
+          ? `/orders/green/certificates/${code}`
+          : `/orders/verify/${code}`;
 
 export function VerifiedCard({code, data}) {
   const rows = isGreen(code)
@@ -31,16 +33,27 @@ export function VerifiedCard({code, data}) {
           title: data.name,
           lines: [`Bharat ID ${formatBharatId(data.bharatId)}`, `${data.state} · issued ${formatDate(data.issuedAt)}`],
         }
-      : code.startsWith('PC-')
+      : code.startsWith('PB-')
         ? {
-            title: data.fullName,
+            title: data.title,
             lines: [
-              `${data.trackName} · scored ${data.percent}%`,
-              `Theory ${data.skills?.theoretical ?? '—'}% · Practical ${data.skills?.practical ?? '—'}%`,
-              `Issued ${formatDate(data.issuedAt)} · ${data.code}`,
+              `Pirento Black · document #${data.no} · ${data.status}`,
+              `${data.stamped ? `E-stamped (${data.stampState})` : 'Not on stamp paper'}${data.issuedAt ? ` · ${formatDate(data.issuedAt)}` : ''}`,
+              ...(data.signedBy.length
+                ? [`Signed by ${data.signedBy.map((s) => `${s.name} (${s.role})`).join(', ')}`]
+                : []),
             ],
           }
-        : {title: data.serviceName, lines: [`Completed ${formatDate(data.completedAt)} · ${data.code}`]};
+        : code.startsWith('PC-')
+          ? {
+              title: data.fullName,
+              lines: [
+                `${data.trackName} · scored ${data.percent}%`,
+                `Theory ${data.skills?.theoretical ?? '—'}% · Practical ${data.skills?.practical ?? '—'}%`,
+                `Issued ${formatDate(data.issuedAt)} · ${data.code}`,
+              ],
+            }
+          : {title: data.serviceName, lines: [`Completed ${formatDate(data.completedAt)} · ${data.code}`]};
   return (
     <div
       className={`flex max-w-2xl flex-wrap items-start justify-between gap-8 rounded-[22px] border p-8 ${data.valid === false ? 'border-ink' : 'border-accent'}`}

@@ -4,9 +4,12 @@ import {createContext, useContext, useEffect, useRef, useState} from 'react';
 import {Link, NavLink, useLocation} from 'react-router-dom';
 import {
   ArrowLeftRight,
+  BadgeCheck,
   Award,
   BookOpen,
   Briefcase,
+  BriefcaseBusiness,
+  ReceiptText,
   Archive,
   Building2,
   ClipboardList,
@@ -60,9 +63,16 @@ import {
   School,
   CalendarDays,
   UsersRound,
+  Repeat,
   Lock,
   Scale,
   UserCog,
+  PackagePlus,
+  Send,
+  FileSpreadsheet,
+  ChartColumn,
+  FileCheck2,
+  IndianRupee,
 } from 'lucide-react';
 import {PirentoLogo, SiteLogo, hasLogo} from './PirentoLogo';
 import {CommandPalette, openCommandPalette} from './CommandPalette';
@@ -83,6 +93,15 @@ const SECTION_ICONS = {
   documents: FileText,
   consultations: MessagesSquare,
   make: FilePen,
+  invoices: FileSpreadsheet,
+  bank: Landmark,
+  clients: Users,
+  reports: ChartColumn,
+  gst: FileCheck2,
+  itr: IndianRupee,
+  filings: BadgeCheck,
+  practice: BriefcaseBusiness,
+  billing: ReceiptText,
   cases: Scale,
   trees: Sprout,
   market: LineChart,
@@ -110,7 +129,10 @@ const SECTION_ICONS = {
   family: UsersRound,
   security: Lock,
   chat: MessageSquare,
+  sell: ShoppingBag,
   referrals: Share2,
+  earnings: HandCoins,
+  training: GraduationCap,
   plans: Gem,
   sharing: Handshake,
   consents: ListChecks,
@@ -122,6 +144,8 @@ const SECTION_ICONS = {
   college: School,
   apply: ClipboardList,
   credit: Gauge,
+  bulk: Send,
+  build: PackagePlus,
   approvals: CircleCheck,
   bills: ReceiptIndianRupee,
   p2p: HandCoins,
@@ -132,6 +156,7 @@ const SECTION_ICONS = {
   customers: Users,
   agreement: FileSignature,
   team: UserCog,
+  repeat: Repeat,
   ledger: BookOpen,
   settlements: ReceiptIndianRupee,
   support: LifeBuoy,
@@ -193,26 +218,33 @@ function useAppNav() {
   // appear in every product, but there is one wallet and one support desk behind them.
   if (product) {
     const sections = productDashboards[product.slug] ?? SINGLE_PAGE_SECTIONS;
-    return {
-      title: product.name,
-      groups: [
-        {
-          label: product.short,
-          items: [
-            ...sections.map((s, i) => ({
-              label: s.label,
-              to: s.support
-                ? `/support?product=${product.slug}`
-                : i === 0
-                  ? `/${product.slug}/dashboard`
-                  : `/${product.slug}/dashboard/${s.id}`,
-              icon: SECTION_ICONS[s.icon],
-            })),
-            {label: `${product.short} website`, to: `/${product.slug}`, icon: Home},
-          ],
-        },
-      ],
-    };
+    const item = (s, i) => ({
+      label: s.label,
+      to: s.support
+        ? `/support?product=${product.slug}`
+        : i === 0
+          ? `/${product.slug}/dashboard`
+          : `/${product.slug}/dashboard/${s.id}`,
+      icon: SECTION_ICONS[s.icon],
+    });
+    const website = {label: `${product.short} website`, to: `/${product.slug}`, icon: Home};
+    // A long dashboard (Pirento Black) names a group on each section; the rest are one group.
+    if (sections[0].group) {
+      const groups = Object.entries(
+        Object.groupBy(
+          sections.map((s, i) => ({...item(s, i), g: s.group})),
+          (s) => s.g,
+        ),
+      );
+      return {
+        title: product.name,
+        groups: groups.map(([label, items], i) => ({
+          label,
+          items: i === groups.length - 1 ? [...items, website] : items,
+        })),
+      };
+    }
+    return {title: product.name, groups: [{label: product.short, items: [...sections.map(item), website]}]};
   }
   // The Pirento dashboard is the account's own place: money, records, support and settings for every product.
   // It does not list the products; each one is reached from its own site and keeps its own dashboard.

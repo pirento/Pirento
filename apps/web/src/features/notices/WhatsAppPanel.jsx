@@ -3,14 +3,14 @@
 import {Link, Navigate} from 'react-router-dom';
 import {MessageCircle, ShieldCheck} from 'lucide-react';
 import {QRCodeSVG} from 'qrcode.react';
-import {WA_MENU} from '@pirento/shared';
+import {OFFICE, WA_MENU} from '@pirento/shared';
 import {Label} from '../../components/ui/Heading';
 import {whatsappCopy as copy} from '../../data/site';
 import {useApi} from '../../lib/api/useApi';
 
 // Pirento's WhatsApp Business number (the same as WHATSAPP_NUMBER on the server).
-const NUMBER = '919988556861';
-const shown = `+91 ${NUMBER.slice(2, 7)} ${NUMBER.slice(7)}`;
+const NUMBER = OFFICE.whatsapp;
+const shown = OFFICE.whatsappShown;
 
 export function WhatsAppPanel() {
   const prefs = useApi('/auth/me/notice-prefs');

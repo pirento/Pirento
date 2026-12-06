@@ -6,6 +6,8 @@ import {conflict, requireInternal, validate} from '@pirento/shared/server';
 import {Claim} from '../models/Claim.js';
 import {Holding} from '../models/Holding.js';
 import {Trade} from '../models/Trade.js';
+import {LimitOrder} from '../models/LimitOrder.js';
+import {PriceAlert} from '../models/PriceAlert.js';
 import {market} from '../models/Market.js';
 import {costOf, credits} from '../lib/credits.js';
 import {growing} from '../lib/trees.js';
@@ -20,7 +22,12 @@ internalRoutes.post('/internal/forget', validate(z.object({userId: z.string().mi
   if (await Trade.exists({userId, status: {$in: ['pending', 'owed']}}))
     throw conflict('TRADE_OPEN', 'A carbon credit trade is still being settled. Try again shortly.');
   // Trades stay as the market's ledger, tied only to the anonymous account id.
-  await Promise.all([Holding.deleteMany({userId}), Claim.deleteMany({userId})]);
+  await Promise.all([
+    Holding.deleteMany({userId}),
+    Claim.deleteMany({userId}),
+    PriceAlert.deleteMany({userId}),
+    LimitOrder.deleteMany({userId}),
+  ]);
   res.json({data: {forgotten: true}});
 });
 

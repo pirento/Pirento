@@ -7,6 +7,8 @@ import {Holding} from '../models/Holding.js';
 import {Market, market} from '../models/Market.js';
 import {PricePoint} from '../models/PricePoint.js';
 import {Trade} from '../models/Trade.js';
+import {afterPrice} from '../lib/watch.js';
+import {tradingOpen} from './market.routes.js';
 
 export const staffRoutes = Router();
 // Prices are finance's and superadmins' work, as in Services & prices.
@@ -59,6 +61,10 @@ staffRoutes.put(
       audit(req, 'green.price', 'carbon market', `₹${before.price / 100 || '—'} → ₹${price / 100} per credit`);
     }
     if (open !== undefined && open !== before.open) audit(req, open ? 'green.open' : 'green.close', 'carbon market');
+    // Alerts and limit orders watch the price (and the market opening); run in the background so the save never waits.
+    if ((price !== undefined && price !== before.price) || (open && !before.open)) {
+      afterPrice(m, tradingOpen(m)).catch((err) => console.error('green watch', err.message));
+    }
     res.json({data: {price: m.price ?? null, open: m.open}});
   },
 );

@@ -122,7 +122,8 @@ function Expert({expert}) {
   );
 }
 
-function Rating({order, onChange}) {
+/** The customer's stars and comment once an order is done (a gift once a parcel arrived); the team's only. */
+export function Rating({order, onChange}) {
   const [stars, setStars] = useState(0);
   const [comment, setComment] = useState('');
   const [error, setError] = useState('');

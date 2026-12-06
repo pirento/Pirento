@@ -1,6 +1,11 @@
 // Called by the auth service when an account is deleted. Orders stay for accounts and tax records,
 // but without the person: their email, their checkout answers, their messages and their documents go.
 import {Router} from 'express';
+import {GreenMember} from '../models/GreenMember.js';
+import {GreenPlan} from '../models/GreenPlan.js';
+import {GreenSeat} from '../models/GreenSeat.js';
+import {GreenTeam} from '../models/GreenTeam.js';
+import {remindEvents, runPlans, tellAnniversaries, tellChecksDue} from '../lib/greenPlus.js';
 import {z} from 'zod';
 import {GREEN_DONATION} from '@pirento/shared';
 import {dropFiles, isId, notFound, requireInternal, validate} from '@pirento/shared/server';
@@ -14,6 +19,11 @@ import {Shipment} from '../models/Shipment.js';
 import {Invoice} from '../models/Invoice.js';
 import {OrderFile} from '../models/OrderFile.js';
 import {Partner} from '../models/Partner.js';
+import {Client} from '../models/Client.js';
+import {SaleCommission} from '../models/SaleCommission.js';
+import {sweepSaleCommissions} from '../lib/one.js';
+import {remindGiftDates} from '../lib/giftox.js';
+import {GiftReminder} from '../models/GiftReminder.js';
 
 export const internalRoutes = Router();
 internalRoutes.use('/internal', requireInternal);
@@ -72,9 +82,67 @@ internalRoutes.post('/internal/forget', validate(z.object({userId: z.string().mi
     Order.updateMany({userId, 'rating.comment': {$exists: true}}, {$unset: {'rating.comment': 1}}),
     // Commission not yet in their wallet is dropped: the account is going, and a credit would reopen its wallet.
     Order.updateMany({'commission.userId': userId, 'commission.paid': {$ne: true}}, {$unset: {commission: 1}}),
+    SaleCommission.updateMany(
+      {userId, status: {$in: ['held', 'paying']}},
+      {$set: {status: 'void', reason: 'Account deleted'}},
+    ),
+    SaleCommission.updateMany({clientId: userId}, {$unset: {clientId: 1}}),
+    // Who was whose client: theirs as a member and as a client.
+    Client.deleteMany({$or: [{userId}, {partnerUserId: userId}]}),
+    // Giftox: their saved dates, and the people they sent gifts to (names, mobiles, emails and addresses).
+    GiftReminder.deleteMany({userId}),
+    Order.updateMany(
+      {userId, 'recipients.0': {$exists: true}},
+      {
+        $set: {'recipients.$[].name': 'Deleted account'},
+        $unset: {
+          'recipients.$[].mobile': 1,
+          'recipients.$[].email': 1,
+          'recipients.$[].address': 1,
+          'recipients.$[].pincode': 1,
+          'recipients.$[].linkHash': 1,
+        },
+      },
+    ),
+    // Green: their monthly plan (it holds their answers), seats at planting days, teams, and gift pages.
+    GreenPlan.deleteMany({userId}),
+    GreenSeat.deleteMany({userId}),
+    GreenMember.deleteMany({userId}),
+    GreenTeam.find({ownerId: userId}, {_id: 1})
+      .lean()
+      .then((teams) =>
+        Promise.all([
+          GreenMember.deleteMany({teamId: {$in: teams.map((t) => String(t._id))}}),
+          GreenTeam.deleteMany({ownerId: userId}),
+        ]),
+      ),
+    Order.updateMany({userId, greenGift: {$exists: true}}, {$unset: {greenGift: 1}}),
   ]);
   await dropFiles(stored);
   res.json({data: {forgotten: true}});
+});
+
+/** Pirento Green's timed work at a chosen time: monthly plans, anniversaries, planting days, checks due. */
+internalRoutes.post('/internal/green/run', validate(z.object({at: z.coerce.date().optional()})), async (req, res) => {
+  const at = req.body.at ?? new Date();
+  res.json({
+    data: {
+      plans: await runPlans(at),
+      anniversaries: await tellAnniversaries(at),
+      events: await remindEvents(at),
+      checks: await tellChecksDue(at),
+    },
+  });
+});
+
+/** Giftox's saved-date reminders at a chosen time: the daily job, run by the tests. */
+internalRoutes.post('/internal/giftox/run', validate(z.object({at: z.coerce.date().optional()})), async (req, res) => {
+  res.json({data: {reminded: await remindGiftDates(req.body.at ?? new Date())}});
+});
+
+/** Pirento One's wallet-sale commissions at a chosen time: the hourly job, run by the tests. */
+internalRoutes.post('/internal/one/run', validate(z.object({at: z.coerce.date().optional()})), async (req, res) => {
+  res.json({data: await sweepSaleCommissions(req.body.at ?? new Date())});
 });
 
 /** Pirento AI's look at a person's own orders: number, service, status and amount of the latest ten. */

@@ -226,6 +226,31 @@ function PackingSlip({p, a4}) {
   );
 }
 
+/** The card that goes inside a gift box: who it is for and from, the message, what is inside; never a price. */
+function GiftCard({card, a4}) {
+  const c = copy.card;
+  return (
+    <div className={`flex h-full flex-col ${a4 ? 'p-[18mm] text-base' : 'p-4 text-[9pt]'} leading-relaxed`}>
+      <SiteLogo brand="giftox" alt="Giftox" className={`${a4 ? 'h-12' : 'h-7'} w-auto self-start`} />
+      <h2 className={`${a4 ? 'mt-10 text-4xl' : 'mt-4 text-[16pt]'} font-bold`}>{c.title}</h2>
+      {card.to && <p className="mt-4">{c.dear(card.to)}</p>}
+      {card.message && <p className="mt-3 whitespace-pre-line">{card.message}</p>}
+      {card.from && <p className="mt-4 font-bold">{c.from(card.from)}</p>}
+      <div className={`${a4 ? 'mt-10' : 'mt-4'} border-t border-ink pt-2`}>
+        <p className="font-bold">
+          {c.inside}: {card.box}
+        </p>
+        {card.items.length > 0 && <p>{card.items.join(', ')}</p>}
+      </div>
+      {card.trees.map((t) => (
+        <p key={t.certificate} className="mt-3">
+          {c.trees(t.count, t.certificate)}
+        </p>
+      ))}
+    </div>
+  );
+}
+
 /** Every page to print, in order: per parcel its label, then its invoice (or packing slip). */
 function Sheets({items, format, want}) {
   const a4 = format === 'a4';
@@ -247,6 +272,11 @@ function Sheets({items, format, want}) {
         {p.invoice ? <InvoiceDoc invoice={p.invoice} size={format} /> : <PackingSlip p={p} a4={a4} />}
       </Sheet>
     ),
+    want.card && p.card && (
+      <Sheet key={`${p.shipment._id}-c`} format={format}>
+        <GiftCard card={p.card} a4={a4} />
+      </Sheet>
+    ),
   ]);
 }
 
@@ -260,7 +290,7 @@ export function ShipmentPrint() {
   const many = useApi(staff && !id && ids.length ? `/orders/staff/shipments/print?ids=${ids.join(',')}` : null);
   const items = id ? one.data && [one.data] : many.data;
   const [format, setFormat] = useFormat();
-  const [want, setWant] = useState({label: true, invoice: true});
+  const [want, setWant] = useState({label: true, invoice: true, card: true});
   usePageMeta({title: `${copy.printTitle} — Pirento Admin`});
   usePrintPaper(format);
   // Once printed, the parcels are marked so the list shows their labels are out.
@@ -278,7 +308,10 @@ export function ShipmentPrint() {
   if (redirect) return redirect;
   if (user && !staff) return <Navigate to="/dashboard" replace />;
   if (!items) return <div className="min-h-dvh" />;
-  const pages = items.reduce((n, p) => n + (want.label ? 1 : 0) + (want.invoice && p.order ? 1 : 0), 0);
+  const pages = items.reduce(
+    (n, p) => n + (want.label ? 1 : 0) + (want.invoice && p.order ? 1 : 0) + (want.card && p.card ? 1 : 0),
+    0,
+  );
 
   return (
     <div>
@@ -298,7 +331,7 @@ export function ShipmentPrint() {
         <FormatPicker format={format} onChange={setFormat} />
         <div className="flex flex-wrap items-center gap-4 text-sm">
           <span className="text-muted">{copy.include}</span>
-          {['label', 'invoice'].map((k) => (
+          {['label', 'invoice', 'card'].map((k) => (
             <label key={k} className="flex items-center gap-2">
               <input
                 type="checkbox"
@@ -312,6 +345,7 @@ export function ShipmentPrint() {
           <span className="text-muted">· {copy.parcels(items.length)}</span>
         </div>
         <p className="text-xs text-muted">{format === 'thermal' ? copy.thermalTip : copy.a4Tip}</p>
+        {items.some((p) => p.card) && <p className="text-xs text-muted">{copy.card.tip}</p>}
       </div>
 
       <PrintArea>

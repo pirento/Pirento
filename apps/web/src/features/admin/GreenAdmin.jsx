@@ -9,6 +9,7 @@ import {useApi} from '../../lib/api/useApi';
 import {formatDate, inr} from '../../lib/format';
 import {useServicesFor} from '../../lib/prices';
 import {GreenMarketAdmin} from './GreenMarketAdmin';
+import {GreenPlusAdmin} from './GreenPlusAdmin';
 
 const copy = green.admin;
 const driveName = (name) => name.replace(/^Sponsor trees · /, '');
@@ -100,6 +101,8 @@ export function GreenAdmin() {
           </ul>
         )}
       </section>
+
+      <GreenPlusAdmin drives={drives} />
     </div>
   );
 }

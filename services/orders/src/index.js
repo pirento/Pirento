@@ -4,6 +4,7 @@ import {createApp, finish, start} from '@pirento/shared/server';
 import {config} from './config.js';
 import {publicRoutes} from './routes/public.routes.js';
 import {partnerRoutes} from './routes/partner.routes.js';
+import {oneRoutes} from './routes/one.routes.js';
 import {staffRoutes} from './routes/staff.routes.js';
 import {paymentRoutes} from './routes/payment.routes.js';
 import {customerRoutes} from './routes/customer.routes.js';
@@ -17,6 +18,8 @@ import {startShipmentTracker} from './lib/shipments.js';
 import {startInvoiceSweep} from './lib/invoices.js';
 import {invoiceRoutes} from './routes/invoice.routes.js';
 import {legalRoutes} from './routes/legal.routes.js';
+import {giftoxRoutes} from './routes/giftox.routes.js';
+import {greenPlusRoutes} from './routes/greenPlus.routes.js';
 import {startNoticeJobs} from './lib/noticeJobs.js';
 
 const app = createApp('orders');
@@ -25,11 +28,14 @@ app.use(
   internalRoutes,
   aiRoutes,
   greenRoutes, // before staffRoutes, so /staff/green is not read as an order id
+  greenPlusRoutes, // /green/…, /staff/green/…, /staff/:id/green-check; likewise
   shipmentRoutes, // likewise /staff/shipments
   invoiceRoutes, // and /staff/invoices
   legalRoutes, // /staff/legal/… and /legal/…, before /staff/:id and /:id
+  giftoxRoutes, // /giftox/…, /gift/:token, /staff/giftox/…, likewise
   publicRoutes,
   partnerRoutes,
+  oneRoutes, // /staff/one/…, before /staff/:id
   couponRoutes,
   staffRoutes,
   fileRoutes,

@@ -15,9 +15,14 @@ import {Faq} from '../../components/ui/Blocks';
 import {Section, SectionHeader} from '../../components/ui/Heading';
 import {NotFound} from '../ecosystem/NotFoundPage';
 import {Hero} from './Hero';
-import {Audience, Features, How, Related} from './HomeSections';
+import {Audience, Features, How, Related, titleFor} from './HomeSections';
 import {Extra} from './ProductExtra';
 import {GreenImpact} from './GreenImpact';
+import {Compare} from '../legal/home/Compare';
+import {Directory} from '../legal/home/Directory';
+import {Documents} from '../legal/home/Documents';
+import {DueDates} from '../legal/home/DueDates';
+import {Office} from '../legal/home/Office';
 import {designFor} from './designs';
 import {usePageMotion} from '../../lib/motion';
 import {usePageMeta} from '../../lib/page';
@@ -28,7 +33,7 @@ function Questions({product, n}) {
     <Section id="faq">
       <div className="grid gap-12 md:grid-cols-12">
         <div className="md:col-span-4">
-          <SectionHeader n={n} label="Questions" title="Before you / begin." />
+          <SectionHeader n={n} label="Questions" title={titleFor(product, 'faq', 'Before you / begin.')} />
         </div>
         <div className="md:col-span-8">
           <Faq items={product.faq} />
@@ -63,7 +68,12 @@ export function ProductHome() {
     (n) => <Features key="f" product={product} variant={design.features} n={n} />,
     design.covers !== 'extra' && ((n) => <Extra key="e" product={product} n={n} />),
     slug === 'green' && ((n) => <GreenImpact key="gi" n={n} />),
+    slug === 'legal' && ((n) => <Compare key="lc" n={n} />),
+    slug === 'legal' && ((n) => <Documents key="ld" n={n} />),
+    slug === 'legal' && ((n) => <How key="h" product={product} variant={design.how} n={n} />),
+    slug === 'legal' && ((n) => <DueDates key="ldd" n={n} />),
     (n) => <Audience key="a" product={product} n={n} />,
+    slug === 'legal' && ((n) => <Directory key="ldir" n={n} />),
     plans.length > 0 && ((n) => <PlansSection key="p" plans={plans} n={n} />),
     slug === 'intern' && ((n) => <ProgrammesSection key="ip" n={n} />),
     slug === 'ai' && ((n) => <AiEverywhere key="ae" n={n} />),
@@ -72,8 +82,12 @@ export function ProductHome() {
     slug === 'bharat-id' && ((n) => <AuthSection key="au" n={n} />),
     slug === 'bharat-id' && ((n) => <BusinessSection key="b" n={n} />),
     slug === 'capital' && ((n) => <CapitalBusinessSection key="cb" n={n} />),
-    design.covers !== 'how' && ((n) => <How key="h" product={product} variant={design.how} n={n} />),
+    // Legal shows How beside its own sections above.
+    design.covers !== 'how' &&
+      slug !== 'legal' &&
+      ((n) => <How key="h" product={product} variant={design.how} n={n} />),
     (n) => <Questions key="q" product={product} n={n} />,
+    slug === 'legal' && ((n) => <Office key="lo" n={n} />),
     (n) => <Related key="r" product={product} n={n} />,
     (n) => <ContactCta key="c" n={n} />,
   ].filter(Boolean);

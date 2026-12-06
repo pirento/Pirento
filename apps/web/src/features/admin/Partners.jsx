@@ -7,6 +7,7 @@ import {useApi} from '../../lib/api/useApi';
 import {formatDate, inr} from '../../lib/format';
 import {DataTable} from './DataTable';
 import {PartnerPlans} from './PartnerPlans';
+import {OneAdmin} from './OneAdmin';
 
 export function Partners() {
   const partners = useApi('/orders/staff/partners');
@@ -16,8 +17,10 @@ export function Partners() {
   const payOwed = async () => {
     setNote('');
     try {
-      const {paid, left} = await api('/orders/staff/partners/pay-owed', {method: 'POST'});
-      setNote(`Sent ${paid}.${left ? ` ${left} could not be sent; try again in a while.` : ''}`);
+      const {paid, sales, left} = await api('/orders/staff/partners/pay-owed', {method: 'POST'});
+      setNote(
+        `Sent ${paid} orders and ${sales} sales.${left ? ` ${left} could not be sent; try again in a while.` : ''}`,
+      );
       partners.reload();
     } catch (err) {
       setNote(`⚠ ${err.message}`);
@@ -27,8 +30,11 @@ export function Partners() {
   return (
     <div className="space-y-10">
       <PartnerPlans />
-      <h2 className="text-2xl">Partners</h2>
-      <p className="body">Each partner earns their plan's rate on every completed order, paid to their wallet.</p>
+      <OneAdmin />
+      <h2 className="text-2xl">Members</h2>
+      <p className="body">
+        Each member earns their plan's rate for each line on what their clients pay, paid to their wallet.
+      </p>
       {owed > 0 && (
         <div className="flex flex-wrap items-center gap-4">
           <p className="text-sm">{inr(owed / 100)} in commission did not reach a wallet when its order completed.</p>
@@ -36,6 +42,11 @@ export function Partners() {
             Send owed commission
           </Button>
         </div>
+      )}
+      {owed === 0 && (
+        <Button variant="outline" onClick={payOwed}>
+          Pay sale commissions now
+        </Button>
       )}
       {note && (
         <p role="status" className="text-sm">
@@ -46,7 +57,7 @@ export function Partners() {
         error={partners.error}
         rows={partners.data}
         rowKey={(p) => p.code}
-        empty="No partners yet."
+        empty="No members yet."
         columns={[
           {label: 'Code', cell: (p) => <span className="font-medium">{p.code}</span>},
           {

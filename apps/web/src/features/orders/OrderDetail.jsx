@@ -14,6 +14,7 @@ import {OrderConversation, customerSend} from './OrderConversation';
 import {OrderDocuments} from './OrderDocuments';
 import {OrderAi} from './OrderAi';
 import {LegalOrderDesk} from '../legal/desk/OrderDesk';
+import {GiftOrder} from '../giftox/GiftOrder';
 import {FulfilmentRecord} from './Fulfilment';
 import {DetailsForm} from './OrderDetails';
 import {PayPanel} from './PayPanel';
@@ -124,6 +125,7 @@ export function OrderDetail() {
         <div className="min-w-0 space-y-6 lg:col-span-5">
           {order.status === 'pending_payment' && !order.held && <PayPanel order={order} onPaid={setFresh} />}
           <LegalOrderDesk order={order} onChange={reload} />
+          <GiftOrder order={order} onChange={reload} />
           <OrderAi order={order} onSent={reload} />
           {!needsDetails(order) && <DetailsForm key={order.detailsAt ?? 'new'} order={order} onSaved={setFresh} />}
           {order.code && (

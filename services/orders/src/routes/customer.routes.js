@@ -1,16 +1,29 @@
 // Placing, listing, reading and cancelling your own orders.
 import {Router} from 'express';
 import {z} from 'zod';
-import {checkAnswers, packageOf, validateIntake} from '@pirento/shared';
+import {GREEN_DONATION, checkAnswers, packageOf, validateIntake} from '@pirento/shared';
 import {liveService} from '../lib/catalog.js';
-import {ApiError, badInput, callService, conflict, requireAuth, validate} from '@pirento/shared/server';
+import {ApiError, badInput, callService, conflict, isId, requireAuth, validate} from '@pirento/shared/server';
 import {config} from '../config.js';
 import {Expert, expertView} from '../models/Expert.js';
 import {Order} from '../models/Order.js';
-import {Partner} from '../models/Partner.js';
+import {Shipment} from '../models/Shipment.js';
 import {findAccessible, findOwn, nextOrderNo, questionsOf} from '../lib/orders.js';
 import {discountOf} from '../lib/coupons.js';
+import {lockClient} from '../lib/one.js';
 import {customerAnswered} from '../lib/notices.js';
+import {giftFields, mustHaveStock} from '../lib/giftox.js';
+
+/** The buyer's own live gift order a tree donation is planted with. */
+async function giftOf(req, service) {
+  if (service.slug !== GREEN_DONATION.slug) throw badInput('Only a tree donation goes with a gift');
+  const gift =
+    isId(req.body.giftFor) && (await Order.findById(req.body.giftFor, {userId: 1, product: 1, status: 1, orderNo: 1}));
+  if (!gift || gift.userId !== req.user.sub || gift.product !== 'giftox' || gift.status === 'cancelled') {
+    throw badInput('Choose one of your gift orders');
+  }
+  return {id: String(gift._id), orderNo: gift.orderNo};
+}
 
 export const customerRoutes = Router();
 customerRoutes.use(requireAuth);
@@ -25,6 +38,7 @@ customerRoutes.post(
       ref: z.string().trim().toUpperCase().max(12).optional(),
       coupon: z.string().trim().toUpperCase().max(16).optional(),
       intake: z.record(z.string(), z.string()).default({}),
+      giftFor: z.string().max(40).optional(), // a tree donation planted with one of the buyer's gift orders
     }),
   ),
   async (req, res) => {
@@ -42,17 +56,24 @@ customerRoutes.post(
     const maxQty = service.maxQty ?? 1;
     if (req.body.quantity > maxQty) throw badInput(`You can order at most ${maxQty} at a time`);
 
-    // An unknown partner code, or your own, is ignored: it must never block a purchase.
-    const partner = req.body.ref && (await Partner.findOne({code: req.body.ref}));
-    const ref = partner && partner.userId !== req.user.sub ? partner.code : undefined;
+    // The client's member, if they have one; else the code they came with becomes it. An unknown code, or the
+    // buyer's own, is ignored: it must never block a purchase.
+    const lock = await lockClient({clientId: req.user.sub, code: req.body.ref, via: 'order'}).catch(() => null);
+    const ref = lock?.code;
 
     const pack = packageOf(service, req.body.packageId);
     if (!pack) throw badInput('Choose one of the packages on offer');
     const full = pack.price * 100 * req.body.quantity; // the price is always the server's
     const coupon = req.body.coupon || undefined;
     const discount = coupon ? await discountOf(coupon, service.product, full) : 0;
+    if (service.product === 'giftox') {
+      await mustHaveStock({serviceSlug: service.slug, serviceName: service.name, quantity: req.body.quantity});
+    }
+    const giftFor = req.body.giftFor ? await giftOf(req, service) : undefined;
 
     const order = await Order.create({
+      ...giftFields(service.product, answers),
+      giftFor,
       orderNo: await nextOrderNo(),
       userId: req.user.sub,
       email: req.user.email,
@@ -84,7 +105,19 @@ customerRoutes.get('/:id', async (req, res) => {
     order.product === 'legal' && order.assignee?.id
       ? expertView(await Expert.findOne({userId: order.assignee.id}).lean())
       : null;
-  res.json({data: {...order.toJSON(), expert}});
+  // A gift order shows the trees planted with it (paid donations), whose certificate the recipient can check.
+  const gift = order.product === 'giftox';
+  const [trees, parcels] = gift
+    ? await Promise.all([
+        Order.find(
+          {'giftFor.id': String(order._id), status: {$in: ['paid', 'in_progress', 'completed']}},
+          {orderNo: 1, quantity: 1, status: 1},
+        ).lean(),
+        // each parcel's state (one per recipient on a many-people order), never the address of anyone else
+        Shipment.find({orderId: String(order._id)}, {recipientId: 1, awb: 1, status: 1, said: 1}).lean(),
+      ])
+    : [];
+  res.json({data: {...order.toJSON(), expert, trees, parcels}});
 });
 
 /** The customer writes to the team on one of their orders. */

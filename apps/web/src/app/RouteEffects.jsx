@@ -3,10 +3,13 @@ import {useEffect} from 'react';
 import {useLocation} from 'react-router-dom';
 import gsap from 'gsap';
 import {lenis, reducedMotion, scrollToTop} from '../lib/motion';
+import {api} from '../lib/api/client';
+import {useSession} from '../lib/api/session';
 
 /** What happens on every page change: remember a partner code, scroll, fade the page in. */
 export function RouteEffects() {
   const {pathname, hash, search} = useLocation();
+  const {user} = useSession();
 
   // A Pirento One link (?ref=P1A2B3C) is remembered; checkout sends it with the order.
   useEffect(() => {
@@ -18,6 +21,20 @@ export function RouteEffects() {
       /* storage blocked: the referral is simply not recorded */
     }
   }, [search]);
+
+  // Signed in as a customer with a saved code: link them to that member once per browser session. The server keeps
+  // the first member for a year and ignores the person's own code.
+  useEffect(() => {
+    if (user?.role !== 'customer') return;
+    try {
+      const code = localStorage.getItem('pirento.ref');
+      if (!code || sessionStorage.getItem('pirento.ref.claimed') === code) return;
+      sessionStorage.setItem('pirento.ref.claimed', code);
+      api('/orders/one/claim', {method: 'POST', body: {code}}).catch(() => {});
+    } catch {
+      /* storage blocked: the order still carries the code at checkout */
+    }
+  }, [user, search]);
 
   useEffect(() => {
     const target = hash && document.querySelector(hash);

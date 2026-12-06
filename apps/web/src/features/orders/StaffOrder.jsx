@@ -11,6 +11,7 @@ import {StaffOrderAi} from './StaffOrderAi';
 import {FulfilmentForm, FulfilmentRecord, takesFulfilment} from './Fulfilment';
 import {DetailsRecord} from './OrderDetails';
 import {StaffLegalDesk} from '../legal/desk/StaffDesk';
+import {StaffGiftDesk} from '../giftox/StaffGiftDesk';
 import {api} from '../../lib/api/client';
 import {formatDate, inr} from '../../lib/format';
 import {useSession} from '../../lib/api/session';
@@ -170,6 +171,11 @@ export function StaffOrder({order, onChange}) {
       {open && order.product === 'legal' && user?.role !== 'support' && (
         <div className="pb-8">
           <StaffLegalDesk order={order} onChange={onChange} />
+        </div>
+      )}
+      {open && order.product === 'giftox' && user?.role !== 'support' && (
+        <div className="pb-8">
+          <StaffGiftDesk order={order} onChange={onChange} />
         </div>
       )}
       {open && (

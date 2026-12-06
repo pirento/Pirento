@@ -60,6 +60,11 @@ export const ROUTES = [
   // Public checks and help
   {path: '/intern/companies/:id', Page: page(() => import('../features/learning/CompanyPage'), 'CompanyPage')},
   {path: '/intern/u/:handle', Page: page(() => import('../features/learning/PortfolioPage'), 'Portfolio')},
+  {path: '/gift/:token', Page: page(() => import('../features/giftox/GiftAddressPage'), 'GiftAddressPage')},
+  {path: '/green/drives/:slug', Page: page(() => import('../features/green/plus/GreenPages'), 'DrivePage')},
+  {path: '/green/map', Page: page(() => import('../features/green/plus/GreenPages'), 'GreenMap')},
+  {path: '/green/gift/:token', Page: page(() => import('../features/green/plus/GreenPages'), 'GreenGiftPage')},
+  {path: '/green/teams/:code', Page: page(() => import('../features/green/plus/GreenPages'), 'TeamPage')},
   {path: '/verify', Page: page(() => import('../features/verify/VerifyPage'), 'Verify')},
   {path: '/verify/:code', Page: page(() => import('../features/verify/VerifyPage'), 'Verify')},
   {path: '/support', layout: 'app', Page: page(() => import('../features/support/SupportPage'), 'Support')},
