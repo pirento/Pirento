@@ -1,8 +1,9 @@
 // An account: customer or staff, how they sign in, and which products a staffer works on.
-// support: tickets and users · finance: payments, partners, orders · staff: operations · superadmin: all.
+// The roles and what each may work: STAFF_ROLES and ACCESS in @pirento/shared (account/roles.js).
 import mongoose from 'mongoose';
+import {ROLES} from '@pirento/shared';
 
-export const ROLES = ['customer', 'support', 'finance', 'staff', 'superadmin'];
+export {ROLES};
 
 // One account for the whole ecosystem. Every other service refers to it by _id.
 export const User = mongoose.model(

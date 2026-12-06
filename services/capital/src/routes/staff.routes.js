@@ -28,7 +28,11 @@ import {Profile} from '../models/Profile.js';
 import {Settings, settings} from '../models/Settings.js';
 
 export const staffRoutes = Router();
-staffRoutes.use('/staff', requireRole(...ACCESS.capital));
+// Collections staff work only the bills (the queue, notes, trying again); the rest of Capital's desk is ACCESS.capital.
+const BILLS_WORK = /^\/(collections|bills)(\/|$)/;
+staffRoutes.use('/staff', (req, res, next) =>
+  requireRole(...(BILLS_WORK.test(req.path) ? ACCESS.collections : ACCESS.capital))(req, res, next),
+);
 
 const sum = (match) => Bill.aggregate([{$match: match}, {$group: {_id: null, n: {$sum: 1}, paise: {$sum: '$total'}}}]);
 

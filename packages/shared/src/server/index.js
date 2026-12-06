@@ -3,6 +3,7 @@
 export {createApp, finish} from './app.js';
 export {ApiError, notFound, badInput, conflict} from './errors.js';
 export {env, isProduction} from './env.js';
+export {SEES_ALL_WORK, HANDS_OUT_WORK, NO_TEAM_NOTICES, READ_ONLY_ROLES} from '../account/roles.js';
 export {STAFF, ACCESS, jwtSecret, requireAuth, requireRole, isStaff, canUse, productScope} from './auth.js';
 export {safeEqual, requireInternal, callService, audit, requireBharatId} from './internal.js';
 export {notify, notifyStaff, clearStaffNotices, alertTeam} from './notices.js';

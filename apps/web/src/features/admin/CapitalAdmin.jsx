@@ -597,19 +597,25 @@ const PANES = {
   settings: Settings,
 };
 
+// Collections staff work only the bills (ACCESS.collections); everyone else in Capital sees every tab.
+const BILLS_WORK = ['collections', 'bills'];
+
 export function CapitalAdmin() {
   const [params, setParams] = useSearchParams();
-  const tab = PANES[params.get('tab')] ? params.get('tab') : 'overview';
+  const {user} = useSession();
+  const tabs = user?.role === 'collections' ? TABS.filter(([id]) => BILLS_WORK.includes(id)) : TABS;
+  const first = tabs[0][0];
+  const tab = tabs.some(([id]) => id === params.get('tab')) ? params.get('tab') : first;
   const Pane = PANES[tab];
   return (
     <div className="mt-8 space-y-8">
       <div className="no-scrollbar flex gap-2 overflow-x-auto" role="tablist">
-        {TABS.map(([id, label]) => (
+        {tabs.map(([id, label]) => (
           <button
             key={id}
             role="tab"
             aria-selected={tab === id}
-            onClick={() => setParams(id === 'overview' ? {} : {tab: id})}
+            onClick={() => setParams(id === first ? {} : {tab: id})}
             className={`shrink-0 ${chip(tab === id)}`}
           >
             {label}

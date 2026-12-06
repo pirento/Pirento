@@ -1,11 +1,11 @@
-// My work: everything assigned to the signed-in staffer, orders and tickets, in one list.
+// My work: everything assigned to the signed-in staffer, orders and tickets, then the sections their role works.
 import {Link} from 'react-router-dom';
 import {useApi} from '../../lib/api/useApi';
 import {useSession} from '../../lib/api/session';
 import {StaffOrder} from '../orders/StaffOrder';
 import {TicketRow} from '../support/TicketQueue';
 import {Label} from '../../components/ui/Heading';
-import {ACCESS_OF} from './adminNav';
+import {ACCESS_OF, sectionsFor} from './adminNav';
 
 export function MyWork() {
   const {user} = useSession();
@@ -62,6 +62,27 @@ export function MyWork() {
           )}
         </div>
       )}
+      <div>
+        <Label n={++n}>Your sections</Label>
+        <ul className="mt-6 grid gap-3 sm:grid-cols-2">
+          {sectionsFor(user?.role)
+            .filter((s) => !['overview', 'my-work'].includes(s.id))
+            .map((s) => (
+              <li key={s.id}>
+                <Link
+                  to={`/admin/${s.id}`}
+                  className="group/sec flex h-full gap-3 rounded-[22px] border border-rule p-5 hover:border-ink"
+                >
+                  <s.icon aria-hidden className="mt-0.5 size-5 shrink-0" />
+                  <span>
+                    <span className="font-medium group-hover/sec:underline">{s.label}</span>
+                    <span className="mt-1 line-clamp-2 block text-sm text-muted">{s.intro}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+        </ul>
+      </div>
     </div>
   );
 }

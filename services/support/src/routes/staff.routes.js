@@ -1,6 +1,6 @@
 // The team's queue. Default: tickets waiting on us, oldest first.
 import {Router} from 'express';
-import {ACCESS, productScope, requireRole, searchFilter} from '@pirento/shared/server';
+import {ACCESS, HANDS_OUT_WORK, productScope, requireRole, searchFilter} from '@pirento/shared/server';
 import {PRIORITIES, TICKET_STATUSES, Ticket} from '../models/Ticket.js';
 import {PRODUCTS} from '@pirento/shared';
 
@@ -13,8 +13,8 @@ staffRoutes.get('/staff/queue', requireRole(...ACCESS.support), async (req, res)
   const filter = asked ? {status: asked} : search ? {} : {status: 'open'};
   if (search) filter.$and = [search];
   if (req.query.mine === '1') filter['assignee.id'] = req.user.sub;
-  // Everyone but a superadmin sees their own tickets and the ones nobody has taken yet.
-  else if (req.user.role !== 'superadmin')
+  // Everyone but a superadmin or team lead sees their own tickets and the ones nobody has taken yet.
+  else if (!HANDS_OUT_WORK.includes(req.user.role))
     filter.$or = [{'assignee.id': req.user.sub}, {'assignee.id': {$exists: false}}];
   // Staff kept to some products see those products' tickets; account questions go to the rest of the team.
   const scope = productScope(req);

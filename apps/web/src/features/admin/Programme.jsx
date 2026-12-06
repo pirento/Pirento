@@ -1,6 +1,7 @@
 // Admin → Intern programme: prices of the 3/6/9/12-month places (superadmin), who is enrolled and their mark,
 // live classes with their recordings, and practice tasks the AI could not grade.
 import {useState} from 'react';
+import {ACCESS} from '@pirento/shared';
 import {Button} from '../../components/ui/Button';
 import {Field} from '../../components/ui/Field';
 import {Tag} from '../../components/ui/Tag';
@@ -168,6 +169,7 @@ function Mentoring({e, onChange}) {
 }
 
 function Enrolment({e, onChange}) {
+  const {user} = useSession();
   const [open, setOpen] = useState(false);
   const detail = useApi(open ? `/learning/staff/program/enrolments/${e._id}` : null);
   const [note, setNote] = useState('');
@@ -208,7 +210,8 @@ function Enrolment({e, onChange}) {
             {detail.data.tasks.length} practice tasks · {detail.data.work.length} pieces of paid work
           </p>
         )}
-        {e.status === 'active' && (
+        {/* Ending a place is the Intern desk's call, not a mentor's. */}
+        {e.status === 'active' && ACCESS.openings.includes(user?.role) && (
           <Button variant="outline" icon={null} onClick={finish}>
             Finish now and issue the certificate
           </Button>

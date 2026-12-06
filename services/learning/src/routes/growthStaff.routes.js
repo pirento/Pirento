@@ -14,8 +14,10 @@ import {LessonQuestion} from '../models/LessonQuestion.js';
 
 export const growthStaffRoutes = Router();
 const staff = Router();
-staff.use(requireAuth, requireRole(...ACCESS.openings));
+staff.use(requireAuth, requireRole(...ACCESS.mentoring));
 growthStaffRoutes.use('/staff/intern', staff);
+// Colleges are the Intern desk's (ACCESS.openings); mentors take interns, plan check-ins and answer lesson questions.
+staff.use('/colleges', requireRole(...ACCESS.openings));
 
 const enrolmentOf = async (id) => {
   const e = isId(id) && (await Enrolment.findById(id));
@@ -41,6 +43,7 @@ staff.put('/enrolments/:id/mentor', validate(z.object({mine: z.boolean()})), asy
 
 staff.get('/enrolments/:id/checkins', async (req, res) => {
   const e = await enrolmentOf(req.params.id);
+  if (req.user.role === 'mentor' && e.mentor?.id !== req.user.sub) throw notFound('Enrolment not found');
   res.json({
     data: await CheckIn.find({enrolmentId: String(e._id)})
       .sort({at: -1})

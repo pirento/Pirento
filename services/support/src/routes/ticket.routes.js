@@ -1,7 +1,7 @@
 // Opening a ticket, reading it, replying and closing.
 import {Router} from 'express';
 import {z} from 'zod';
-import {ApiError, audit, canUse, isId, notFound, validate} from '@pirento/shared/server';
+import {ApiError, HANDS_OUT_WORK, audit, canUse, isId, notFound, validate} from '@pirento/shared/server';
 import {PRODUCTS} from '@pirento/shared';
 import {PRIORITIES, Ticket} from '../models/Ticket.js';
 import {openTicket} from '../lib/tickets.js';
@@ -11,10 +11,10 @@ export const ticketRoutes = Router();
 
 const messageBody = z.string().trim().min(2, 'Write a message').max(4000);
 
-/** The team opens tickets that are theirs or nobody's yet; a superadmin opens any. */
+/** The team opens tickets that are theirs or nobody's yet; a superadmin or team lead opens any. */
 const teamCanOpen = (req, ticket) =>
   canUse(req, 'support') &&
-  (req.user.role === 'superadmin' || !ticket.assignee?.id || ticket.assignee.id === req.user.sub);
+  (HANDS_OUT_WORK.includes(req.user.role) || !ticket.assignee?.id || ticket.assignee.id === req.user.sub);
 
 /** The ticket in the URL, if it is the caller's or the caller's team may open it. */
 async function findTicket(req) {
@@ -116,8 +116,8 @@ ticketRoutes.patch(
   async (req, res) => {
     const ticket = await staffTicket(req);
     const {assignee} = req.body;
-    if (assignee && assignee.id !== req.user.sub && req.user.role !== 'superadmin') {
-      throw new ApiError(403, 'FORBIDDEN', 'Only a superadmin can assign a ticket to someone else');
+    if (assignee && assignee.id !== req.user.sub && !HANDS_OUT_WORK.includes(req.user.role)) {
+      throw new ApiError(403, 'FORBIDDEN', 'Only a superadmin or team lead can assign a ticket to someone else');
     }
     const updated = await Ticket.findByIdAndUpdate(
       ticket._id,

@@ -36,12 +36,12 @@ import {
   Gift,
   FileStack,
 } from 'lucide-react';
+import {ACCESS, STAFF} from '@pirento/shared';
 
-// Mirrors ACCESS in packages/shared/src/server/auth.js; the services enforce it, this only hides links.
-const ALL_STAFF = ['support', 'finance', 'staff', 'superadmin'];
+export {ROLES, STAFF_ROLES, roleLabel} from '@pirento/shared';
 
+// The roles come from ACCESS in @pirento/shared (account/roles.js): the services enforce it, this only hides links.
 const OPS = ['staff', 'superadmin'];
-const MONEY = ['finance', 'superadmin'];
 const SUPER = ['superadmin'];
 
 // The sidebar's groups, in this order, like every dashboard's: home first, the daily desk, each area's work, then
@@ -54,15 +54,15 @@ export const ADMIN_SECTIONS = [
     group: 'Home',
     label: 'Overview',
     icon: LayoutDashboard,
-    roles: ALL_STAFF,
-    intro: 'What needs doing now. Finance and superadmins also see the numbers for the whole ecosystem.',
+    roles: STAFF,
+    intro: 'What needs doing now. Finance, superadmins and team leads also see the numbers for the whole ecosystem.',
   },
   {
     id: 'my-work',
     group: 'Home',
     label: 'My work',
     icon: ClipboardList,
-    roles: ['support', 'staff', 'superadmin'],
+    roles: [...ACCESS.support, 'expert'],
     intro: 'Everything assigned to you: the orders you are working on and the tickets waiting on you.',
   },
   {
@@ -70,7 +70,7 @@ export const ADMIN_SECTIONS = [
     group: 'Orders and help',
     label: 'Book a service',
     icon: FilePlus2,
-    roles: OPS, // ACCESS.booking
+    roles: ACCESS.booking,
     intro: 'Place an order for a customer, say after a call. It waits in their dashboard and they pay it there.',
   },
   {
@@ -78,7 +78,7 @@ export const ADMIN_SECTIONS = [
     group: 'Orders and help',
     label: 'Orders',
     icon: ShoppingBag,
-    roles: ['staff', 'finance', 'superadmin'],
+    roles: ACCESS.orders,
     intro: 'Paid and in-progress orders, oldest first. Take one, move it along, or send the customer a note.',
   },
   {
@@ -86,7 +86,7 @@ export const ADMIN_SECTIONS = [
     group: 'Products',
     label: 'Legal desk',
     icon: Scale,
-    roles: ['staff', 'finance', 'superadmin'], // ACCESS.orders
+    roles: ACCESS.orders,
     intro:
       'Pirento Legal: free times for consultations with your call link, the expert profiles customers see on their orders, and ratings after completed orders.',
   },
@@ -95,7 +95,7 @@ export const ADMIN_SECTIONS = [
     group: 'Products',
     label: 'Pirento Green',
     icon: Sprout,
-    roles: ['staff', 'finance', 'superadmin'], // ACCESS.orders
+    roles: [...OPS, 'finance', 'lead'], // ACCESS.orders without experts: the market's price is here too
     intro:
       'The carbon market (price, open or closed, growth rate per drive, trades) for finance and superadmins; trees sponsored and planted, drive by drive; and the sponsorships still waiting for a planting record.',
   },
@@ -104,7 +104,7 @@ export const ADMIN_SECTIONS = [
     group: 'Bharat ID',
     label: 'Bharat ID review',
     icon: BadgeCheck,
-    roles: OPS,
+    roles: ACCESS.identity,
     intro:
       'Check the Digio video KYC and the signed declaration, then approve or reject. Suspend or restore issued IDs, and review the changes holders ask for.',
   },
@@ -113,7 +113,7 @@ export const ADMIN_SECTIONS = [
     group: 'Bharat ID',
     label: 'New Bharat ID',
     icon: UserPlus,
-    roles: ALL_STAFF, // ACCESS.enrol
+    roles: ACCESS.enrol,
     intro: 'Start a Bharat ID for someone who is not signed in. They finish it from a link sent by email and SMS.',
   },
   {
@@ -121,7 +121,7 @@ export const ADMIN_SECTIONS = [
     group: 'Bharat ID',
     label: 'Enrolment centres',
     icon: QrCode,
-    roles: ALL_STAFF, // ACCESS.enrol to see; ACCESS.identity to make and close
+    roles: ACCESS.enrol, // ACCESS.identity to make and close
     intro:
       'Places where people start their Bharat ID by scanning a QR. Download each centre’s QR or a poster to print.',
   },
@@ -130,7 +130,7 @@ export const ADMIN_SECTIONS = [
     group: 'Bharat ID',
     label: 'Bharat ID for Business',
     icon: Building2,
-    roles: OPS, // ACCESS.business
+    roles: ACCESS.business,
     intro:
       'Requests for the Bharat ID API. Approving makes their account and emails the sign-in; live access opens after the company details are checked.',
   },
@@ -139,7 +139,7 @@ export const ADMIN_SECTIONS = [
     group: 'Orders and help',
     label: 'Tickets',
     icon: Inbox,
-    roles: ['support', 'staff', 'superadmin'],
+    roles: ACCESS.support,
     intro: 'Support tickets waiting on the team. Open one to reply, take it, or add a team note.',
   },
   {
@@ -147,7 +147,7 @@ export const ADMIN_SECTIONS = [
     group: 'Orders and help',
     label: 'Enquiries',
     icon: Mail,
-    roles: ['support', 'staff', 'superadmin'], // ACCESS.support
+    roles: ACCESS.support,
     intro: 'Messages from the contact form on every site. Reply by email or phone, then mark them handled.',
   },
   {
@@ -155,7 +155,7 @@ export const ADMIN_SECTIONS = [
     group: 'Money',
     label: 'Invoices',
     icon: ReceiptText,
-    roles: MONEY, // ACCESS.payments
+    roles: ACCESS.payments,
     intro:
       'An invoice is issued by itself for every paid order, with GST worked out from the settings, and a credit note when a paid order is cancelled. Print, export a month for the GST return, and set the tax details.',
   },
@@ -164,7 +164,7 @@ export const ADMIN_SECTIONS = [
     group: 'Orders and help',
     label: 'Shipments',
     icon: Truck,
-    roles: OPS, // ACCESS.shipping
+    roles: ACCESS.shipping,
     intro:
       'Every parcel sent with Blue Dart: book one for a Giftox order or on its own, and follow it until it arrives. The customer hears each change.',
   },
@@ -173,7 +173,7 @@ export const ADMIN_SECTIONS = [
     group: 'Products',
     label: 'Giftox',
     icon: Gift,
-    roles: ['staff', 'finance', 'superadmin'], // ACCESS.giftox; items and prices: finance and superadmins (ACCESS.pricing)
+    roles: ACCESS.giftox, // items and prices: finance and superadmins (ACCESS.pricing)
     intro:
       'Gift boxes on the shelf and who supplies them, the items for a box of your own, mockups to send, people still to give an address, ratings, and bulk prices.',
   },
@@ -182,7 +182,7 @@ export const ADMIN_SECTIONS = [
     group: 'Products',
     label: 'Pirento Black',
     icon: FileStack,
-    roles: ['staff', 'finance', 'superadmin'], // ACCESS.black; prices and e-stamps: finance and superadmins (ACCESS.pricing)
+    roles: ACCESS.black, // prices and e-stamps: finance and superadmins (ACCESS.pricing)
     intro:
       'Documents people make with Pirento AI, CAs, advocates and tax professionals to check, their daily bills, and the prices of documents, e-stamps and work for clients.',
   },
@@ -191,7 +191,7 @@ export const ADMIN_SECTIONS = [
     group: 'Products',
     label: 'Pirento Vault',
     icon: HeartHandshake,
-    roles: ['support', 'staff', 'superadmin'], // ACCESS.vault; releasing: superadmin only (ACCESS.vaultRelease)
+    roles: ACCESS.vault, // releasing: superadmin only (ACCESS.vaultRelease)
     intro:
       'Legacy plans that need the team: call the nominee, check the death certificate, release (superadmins), and help claim insurance. Never what is inside a vault.',
   },
@@ -200,7 +200,7 @@ export const ADMIN_SECTIONS = [
     group: 'Pirento Intern',
     label: 'Openings',
     icon: Megaphone,
-    roles: OPS,
+    roles: ACCESS.openings,
     intro:
       'Internships and jobs on the Pirento Intern site: post your own, approve what companies post, and take each applicant from shortlist to interview, offer, tasks and certificate.',
   },
@@ -209,7 +209,7 @@ export const ADMIN_SECTIONS = [
     group: 'Pirento Intern',
     label: 'Intern companies',
     icon: Building2,
-    roles: OPS, // ACCESS.openings
+    roles: ACCESS.openings,
     intro: 'Companies asking to post internships. Approve them first; each opening they post is reviewed again.',
   },
   {
@@ -217,7 +217,7 @@ export const ADMIN_SECTIONS = [
     group: 'Products',
     label: 'Pirento Capital',
     icon: Landmark,
-    roles: ['staff', 'finance', 'superadmin'], // ACCESS.capital; settings: finance and superadmins (ACCESS.capitalSettings)
+    roles: ACCESS.collections, // collections staff see only the Collections tab; settings: ACCESS.capitalSettings
     intro:
       'Businesses that give udhar on a Bharat ID: check their company and GST details, approve or pause them, follow bills and defaults, check insurance policies, and set fees and limits.',
   },
@@ -226,7 +226,7 @@ export const ADMIN_SECTIONS = [
     group: 'People',
     label: 'Users',
     icon: Users,
-    roles: ['support', 'finance', 'superadmin'],
+    roles: ACCESS.users,
     intro: 'Find any account. Open one to see its orders, wallet and Bharat ID.',
   },
   {
@@ -242,7 +242,7 @@ export const ADMIN_SECTIONS = [
     group: 'People',
     label: 'Account deletions',
     icon: UserX,
-    roles: SUPER,
+    roles: ACCESS.accounts,
     intro: 'People who asked to delete their account. Approving forgets them across every service.',
   },
   {
@@ -250,7 +250,7 @@ export const ADMIN_SECTIONS = [
     group: 'Money',
     label: 'Payments',
     icon: CreditCard,
-    roles: MONEY,
+    roles: ACCESS.payments,
     intro: 'Every wallet movement across all accounts.',
   },
   {
@@ -258,7 +258,7 @@ export const ADMIN_SECTIONS = [
     group: 'Money',
     label: 'Withdrawals',
     icon: Banknote,
-    roles: MONEY,
+    roles: ACCESS.payments,
     intro:
       'Customers asking to take wallet money out. Send it through RazorpayX when it is set up, or by UPI yourself and mark it paid with the UTR.',
   },
@@ -267,7 +267,7 @@ export const ADMIN_SECTIONS = [
     group: 'Money',
     label: 'Discount codes',
     icon: TicketPercent,
-    roles: MONEY,
+    roles: ACCESS.coupons,
     intro: 'Codes customers type at checkout. The server checks every code; the browser never sets a price.',
   },
   {
@@ -275,7 +275,7 @@ export const ADMIN_SECTIONS = [
     group: 'Money',
     label: 'Partners',
     icon: Handshake,
-    roles: MONEY,
+    roles: ACCESS.partners,
     intro: 'Pirento One plans, partners, the orders their code brought in, and their commission.',
   },
   {
@@ -291,7 +291,7 @@ export const ADMIN_SECTIONS = [
     group: 'Pirento Intern',
     label: 'Intern programme',
     icon: GraduationCap,
-    roles: OPS, // ACCESS.openings; prices are superadmin only
+    roles: ACCESS.mentoring, // mentors see their own interns; prices are superadmin only
     intro:
       'The 3, 6, 9 and 12-month programmes: prices, who is enrolled and their mark, live classes and recordings, and practice tasks the AI could not grade.',
   },
@@ -300,7 +300,7 @@ export const ADMIN_SECTIONS = [
     group: 'Pirento Intern',
     label: 'Intern paid work',
     icon: Briefcase,
-    roles: OPS,
+    roles: ACCESS.openings,
     intro:
       'Paid work from across Pirento for eligible interns. The AI suggests who fits and why; you confirm, review, and approving pays their wallet.',
   },
@@ -309,7 +309,7 @@ export const ADMIN_SECTIONS = [
     group: 'Settings',
     label: 'Pirento AI',
     icon: Sparkles,
-    roles: ['support', 'staff', 'superadmin'], // ACCESS.ai; settings and plans: superadmin
+    roles: ACCESS.ai, // settings and plans: superadmin
     intro:
       'How much the assistant is used, its switch and free allowance, paid plans, the knowledge it answers from, and answers people rated.',
   },
@@ -318,7 +318,7 @@ export const ADMIN_SECTIONS = [
     group: 'Pirento Intern',
     label: 'Intern courses',
     icon: BookOpen,
-    roles: OPS, // ACCESS.learning
+    roles: ACCESS.learning,
     intro:
       'Each track: exam time, pass mark and how many questions are drawn; the questions you add to its bank; and its lessons with practice questions.',
   },
@@ -327,16 +327,16 @@ export const ADMIN_SECTIONS = [
     group: 'Settings',
     label: 'Services & prices',
     icon: Briefcase,
-    roles: ALL_STAFF,
+    roles: STAFF,
     intro:
-      'Every service and its price. Finance and superadmins change a price or take a service off sale; superadmins add services, set each one’s packages and page, and the questions asked before and after payment.',
+      'Every service and its price. Finance and superadmins change a price or take a service off sale; superadmins add services, set each one’s packages and page, and the questions asked before and after payment; content editors change a service page’s words and pictures.',
   },
   {
     id: 'notifications',
     group: 'Orders and help',
     label: 'Notifications',
     icon: BellRing,
-    roles: ['support', 'staff', 'superadmin'], // ACCESS.whatsapp; channels, log and broadcasts: ACCESS.notices
+    roles: ACCESS.whatsapp, // channels, log and broadcasts: ACCESS.notices
     intro:
       'Everything Pirento sends, in one place: each notification’s channels (dashboard, email, SMS, WhatsApp) and how it reads, the delivery log, announcements, and the WhatsApp chats with the bot and Pirento AI.',
   },
@@ -345,7 +345,7 @@ export const ADMIN_SECTIONS = [
     group: 'Settings',
     label: 'Site settings',
     icon: SlidersHorizontal,
-    roles: SUPER,
+    roles: ACCESS.accounts,
     intro: 'The announcement banner, and pausing checkout for a product.',
   },
   {
@@ -353,12 +353,12 @@ export const ADMIN_SECTIONS = [
     group: 'Settings',
     label: 'Audit trail',
     icon: ScrollText,
-    roles: SUPER,
+    roles: ACCESS.audit,
     intro: 'Every staff action: roles, suspensions, money, orders, IDs, tickets, settings.',
   },
 ];
 
-export const isStaffRole = (role) => ALL_STAFF.includes(role);
+export const isStaffRole = (role) => STAFF.includes(role);
 /** Where someone's own area is: staff work in the admin, customers in their dashboard. */
 export const homeFor = (user) => (isStaffRole(user?.role) ? '/admin' : '/dashboard');
 export const sectionsFor = (role) =>
@@ -366,7 +366,4 @@ export const sectionsFor = (role) =>
     (a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group),
   );
 
-export const ROLES = ['customer', 'support', 'finance', 'staff', 'superadmin'];
-export const roleLabel = (role) =>
-  ({superadmin: 'Super admin', staff: 'Operations staff', finance: 'Finance', support: 'Support'})[role] ?? 'Customer';
 export const ACCESS_OF = (id) => ADMIN_SECTIONS.find((s) => s.id === id)?.roles ?? [];

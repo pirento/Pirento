@@ -419,7 +419,7 @@ internalRoutes.post(
 /** Active staff in some roles (ids and emails), for sharing work out evenly (support's ticket routing). */
 internalRoutes.post(
   '/internal/staff-of',
-  validate(z.object({roles: z.array(z.string().max(20)).min(1).max(4)})),
+  validate(z.object({roles: z.array(z.string().max(20)).min(1).max(16)})),
   async (req, res) => {
     const staff = await User.find({role: {$in: req.body.roles}, suspended: {$ne: true}}, {email: 1})
       .limit(200)

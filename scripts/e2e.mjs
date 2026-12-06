@@ -6018,5 +6018,94 @@ let caHolder; // a CA with an issued Bharat ID, for Pirento Black's professional
   check('black: what waits on a person', (await call('/black/pro/waiting', {token: acct})).status === 200);
 }
 
+// ── The other staff roles: each sees its own desk, the auditor only reads ──
+{
+  const boss2 = (
+    await call('/auth/staff/login', {method: 'POST', body: {staffId: 'root.admin', password: 'change-me-now-123'}})
+  ).data.token;
+  const tag = Date.now().toString().slice(-6);
+  const as = {};
+  for (const role of ['lead', 'kyc', 'warehouse', 'collections', 'expert', 'editor', 'mentor', 'auditor']) {
+    const staffId = `${role}${tag}`;
+    const made = await call('/auth/admin/staff', {
+      method: 'POST',
+      token: boss2,
+      body: {staffId, email: `${staffId}@example.com`, role, password: 'first-pass-123'},
+    });
+    const signed = (await call('/auth/staff/login', {method: 'POST', body: {staffId, password: 'first-pass-123'}}))
+      .data;
+    as[role] = {token: signed?.token, id: made.data?._id};
+  }
+  check(
+    'every new staff role signs in',
+    Object.values(as).every((r) => r.token && r.id),
+    as,
+  );
+  const code = async (role, path, opts = {}) => (await call(path, {...opts, token: as[role].token})).status;
+
+  check(
+    'the auditor reads invoices and the audit trail',
+    (await code('auditor', '/orders/staff/invoices')) === 200 && (await code('auditor', '/auth/admin/audit')) === 200,
+  );
+  const wrote = await call('/orders/staff/invoices/settings', {method: 'PUT', token: as.auditor.token, body: {}});
+  check('the auditor changes nothing', wrote.status === 403 && wrote.error?.code === 'READ_ONLY', wrote);
+  check(
+    'the auditor sees no orders or accounts',
+    (await code('auditor', '/orders/staff/queue')) === 403 && (await code('auditor', '/auth/admin/users')) === 403,
+  );
+
+  check(
+    'a Bharat ID reviewer reviews IDs, not orders',
+    (await code('kyc', '/identity/staff/queue')) === 200 && (await code('kyc', '/orders/staff/queue')) === 403,
+  );
+  check(
+    'the warehouse sees parcels, not invoices',
+    (await code('warehouse', '/orders/staff/shipments')) === 200 &&
+      (await code('warehouse', '/orders/staff/invoices')) === 403,
+  );
+  check(
+    'collections work the bills only',
+    (await code('collections', '/capital/staff/collections')) === 200 &&
+      (await code('collections', '/capital/staff/merchants')) === 403,
+  );
+  check(
+    'a content editor edits a page, not packages',
+    (await code('editor', '/catalog/staff/services/gst-registration/page')) === 200 &&
+      (await code('editor', '/catalog/staff/services/gst-registration/packages', {
+        method: 'PUT',
+        body: {packages: []},
+      })) === 403,
+  );
+  check(
+    'a mentor sees interns, not paid work',
+    (await code('mentor', '/learning/staff/program/enrolments')) === 200 &&
+      (await code('mentor', '/learning/staff/program/work')) === 403,
+  );
+
+  // A team lead sees every order and hands one to a legal expert, who then sees only that one.
+  const all = (await call('/orders/staff/queue?status=paid', {token: as.lead.token})).data ?? [];
+  const open = all.find((o) => !o.assignee?.id) ?? all[0];
+  check('a team lead sees the order queue', Array.isArray(all) && Boolean(open), all.length);
+  check('an expert cannot open work not handed to them', (await code('expert', `/orders/${open?._id}`)) === 404);
+  const handed = await call(`/orders/staff/${open?._id}/assign`, {
+    method: 'PATCH',
+    token: as.lead.token,
+    body: {assignee: {id: as.expert.id, email: `expert${tag}@example.com`}},
+  });
+  check('a team lead hands an order to someone', handed.data?.assignee?.id === as.expert.id, handed);
+  const mine = (await call('/orders/staff/queue?status=paid', {token: as.expert.token})).data ?? [];
+  check(
+    'an expert sees only what is handed to them',
+    mine.length >= 1 && mine.every((o) => o.assignee?.id === as.expert.id),
+    mine.length,
+  );
+  check('an expert opens the order handed to them', (await code('expert', `/orders/${open?._id}`)) === 200);
+  await call(`/orders/staff/${open?._id}/assign`, {method: 'PATCH', token: boss2, body: {assignee: null}});
+  check(
+    'a team lead reads tickets but not payments',
+    (await code('lead', '/support/staff/queue')) === 200 && (await code('lead', '/orders/staff/invoices')) === 403,
+  );
+}
+
 console.log(`${ok} passed, ${bad} failed`);
 process.exitCode = bad ? 1 : 0;

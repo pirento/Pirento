@@ -2,7 +2,7 @@
 import {useState} from 'react';
 import {Button} from '../../components/ui/Button';
 import {api} from '../../lib/api/client';
-import {ROLES, roleLabel} from './adminNav';
+import {STAFF_ROLES} from './adminNav';
 
 const EMPTY = {staffId: '', email: '', name: '', role: 'staff', password: ''};
 const input =
@@ -54,9 +54,9 @@ export function NewStaff({onDone}) {
         {field(
           'Role',
           <select value={f.role} onChange={set('role')} className={input}>
-            {ROLES.filter((r) => r !== 'customer').map((r) => (
-              <option key={r} value={r}>
-                {roleLabel(r)}
+            {STAFF_ROLES.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.label}
               </option>
             ))}
           </select>,
@@ -74,6 +74,7 @@ export function NewStaff({onDone}) {
           />,
         )}
       </div>
+      <p className="mt-3 text-sm text-muted">{STAFF_ROLES.find((r) => r.id === f.role)?.about}</p>
       <Button type="submit" variant="accent" icon={null} className="mt-4">
         Create staff sign-in
       </Button>

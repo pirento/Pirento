@@ -1,7 +1,16 @@
 // Finding orders the caller may see or act on, and moving them to paid.
 import crypto from 'node:crypto';
 import {serviceQuestions} from '@pirento/shared';
-import {canUse, isId, nextSeq, notFound, productScope, razorpayConfig, refundPayment} from '@pirento/shared/server';
+import {
+  SEES_ALL_WORK,
+  canUse,
+  isId,
+  nextSeq,
+  notFound,
+  productScope,
+  razorpayConfig,
+  refundPayment,
+} from '@pirento/shared/server';
 import {CODE_PREFIX} from '../config.js';
 import {Order} from '../models/Order.js';
 import {Partner} from '../models/Partner.js';
@@ -24,8 +33,8 @@ export const questionsOf = (service) => ({
   afterQuestions: service.afterQuestions ?? [],
 });
 
-/** Finance and superadmins see every order; operations staff see theirs and the unassigned ones. */
-export const seesAllWork = (req) => ['finance', 'superadmin'].includes(req.user?.role);
+/** Finance, superadmins and team leads see every order; operations staff see theirs and the unassigned ones. */
+export const seesAllWork = (req) => SEES_ALL_WORK.includes(req.user?.role);
 
 const inScope = (req, order) => productScope(req)?.includes(order.product) ?? true;
 
@@ -34,6 +43,7 @@ const staffCanSee = (req, order) => {
   if (!inScope(req, order)) return false;
   if (req.user?.role === 'support') return true;
   if (!canUse(req, 'orders')) return false;
+  if (req.user.role === 'expert') return order.assignee?.id === req.user.sub; // experts open only what is handed to them
   return seesAllWork(req) || !order.assignee?.id || order.assignee.id === req.user.sub;
 };
 

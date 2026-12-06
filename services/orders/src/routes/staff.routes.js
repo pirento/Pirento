@@ -14,6 +14,7 @@ import {
 } from '@pirento/shared';
 import {
   ACCESS,
+  HANDS_OUT_WORK,
   ApiError,
   audit,
   badInput,
@@ -227,7 +228,7 @@ staffRoutes.get('/staff/queue', async (req, res) => {
   if (typeof req.query.product === 'string' && (!scope || scope.includes(req.query.product))) {
     filter.product = req.query.product;
   }
-  if (req.query.mine === '1') filter['assignee.id'] = req.user.sub;
+  if (req.query.mine === '1' || req.user.role === 'expert') filter['assignee.id'] = req.user.sub;
   else if (!seesAllWork(req)) filter.$or = [{'assignee.id': req.user.sub}, {'assignee.id': {$exists: false}}];
   res.json({data: await Order.find(filter).sort({createdAt: 1}).limit(200)});
 });
@@ -314,9 +315,9 @@ staffRoutes.patch(
   async (req, res) => {
     const order = await findAccessible(req);
     const {assignee} = req.body;
-    // Anyone may take work for themselves; handing it to someone else is a superadmin's call.
-    if (assignee && assignee.id !== req.user.sub && req.user.role !== 'superadmin') {
-      throw conflict('NOT_YOURS', 'Only a superadmin can assign work to someone else');
+    // Anyone may take work for themselves; handing it to someone else is a superadmin's or team lead's call.
+    if (assignee && assignee.id !== req.user.sub && !HANDS_OUT_WORK.includes(req.user.role)) {
+      throw conflict('NOT_YOURS', 'Only a superadmin or team lead can assign work to someone else');
     }
     const updated = await Order.findByIdAndUpdate(order._id, assignee ? {$set: {assignee}} : {$unset: {assignee: 1}}, {
       new: true,

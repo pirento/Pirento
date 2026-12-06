@@ -3,7 +3,7 @@ import {Link} from 'react-router-dom';
 import {getProduct} from '@pirento/shared';
 import {useApi} from '../../lib/api/useApi';
 import {DataTable} from './DataTable';
-import {roleLabel} from './adminNav';
+import {STAFF_ROLES, roleLabel} from './adminNav';
 import {NewStaff} from './NewStaff';
 
 export function Team() {
@@ -16,6 +16,17 @@ export function Team() {
         {work.data ? `${work.data.unassigned} open orders have nobody on them.` : ''} Change a role or product scope
         from the person's page.
       </p>
+      <details className="rounded-[22px] border border-rule p-5">
+        <summary className="cursor-pointer font-medium">What each role can do</summary>
+        <dl className="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[12rem_1fr]">
+          {STAFF_ROLES.map((r) => (
+            <div key={r.id} className="contents">
+              <dt className="font-medium">{r.label}</dt>
+              <dd className="text-muted">{r.about}</dd>
+            </div>
+          ))}
+        </dl>
+      </details>
       <DataTable
         error={team.error}
         rows={team.data}

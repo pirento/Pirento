@@ -1,6 +1,7 @@
 // The team's side of a ticket: who is on it, when the team calls the customer back (they are told), and notes the
 // customer never sees.
 import {useState} from 'react';
+import {ACCESS, HANDS_OUT_WORK} from '@pirento/shared';
 import {Button} from '../../components/ui/Button';
 import {TextArea} from '../../components/ui/TextArea';
 import {api} from '../../lib/api/client';
@@ -8,7 +9,7 @@ import {useApi} from '../../lib/api/useApi';
 import {formatDate} from '../../lib/format';
 
 export function TeamPanel({ticket, me, onChange}) {
-  const isSuper = me?.role === 'superadmin';
+  const isSuper = HANDS_OUT_WORK.includes(me?.role);
   const team = useApi(isSuper ? '/auth/admin/team' : null);
   const [note, setNote] = useState('');
   const [callback, setCallback] = useState('');
@@ -48,11 +49,13 @@ export function TeamPanel({ticket, me, onChange}) {
               className="rounded-full border border-rule bg-paper px-3 py-1.5"
             >
               <option value="">Nobody</option>
-              {team.data?.map((m) => (
-                <option key={m._id} value={m._id}>
-                  {m.email}
-                </option>
-              ))}
+              {team.data
+                ?.filter((m) => ACCESS.support.includes(m.role) && !m.suspended)
+                .map((m) => (
+                  <option key={m._id} value={m._id}>
+                    {m.email}
+                  </option>
+                ))}
             </select>
           </>
         ) : (

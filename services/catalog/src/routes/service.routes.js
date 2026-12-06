@@ -25,7 +25,12 @@ import {
 import {ServiceEdit, editMap, pageEdit} from '../models/ServiceEdit.js';
 
 export const serviceRoutes = Router();
-serviceRoutes.use('/staff/services', requireAuth, requireRole(...ACCESS.catalog));
+// A service page's words and pictures are content editors' work too; the rest (new services, packages, questions)
+// stays with ACCESS.catalog.
+const PAGE_WORK = /^\/[^/]+\/page$/;
+serviceRoutes.use('/staff/services', requireAuth, (req, res, next) =>
+  requireRole(...(PAGE_WORK.test(req.path) ? ACCESS.content : ACCESS.catalog))(req, res, next),
+);
 
 const text = (max) => z.string().trim().max(max);
 const question = z.object({
