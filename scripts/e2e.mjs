@@ -5747,5 +5747,123 @@ check('AI needs sign-in', (await call('/ai/status')).status === 401);
   );
 }
 
+// Pirento Black for professionals: checked by the team, a client's books kept apart, work charged to the day and
+// billed the next day from the wallet; then a GST and an income tax return filed through the GSP and ERI stand-ins.
+{
+  const BLACK = process.env.BLACK_URL ?? 'http://127.0.0.1:4012';
+  const blackJobs = (at) =>
+    fetch(BLACK + '/internal/run-jobs', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-internal-key': process.env.INTERNAL_KEY ?? 'dev-only-internal-key',
+      },
+      body: JSON.stringify({at: at.toISOString()}),
+    }).then((r) => r.json());
+  const pro = await login(`ca${Date.now()}@example.com`);
+  const applied = await call('/black/pro/apply', {
+    method: 'POST',
+    token: pro,
+    body: {kind: 'ca', name: 'Asha Verma', regNo: '512345', pan: 'ABCPV1234K'},
+  });
+  check('black: a CA asks to work for clients', applied.data?.status === 'requested', applied);
+  const ok1 = await call(`/black/staff/pros/${applied.data?._id}`, {
+    method: 'PATCH',
+    token: boss,
+    body: {status: 'approved'},
+  });
+  check('black: the team approves with a code', ok1.data?.code?.length === 8, ok1);
+  await call('/black/staff/settings', {method: 'PUT', token: boss, body: {workPrices: {invoice: 1000, gstFile: 2000}}});
+  const client = (await call('/black/pro/clients', {method: 'POST', token: pro, body: {name: 'Sharma Traders'}})).data;
+  const as = {'x-black-client': client?._id};
+  await call('/black/books/business', {
+    method: 'PUT',
+    token: pro,
+    headers: as,
+    body: {name: 'Sharma Traders', gstin: '09ABCPS1234K1Z5', address: 'Kanpur', prefix: 'ST'},
+  });
+  const buyer = (
+    await call('/black/books/clients', {
+      method: 'POST',
+      token: pro,
+      headers: as,
+      body: {name: 'Walk-in', state: 'Uttar Pradesh'},
+    })
+  ).data;
+  const month = new Date(Date.now() - 32 * 86_400_000).toISOString().slice(0, 7);
+  const inv = await call('/black/books/invoices', {
+    method: 'POST',
+    token: pro,
+    headers: as,
+    body: {clientId: buyer?._id, date: `${month}-05`, lines: [{desc: 'Goods', qty: 1, rate: 100000, gst: 18}]},
+  });
+  check('black: an invoice on the client’s books', inv.data?.number?.startsWith('ST/'), inv);
+  check('black: own books untouched', (await call('/black/books/business', {token: pro})).data === null);
+  check(
+    'black: another person cannot open those books',
+    (await call('/black/books/business', {token: user, headers: as})).error?.code === 'NOT_YOUR_CLIENT',
+  );
+  const today = (await call('/black/pro/me', {token: pro})).data?.today;
+  check('black: the work is charged to today', today?.amount === 1000 && today.count === 1, today);
+  await blackJobs(new Date(Date.now() + 86_400_000));
+  const [bill] = (await call('/black/pro/bills', {token: pro})).data ?? [];
+  check('black: next day, an unpaid bill holds the CA', bill?.status === 'failed', bill);
+  check(
+    'black: held from more work',
+    (
+      await call('/black/books/invoices', {
+        method: 'POST',
+        token: pro,
+        headers: as,
+        body: {clientId: buyer?._id, date: `${month}-06`, lines: [{desc: 'More', qty: 1, rate: 100, gst: 18}]},
+      })
+    ).error?.code === 'PRO_HELD',
+  );
+  await call('/wallet/topup', {method: 'POST', token: pro, body: {amount: 100}});
+  const paid = await call(`/black/pro/bills/${bill?._id}/pay`, {method: 'POST', token: pro});
+  check('black: paid from the wallet', paid.data?.status === 'paid' && paid.data.via === 'wallet', paid);
+  check('black: the hold is lifted', (await call('/black/pro/me', {token: pro})).data?.pro?.held === false);
+
+  const filings = (await call('/black/filings', {token: pro, headers: as})).data;
+  if (filings?.gsp && filings?.eri) {
+    let g = (
+      await call('/black/filings/gst', {
+        method: 'POST',
+        token: pro,
+        headers: as,
+        body: {gstin: '09ABCPS1234K1Z5', username: 'sharma', pan: 'ABCPS1234K', month, form: 'gstr1'},
+      })
+    ).data;
+    g = (await call(`/black/filings/${g?._id}/otp`, {method: 'POST', token: pro, headers: as, body: {otp: '123456'}}))
+      .data;
+    check('black: GST session opened with the OTP', g?.status === 'ready', g);
+    g = (await call(`/black/filings/${g?._id}/submit`, {method: 'POST', token: pro, headers: as, body: {}})).data;
+    check('black: GSTR-1 saved and submitted', g?.status === 'submitted', g);
+    g = (await call(`/black/filings/${g?._id}/otp`, {method: 'POST', token: pro, headers: as, body: {otp: '123456'}}))
+      .data;
+    check('black: filed with the EVC, ARN back', g?.status === 'filed' && Boolean(g.ack), g);
+    const fy = (() => {
+      const d = new Date(Date.now() - 400 * 86_400_000);
+      const y = d.getUTCMonth() >= 3 ? d.getUTCFullYear() : d.getUTCFullYear() - 1;
+      return `${String(y).slice(2)}-${String(y + 1).slice(2)}`;
+    })();
+    let t = (
+      await call('/black/filings/itr', {method: 'POST', token: user, body: {pan: 'ABCPV1234K', dob: '1990-01-01', fy}})
+    ).data;
+    t = (await call(`/black/filings/${t?._id}/otp`, {method: 'POST', token: user, body: {otp: '123456'}})).data;
+    check('black: the department’s prefill comes back', t?.prefill?.salary === 90000000, t);
+    t = (
+      await call(`/black/filings/${t?._id}/submit`, {
+        method: 'POST',
+        token: user,
+        body: {input: t?.prefill, regime: 'new'},
+      })
+    ).data;
+    check('black: income tax return submitted as ITR-1', t?.status === 'submitted' && t.summary?.form === 'ITR-1', t);
+    t = (await call(`/black/filings/${t?._id}/otp`, {method: 'POST', token: user, body: {otp: '123456'}})).data;
+    check('black: e-verified with an acknowledgement', t?.status === 'filed' && Boolean(t.ack), t);
+  }
+}
+
 console.log(`${ok} passed, ${bad} failed`);
 process.exitCode = bad ? 1 : 0;

@@ -3,6 +3,7 @@
 import crypto from 'node:crypto';
 import {
   FORMATS,
+  PRO_KINDS,
   answerProblem,
   blackCode,
   blackDoc,
@@ -205,7 +206,16 @@ export async function payDoc(doc, {stamp: pick, sign}, req) {
       },
     );
   }
-  const pdf = docPdf({blocks: blocksOf(claimed, claimed.draft.paragraphs, new Date()), code});
+  const blocks = blocksOf(claimed, claimed.draft.paragraphs, new Date());
+  // A professional's document carries who drafted it, with their registration, after the signatures.
+  if (req.pro) {
+    const k = PRO_KINDS[req.pro.kind];
+    blocks.push({
+      k: 'p',
+      t: `Drafted by ${req.pro.name}${req.pro.firm ? `, ${req.pro.firm}` : ''}, ${k.label} (${k.reg} ${req.pro.regNo}).`,
+    });
+  }
+  const pdf = docPdf({blocks, code});
   if (!signing) return finish(claimed, pdf, 'Ready to download');
   try {
     const {id} = await signRequest({

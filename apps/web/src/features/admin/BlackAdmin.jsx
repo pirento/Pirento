@@ -1,13 +1,14 @@
 // Admin → Pirento Black. Documents: every paper paid for, out for signing or ready (number, status, code; never the
 // answers). Professionals: CAs, advocates and tax professionals to check (approve, turn down, pause with a reason),
-// and their daily bills. Prices and e-stamps (finance and superadmins): each document's price, the price of each
-// piece of work professionals do for clients and their daily limit, and the e-stamps Pirento keeps with Digio.
+// and their daily bills. Filings: returns filed through the ERI and GSP (status and acknowledgement, never the
+// figures). Prices and e-stamps (finance and superadmins): each document's price, the price of each piece of work
+// professionals do for clients and their daily limit, and the e-stamps Pirento keeps with Digio.
 import {useState} from 'react';
 import {BLACK_DOCS, PRICED_WORK, PRO_KINDS, STATE_NAMES, WORK_KINDS} from '@pirento/shared';
 import {Button} from '../../components/ui/Button';
 import {Field} from '../../components/ui/Field';
 import {chip} from '../../components/ui/chip';
-import {blackPro, blackStudio} from '../../data/site';
+import {blackBooks, blackPro, blackStudio} from '../../data/site';
 import {api} from '../../lib/api/client';
 import {useApi} from '../../lib/api/useApi';
 import {formatDate, inr} from '../../lib/format';
@@ -185,6 +186,46 @@ function ProBills() {
               </span>
             </span>
             <span className="tabular-nums">{inr(b.total / 100)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Filings() {
+  const [status, setStatus] = useState('');
+  const r = useApi(`/black/staff/filings${status ? `?status=${status}` : ''}`);
+  const f = blackBooks.filing;
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap gap-2">
+        {['', 'submitted', 'filed', 'ready', 'failed'].map((s) => (
+          <button key={s} aria-pressed={status === s} onClick={() => setStatus(s)} className={chip(status === s)}>
+            {s ? f.status[s] : 'All'}
+          </button>
+        ))}
+      </div>
+      {r.error && <p className="text-muted">⚠ {r.error.message}</p>}
+      <ul className="border-t border-rule">
+        {r.data?.length === 0 && <li className="py-4 text-muted">None.</li>}
+        {r.data?.map((x) => (
+          <li key={x._id} className="flex flex-wrap justify-between gap-3 border-b border-rule py-3 text-sm">
+            <span className="min-w-0">
+              <span className="block font-medium">
+                {f.names[x.kind]} · {x.period} ·{' '}
+                {x.kind === 'itr' ? `${x.idNo.slice(0, 2)}XXXXX${x.idNo.slice(-3)}` : x.idNo}
+              </span>
+              <span className="block text-muted">
+                {f.status[x.status]}
+                {x.form && ` · ${x.form}`}
+                {x.by && ' · by a professional'} · {formatDate(x.createdAt)}
+                {x.reason && ` · ${x.reason}`}
+              </span>
+            </span>
+            <span className="tabular-nums">
+              {x.ack ?? ''} {x.price ? `· ${inr(x.price / 100)}` : ''}
+            </span>
           </li>
         ))}
       </ul>
@@ -372,6 +413,7 @@ export function BlackAdmin({me}) {
     ['docs', 'Documents'],
     ['pros', 'Professionals'],
     ['bills', 'Daily bills'],
+    ['filings', 'Filings'],
     ...(money ? [['prices', 'Prices and e-stamps']] : []),
   ];
   const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).get('tab') ?? 'docs');
@@ -393,6 +435,7 @@ export function BlackAdmin({me}) {
       {tab === 'docs' && <Docs />}
       {tab === 'pros' && <Pros />}
       {tab === 'bills' && <ProBills />}
+      {tab === 'filings' && <Filings />}
       {tab === 'prices' && settings.data && <Prices settings={settings.data} onSaved={settings.reload} />}
     </div>
   );

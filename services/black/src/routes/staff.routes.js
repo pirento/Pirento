@@ -16,6 +16,7 @@ import {
 } from '@pirento/shared/server';
 import {proNews} from '../lib/notices.js';
 import {Pro} from '../models/Pro.js';
+import {Filing} from '../models/Filing.js';
 import {ProBill} from '../models/ProBill.js';
 import {ProClient} from '../models/ProClient.js';
 import {newCode} from './pro.routes.js';
@@ -158,6 +159,30 @@ staffRoutes.get('/staff/pro-bills', team, async (req, res) => {
     ]),
   );
   res.json({data: bills.map((b) => ({...b, pro: names[b.proId] ?? '—'}))});
+});
+
+/** Returns filed from Pirento Black: kind, period, status, acknowledgement and price; never the figures filed. */
+staffRoutes.get('/staff/filings', team, async (req, res) => {
+  const status = ['consent', 'ready', 'paying', 'submitted', 'filed', 'failed'].includes(req.query.status)
+    ? req.query.status
+    : null;
+  const list = await Filing.find(status ? {status} : {}, {
+    kind: 1,
+    period: 1,
+    idNo: 1,
+    status: 1,
+    ack: 1,
+    price: 1,
+    form: 1,
+    by: 1,
+    reason: 1,
+    createdAt: 1,
+    filedAt: 1,
+  })
+    .sort({createdAt: -1})
+    .limit(300)
+    .lean();
+  res.json({data: list});
 });
 
 staffRoutes.get('/staff/pros/:id/clients', team, async (req, res) => {
