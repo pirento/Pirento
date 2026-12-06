@@ -28,6 +28,7 @@ export const Upload = mongoose.model(
         total: Number,
       },
       bank: String, // a statement's bank and account, as read (last digits only)
+      source: String, // a row imported from billing software (REGISTER_SOURCES); such a row has no file
     },
     {timestamps: true},
   ),

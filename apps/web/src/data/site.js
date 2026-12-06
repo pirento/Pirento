@@ -349,6 +349,7 @@ export const productDashboards = {
     {id: 'invoices', label: 'Invoices', icon: 'invoices'},
     {id: 'bank', label: 'Bank and bills', icon: 'bank'},
     {id: 'clients', label: 'Clients', icon: 'clients'},
+    {id: 'reports', label: 'Reports', icon: 'reports'},
   ]),
   green: ORDER_SECTIONS('My sponsorships', 'Plantation drives', [
     {id: 'portfolio', label: 'Portfolio', icon: 'portfolio'},
@@ -2558,6 +2559,65 @@ export const blackBooks = {
       total: 'Total (₹)',
     },
     caveat: 'Pirento AI can misread a figure. Check each file before you rely on it.',
+    imports: {
+      title: 'Import from billing software',
+      intro:
+        'Bring in your sales or purchase register from the software you bill with. Each row becomes a sales copy or purchase bill here, ready to check and to match to your bank.',
+      source: 'Software',
+      kind: 'Register',
+      sales: 'Sales register',
+      purchases: 'Purchase register',
+      file: 'Register exported as CSV (up to 2 MB)',
+      button: 'Import',
+      tooBig: 'Up to 2 MB; export one month or quarter at a time.',
+      done: (added, skipped) =>
+        `${added} row${added === 1 ? '' : 's'} added${skipped ? `, ${skipped} already here and skipped` : ''}.`,
+      how: {
+        tally: 'In Tally, open the Sales or Purchase Register and export it as CSV or Excel (save Excel as CSV).',
+        zoho: 'In Zoho Books, open the sales or purchase report and export it as CSV.',
+        vyapar: 'In Vyapar, open the sale or purchase report, export it to Excel and save it as CSV.',
+        busy: 'In Busy, open the Sales or Purchase Register, export it and save it as CSV.',
+        other:
+          'Any CSV with a header row: the invoice date, invoice or voucher number, party, GSTIN, taxable value, CGST, SGST, IGST and total.',
+      },
+    },
+  },
+  reports: {
+    label: 'Reports',
+    title: 'Your year. / In numbers.',
+    intro:
+      'Counted from your books here: invoices you made, sales copies and purchase bills you uploaded or imported, and your bank lines. Check them with your accountant before you file.',
+    year: 'Financial year',
+    fy: (fy) => `FY 20${fy.slice(0, 2)}-${fy.slice(3)}`,
+    empty: 'Nothing in this year yet. Make invoices, or upload or import your bills and statements.',
+    sales: 'Sales',
+    purchases: 'Purchases',
+    beforeGst: 'Before GST',
+    margin: 'Sales less purchases',
+    marginNote: 'Not profit: wages, rent and other costs are not in it',
+    gstOut: 'GST on sales',
+    gstIn: 'GST on purchases',
+    gstNet: 'GST out less in',
+    gstNetNote: 'Before the set-off order and credit carried forward that the return works out',
+    byMonth: 'Month by month',
+    csv: 'Download CSV',
+    cols: [
+      'Month',
+      'Sales',
+      'GST on sales',
+      'Purchases',
+      'GST on purchases',
+      'GST out less in',
+      'Sales less purchases',
+      'Bank in',
+      'Bank out',
+    ],
+    total: 'Total',
+    owed: 'What clients still owe, by age',
+    counted: (c) =>
+      `From ${c.invoices} invoice${c.invoices === 1 ? '' : 's'}, ${c.sales} sales cop${c.sales === 1 ? 'y' : 'ies'}, ${c.purchases} purchase bill${c.purchases === 1 ? '' : 's'} and ${c.bankLines} bank line${c.bankLines === 1 ? '' : 's'}.`,
+    caveat:
+      'These are figures to check, not a filed return. An invoice made here and also uploaded as a sales copy counts twice: keep each sale in one place.',
   },
   clients: {
     label: 'Clients',

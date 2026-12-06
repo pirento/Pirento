@@ -185,4 +185,5 @@ export * from './data/greenPlus.js';
 export * from './data/black.js';
 export * from './data/blackBooks.js';
 export * from './data/blackFormats.js';
+export * from './data/blackReports.js';
 export {GIFT_BOXES} from './data/giftBoxes.js';

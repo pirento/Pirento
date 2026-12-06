@@ -239,8 +239,13 @@ bookRoutes.post(
   },
 );
 
+const noFile = (u) => {
+  if (u.source) throw badInput('This row was imported from billing software; it has no file');
+};
+
 bookRoutes.post('/books/uploads/:id/read', async (req, res) => {
   const u = await ownUpload(req, req.params.id);
+  noFile(u);
   if (await Txn.exists({uploadId: String(u._id), 'match.id': {$exists: true}}))
     throw conflict('HAS_MATCHES', 'Lines of this statement are matched; unmatch them before reading it again');
   const read = await readUpload(u, await openFile(config.fileKey, u.file));
@@ -287,6 +292,7 @@ bookRoutes.put(
 
 bookRoutes.get('/books/uploads/:id/file', async (req, res) => {
   const u = await ownUpload(req, req.params.id);
+  noFile(u);
   res.set('Content-Type', u.type);
   res.set('Content-Disposition', `attachment; filename="${u.name.replace(/[^\w.-]+/g, '_')}"`);
   res.send(await openFile(config.fileKey, u.file));
@@ -298,7 +304,7 @@ bookRoutes.delete('/books/uploads/:id', async (req, res) => {
   await Txn.updateMany({userId: req.user.sub, 'match.id': String(u._id)}, {$unset: {match: 1}});
   await Txn.deleteMany({uploadId: String(u._id)});
   await u.deleteOne();
-  await dropFiles([u.file]);
+  await dropFiles([u.file].filter(Boolean));
   res.json({data: {deleted: true}});
 });
 

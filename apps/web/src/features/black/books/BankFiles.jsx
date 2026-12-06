@@ -2,7 +2,7 @@
 // CSV is read in the service) and the person checks the figures. Statement lines are matched to invoices and bills,
 // by amount for all at once or one by one.
 import {useState} from 'react';
-import {UPLOAD_KINDS} from '@pirento/shared';
+import {REGISTER_SOURCES, UPLOAD_KINDS} from '@pirento/shared';
 import {Button} from '../../../components/ui/Button';
 import {Field} from '../../../components/ui/Field';
 import {chip} from '../../../components/ui/chip';
@@ -84,6 +84,57 @@ function UploadForm({clients, onDone}) {
       <Note note={note} />
       <Button type="submit" icon={null} disabled={busy}>
         {busy ? copy.reading : copy.upload}
+      </Button>
+    </form>
+  );
+}
+
+/** A sales or purchase register exported from billing software, read in the browser and sent as text. */
+function ImportRegister({onDone}) {
+  const [kind, setKind] = useState('sale');
+  const [source, setSource] = useState('tally');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const send = async (e) => {
+    e.preventDefault();
+    const file = e.target.elements.register.files[0];
+    if (!file) return;
+    if (file.size > 2_000_000) return setNote(`⚠ ${copy.imports.tooBig}`);
+    setNote('');
+    setBusy(true);
+    try {
+      const out = await api('/black/books/import', {method: 'POST', body: {kind, source, csv: await file.text()}});
+      setNote(copy.imports.done(out.added, out.skipped));
+      e.target.reset();
+      onDone();
+    } catch (err) {
+      setNote(`⚠ ${err.message}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form onSubmit={send} className="space-y-4 rounded-[22px] border border-rule p-6">
+      <p className="eyebrow">{copy.imports.title}</p>
+      <p className="text-sm text-muted">{copy.imports.intro}</p>
+      <div className="grid gap-4 md:grid-cols-3">
+        <Select label={copy.imports.source} value={source} onChange={(e) => setSource(e.target.value)}>
+          {Object.entries(REGISTER_SOURCES).map(([k, label]) => (
+            <option key={k} value={k}>
+              {label}
+            </option>
+          ))}
+        </Select>
+        <Select label={copy.imports.kind} value={kind} onChange={(e) => setKind(e.target.value)}>
+          <option value="sale">{copy.imports.sales}</option>
+          <option value="purchase">{copy.imports.purchases}</option>
+        </Select>
+        <Field label={copy.imports.file} name="register" type="file" required accept=".csv,text/csv" />
+      </div>
+      <p className="text-xs text-muted">{copy.imports.how[source]}</p>
+      <Note note={note} />
+      <Button type="submit" variant="outline" icon={null} disabled={busy}>
+        {busy ? copy.reading : copy.imports.button}
       </Button>
     </form>
   );
@@ -205,9 +256,14 @@ function Files({uploads, clients, onChange}) {
                     {copy.readAgain}
                   </button>
                 )}
-                <button onClick={() => download(u)} className="text-muted underline underline-offset-4 hover:text-ink">
-                  {copy.download}
-                </button>
+                {!u.source && (
+                  <button
+                    onClick={() => download(u)}
+                    className="text-muted underline underline-offset-4 hover:text-ink"
+                  >
+                    {copy.download}
+                  </button>
+                )}
                 <button
                   onClick={() => act(() => api(`/black/books/uploads/${u._id}`, {method: 'DELETE'}))}
                   className="text-muted underline underline-offset-4 hover:text-ink"
@@ -334,6 +390,7 @@ export function BankFiles() {
     <div className="space-y-14">
       <p className="body -mt-2">{copy.intro}</p>
       <UploadForm clients={clients.data ?? []} onDone={changed} />
+      <ImportRegister onDone={changed} />
       <Files uploads={uploads.data ?? []} clients={clients.data ?? []} onChange={changed} />
       <Lines key={tick} onChange={uploads.reload} />
     </div>
