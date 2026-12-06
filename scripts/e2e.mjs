@@ -5093,6 +5093,7 @@ check('AI needs sign-in', (await call('/ai/status')).status === 401);
 // Two Bharat ID holders: a shop owner and a customer. The shop finds the customer, the customer reads out the
 // OTP, the shop adds udhar, the customer approves with the PIN; the month-end bill is signed and collected from
 // the wallet, the shop is paid less the fee; an unpaid bill becomes a default that suspends the ID until paid.
+let caHolder; // a CA with an issued Bharat ID, for Pirento Black's professionals below
 {
   const CAPITAL = process.env.CAPITAL_URL ?? 'http://127.0.0.1:4011';
   const until = async (fn, tries = 40) => {
@@ -5125,12 +5126,12 @@ check('AI needs sign-in', (await call('/ai/status')).status === 401);
   async function holder(tag, name, mobile) {
     const email = `cap-${tag}-${Date.now()}@example.com`;
     const token = await login(email);
-    const aadhaar = `3${n}${tag === 'shop' ? '1234' : '5678'}`.slice(0, 11);
+    const aadhaar = `3${n}${{shop: '1234', cust: '5678', ca: '9012'}[tag]}`.slice(0, 11);
     const s = {
       contact: {mobile},
       personal: {fullName: name, fatherName: 'Mohan Lal', dob: '1988-03-04', gender: 'Male'},
       documents: {
-        pan: `ABCDE${n.slice(0, 4)}${tag === 'shop' ? 'F' : 'G'}`,
+        pan: `ABCDE${n.slice(0, 4)}${{shop: 'F', cust: 'G', ca: 'H'}[tag]}`,
         aadhaar: aadhaar + verhoeffCheckDigit(aadhaar),
       },
       address: {line: '4 Station Road', city: 'Lucknow', state: 'Uttar Pradesh', pincode: '226001'},
@@ -5163,6 +5164,7 @@ check('AI needs sign-in', (await call('/ai/status')).status === 401);
   }
   const shop = await holder('shop', 'Ramesh Gupta', '9876533333');
   const cust = await holder('cust', 'Kavita Singh', '9876544444');
+  caHolder = await holder('ca', 'Asha Verma', '9876555555');
   check('capital: both hold a Bharat ID', /^\d{10}$/.test(shop.bharatId ?? '') && /^\d{10}$/.test(cust.bharatId ?? ''));
 
   const me0 = (await call('/capital/me', {token: cust.token})).data;
@@ -5760,12 +5762,14 @@ check('AI needs sign-in', (await call('/ai/status')).status === 401);
       },
       body: JSON.stringify({at: at.toISOString()}),
     }).then((r) => r.json());
-  const pro = await login(`ca${Date.now()}@example.com`);
-  const applied = await call('/black/pro/apply', {
-    method: 'POST',
-    token: pro,
-    body: {kind: 'ca', name: 'Asha Verma', regNo: '512345', pan: 'ABCPV1234K'},
-  });
+  const caBody = {kind: 'ca', name: 'Asha Verma', regNo: '512345', pan: 'ABCPV1234K'};
+  const noId = await login(`ca${Date.now()}@example.com`);
+  check(
+    'black: no Bharat ID, no professional account',
+    (await call('/black/pro/apply', {method: 'POST', token: noId, body: caBody})).error?.code === 'NEEDS_BHARAT_ID',
+  );
+  const pro = caHolder.token;
+  const applied = await call('/black/pro/apply', {method: 'POST', token: pro, body: caBody});
   check('black: a CA asks to work for clients', applied.data?.status === 'requested', applied);
   const ok1 = await call(`/black/staff/pros/${applied.data?._id}`, {
     method: 'PATCH',
@@ -5774,7 +5778,24 @@ check('AI needs sign-in', (await call('/ai/status')).status === 401);
   });
   check('black: the team approves with a code', ok1.data?.code?.length === 8, ok1);
   await call('/black/staff/settings', {method: 'PUT', token: boss, body: {workPrices: {invoice: 1000, gstFile: 2000}}});
-  const client = (await call('/black/pro/clients', {method: 'POST', token: pro, body: {name: 'Sharma Traders'}})).data;
+  const client = (
+    await call('/black/pro/clients', {
+      method: 'POST',
+      token: pro,
+      body: {name: 'Sharma Traders', type: 'proprietor', pan: 'ABCPS1234K', services: ['books', 'gst', 'itr']},
+    })
+  ).data;
+  check('black: a client card with its services', client?.services?.length === 3, client);
+  check(
+    'black: a company’s PAN is checked',
+    (
+      await call('/black/pro/clients', {
+        method: 'POST',
+        token: pro,
+        body: {name: 'Sharma Pvt Ltd', type: 'company', pan: 'ABCPS1234K'},
+      })
+    ).status === 400,
+  );
   const as = {'x-black-client': client?._id};
   await call('/black/books/business', {
     method: 'PUT',

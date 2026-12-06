@@ -5,8 +5,27 @@ import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import {Router} from 'express';
 import {z} from 'zod';
-import {proClientProblem, maskPan, proProblem, workspaceKey} from '@pirento/shared';
-import {ApiError, badInput, conflict, indiaDay, isId, notFound, validate} from '@pirento/shared/server';
+import {
+  CLIENT_SERVICES,
+  CLIENT_TYPES,
+  GST_FREQUENCY,
+  proClientProblem,
+  maskPan,
+  proProblem,
+  workspaceKey,
+} from '@pirento/shared';
+import {
+  ApiError,
+  badInput,
+  callService,
+  conflict,
+  env,
+  indiaDay,
+  isId,
+  notFound,
+  requireBharatId,
+  validate,
+} from '@pirento/shared/server';
 import {config, mandateOn} from '../config.js';
 import {createMandate, mandateStatus} from '../lib/digio.js';
 import {accessNews, proRequest} from '../lib/notices.js';
@@ -31,6 +50,10 @@ const upper = (n) =>
     .transform((s) => s.toUpperCase())
     .optional();
 
+/** Whether this account holds an issued Bharat ID: a professional needs their own before they apply or are approved. */
+export const hasBharatId = (userId) =>
+  callService(env('IDENTITY_URL', 'http://127.0.0.1:4005'), '/internal/issued', {userId}).then((r) => r.issued);
+
 async function approved(req) {
   const pro = await Pro.findOne({_id: req.user.sub, status: 'approved'}).lean();
   if (!pro) throw new ApiError(403, 'NOT_A_PRO', 'Only a professional our team has checked can do this');
@@ -40,10 +63,11 @@ async function approved(req) {
 /** Everything the Professionals and Billing pages show, for a professional or for a person. */
 proRoutes.get('/pro/me', async (req, res) => {
   const me = req.user.sub;
-  const [pro, grants, s] = await Promise.all([
+  const [pro, grants, s, bharatId] = await Promise.all([
     Pro.findById(me).lean(),
     ProClient.find({owner: me, via: 'granted', status: 'active'}).lean(),
     readSettings(),
+    hasBharatId(me).catch(() => null), // unknown when identity does not answer; apply checks again
   ]);
   const givenTo = await Pro.find(
     {_id: {$in: grants.map((g) => g.proId)}},
@@ -51,6 +75,7 @@ proRoutes.get('/pro/me', async (req, res) => {
   ).lean();
   const data = {
     pro,
+    bharatId,
     givenTo,
     workPrices: s.workPrices ?? {},
     proLimit: s.proLimit ?? null,
@@ -68,7 +93,8 @@ proRoutes.get('/pro/me', async (req, res) => {
       ProMandate.findById(me, {token: 0}).lean(),
     ]);
     Object.assign(data, {
-      clients: clients.map((c) => ({...c, pan: maskPan(c.pan)})),
+      // A professional typed the PAN of a client account they made; a person's own account shows it masked.
+      clients: clients.map((c) => (c.via === 'granted' ? {...c, pan: maskPan(c.pan)} : c)),
       today: today[0] ?? {amount: 0, count: 0},
       unpaid,
       mandate,
@@ -90,8 +116,8 @@ const proBody = z.object({
   mobile: text(10),
 });
 
-/** Asks to work for clients; a request turned down may be sent again. */
-proRoutes.post('/pro/apply', validate(proBody), async (req, res) => {
+/** Asks to work for clients, with the person's own issued Bharat ID; a request turned down may be sent again. */
+proRoutes.post('/pro/apply', requireBharatId, validate(proBody), async (req, res) => {
   const problem = proProblem(req.body);
   if (problem) throw badInput(problem);
   const pro = await Pro.findOneAndUpdate(
@@ -108,10 +134,21 @@ proRoutes.post('/pro/apply', validate(proBody), async (req, res) => {
 
 const clientBody = z.object({
   name: z.string().trim().min(1).max(160),
+  type: z.enum(Object.keys(CLIENT_TYPES)).optional(),
   pan: upper(10),
   gstin: upper(15),
+  born: text(10),
+  address: text(300),
+  state: text(60),
+  contact: text(120),
   email: text(160),
   mobile: text(10),
+  gstFrequency: z.enum(Object.keys(GST_FREQUENCY)).optional(),
+  services: z
+    .array(z.enum(Object.keys(CLIENT_SERVICES)))
+    .max(5)
+    .optional(),
+  notes: text(1000),
 });
 
 /** A client account the professional keeps the books of. */
@@ -134,10 +171,11 @@ const ownClient = async (req) => {
 
 proRoutes.put('/pro/clients/:id', validate(clientBody), async (req, res) => {
   const c = await ownClient(req);
-  if (c.via !== 'made') throw badInput('This person keeps their own details');
-  const problem = proClientProblem(req.body);
+  // A person who gave access keeps their own details; the professional sets only their services and notes.
+  const body = c.via === 'made' ? req.body : {services: req.body.services, notes: req.body.notes};
+  const problem = proClientProblem({name: c.name, ...body});
   if (problem) throw badInput(problem);
-  Object.assign(c, req.body);
+  Object.assign(c, body);
   await c.save();
   res.json({data: c});
 });

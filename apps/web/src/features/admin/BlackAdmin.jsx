@@ -4,7 +4,15 @@
 // figures). Prices and e-stamps (finance and superadmins): each document's price, the price of each piece of work
 // professionals do for clients and their daily limit, and the e-stamps Pirento keeps with Digio.
 import {useState} from 'react';
-import {BLACK_DOCS, PRICED_WORK, PRO_KINDS, STATE_NAMES, WORK_KINDS} from '@pirento/shared';
+import {
+  BLACK_DOCS,
+  CLIENT_SERVICES,
+  CLIENT_TYPES,
+  PRICED_WORK,
+  PRO_KINDS,
+  STATE_NAMES,
+  WORK_KINDS,
+} from '@pirento/shared';
 import {Button} from '../../components/ui/Button';
 import {Field} from '../../components/ui/Field';
 import {chip} from '../../components/ui/chip';
@@ -92,6 +100,8 @@ function Pro({p, onDone}) {
             {PRO_STATUS[p.status]}
             {p.code && ` · code ${p.code}`} · {p.clients} client{p.clients === 1 ? '' : 's'}
             {p.held && ' · held: bill unpaid'}
+            {p.bharatId === false && ' · no issued Bharat ID yet: cannot be approved'}
+            {p.bharatId === true && ' · Bharat ID issued'}
             {p.reason && ` · ${p.reason}`}
           </span>
         </span>
@@ -108,7 +118,16 @@ function Pro({p, onDone}) {
           {clients.length === 0 && <li>None.</li>}
           {clients.map((c) => (
             <li key={c._id}>
-              {c.name} · {blackPro.clients.via[c.via]} · {c.status} · {formatDate(c.createdAt)}
+              {[
+                c.name,
+                CLIENT_TYPES[c.type]?.label,
+                blackPro.clients.via[c.via],
+                c.status,
+                (c.services ?? []).map((x) => CLIENT_SERVICES[x]?.label).join(', '),
+                formatDate(c.createdAt),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </li>
           ))}
         </ul>

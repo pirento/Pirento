@@ -11,10 +11,18 @@ export const ProClient = mongoose.model(
       owner: {type: String, required: true}, // whose books: pc-<id> or a userId
       via: {type: String, enum: ['made', 'granted'], required: true},
       name: {type: String, required: true},
+      type: String, // CLIENT_TYPES
       pan: String,
       gstin: String,
+      born: String, // date of birth or incorporation, YYYY-MM-DD
+      address: String,
+      state: String,
+      contact: String, // the person to speak to at a business
       email: String,
       mobile: String,
+      gstFrequency: String, // GST_FREQUENCY
+      services: [String], // CLIENT_SERVICES the professional gives this client
+      notes: String, // the professional's own
       status: {type: String, enum: ['active', 'ended'], default: 'active'},
     },
     {timestamps: true},

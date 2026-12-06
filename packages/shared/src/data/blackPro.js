@@ -38,10 +38,40 @@ export function proProblem(p) {
   return null;
 }
 
+// Who a client is, and the 4th letter of a PAN that fits (the department's holder status: P person, H HUF, F firm or
+// LLP, C company, T trust, A/B association or body of individuals).
+export const CLIENT_TYPES = {
+  individual: {label: 'Individual', pan: 'P'},
+  proprietor: {label: 'Proprietor', pan: 'P'},
+  huf: {label: 'HUF', pan: 'H'},
+  firm: {label: 'Partnership firm', pan: 'F'},
+  llp: {label: 'LLP', pan: 'F'},
+  company: {label: 'Company', pan: 'C'},
+  trust: {label: 'Trust', pan: 'T'},
+  aop: {label: 'AOP / BOI', pan: 'AB'},
+};
+
+// What a professional does for a client, and the Black dashboard section each one opens on the client's books.
+export const CLIENT_SERVICES = {
+  books: {label: 'Accounting', section: 'invoices'},
+  gst: {label: 'GST filing', section: 'gst'},
+  itr: {label: 'ITR filing', section: 'itr'},
+  audit: {label: 'Online audit', section: 'reports'},
+  docs: {label: 'Documents', section: 'studio'},
+};
+
+export const GST_FREQUENCY = {monthly: 'Monthly', qrmp: 'Quarterly (QRMP)', none: 'Not registered'};
+
 /** A client account a professional makes: what is wrong with it, or null. */
 export function proClientProblem(c) {
   if (!c.name?.trim()) return 'Give the client’s name';
+  if (c.type && !CLIENT_TYPES[c.type]) return 'Choose what kind of client this is';
   if (c.pan && !PAN_RE.test(c.pan)) return 'The PAN is not in the right form';
+  if (c.pan && c.type && !CLIENT_TYPES[c.type].pan.includes(c.pan[3]))
+    return `This PAN is not a ${CLIENT_TYPES[c.type].label.toLowerCase()}’s (its 4th letter tells)`;
+  if (c.services?.some((x) => !CLIENT_SERVICES[x])) return 'Choose services from the list';
+  if (c.gstFrequency && !GST_FREQUENCY[c.gstFrequency]) return 'Choose how often GST is filed';
+  if (c.born && !/^\d{4}-\d{2}-\d{2}$/.test(c.born)) return 'Give the date as YYYY-MM-DD';
   if (c.gstin && !GSTIN_RE.test(c.gstin)) return 'The GSTIN is not in the right form';
   if (c.gstin && c.pan && c.gstin.slice(2, 12) !== c.pan) return 'The GSTIN does not hold this PAN';
   if (c.mobile && !/^[6-9]\d{9}$/.test(c.mobile)) return 'Give a 10-digit mobile';

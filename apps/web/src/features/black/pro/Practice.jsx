@@ -1,10 +1,14 @@
-// Black → Professionals. A person gives their CA or advocate access to their books by the professional's code (and
-// takes it back); a CA, advocate or tax professional asks our team to check them, then keeps client accounts and opens
-// any client's books to work on them (workOn), charged to their daily bill.
+// Black → Clients. A person gives their CA or advocate access to their books by the professional's code (and
+// takes it back); a CA, advocate or tax professional with an issued Bharat ID asks our team to check them, then keeps a
+// card per client (details and the services they give) and opens any client's books to work on them (workOn), charged
+// to their daily bill.
 import {useState} from 'react';
-import {PRO_KINDS} from '@pirento/shared';
+import {Link} from 'react-router-dom';
+import {CLIENT_SERVICES, CLIENT_TYPES, GST_FREQUENCY, PRO_KINDS, STATE_NAMES} from '@pirento/shared';
 import {Button} from '../../../components/ui/Button';
+import {chip} from '../../../components/ui/chip';
 import {Field} from '../../../components/ui/Field';
+import {TextArea} from '../../../components/ui/TextArea';
 import {blackPro} from '../../../data/site';
 import {api} from '../../../lib/api/client';
 import {useApi} from '../../../lib/api/useApi';
@@ -139,98 +143,239 @@ function Grant({givenTo, onDone}) {
   );
 }
 
-const emptyClient = {name: '', pan: '', gstin: '', email: '', mobile: ''};
+const emptyClient = {
+  name: '',
+  type: 'individual',
+  pan: '',
+  gstin: '',
+  born: '',
+  address: '',
+  state: '',
+  contact: '',
+  email: '',
+  mobile: '',
+  gstFrequency: 'none',
+  services: [],
+  notes: '',
+};
 
-function ClientForm({onDone}) {
-  const [c, setC] = useState(emptyClient);
+/** Adds a client card, or edits one (`client`); a person's own account takes only services and notes. */
+function ClientForm({client, onDone, onCancel}) {
+  const [c, setC] = useState(() => ({...emptyClient, ...client}));
   const [note, setNote] = useState('');
   const send = useSend(setNote);
+  const own = client?.via === 'granted';
   const set = (key, up) => (e) => setC({...c, [key]: up ? e.target.value.toUpperCase() : e.target.value});
+  const pick = (x) =>
+    setC({...c, services: c.services.includes(x) ? c.services.filter((y) => y !== x) : [...c.services, x]});
+  const t = copy.clients;
   return (
     <form
-      className="space-y-4 rounded-[18px] border border-rule p-5"
+      className="space-y-6 rounded-[18px] border border-rule p-5"
       onSubmit={async (e) => {
         e.preventDefault();
-        const body = Object.fromEntries(Object.entries(c).filter(([, v]) => v));
-        if (await send('/black/pro/clients', {method: 'POST', body})) (setC(emptyClient), onDone());
+        const body = Object.fromEntries(Object.keys(emptyClient).map((k) => [k, c[k]]));
+        // A new card leaves empty answers out; an edit sends them so a cleared detail is cleared.
+        const ok = client
+          ? await send(`/black/pro/clients/${client._id}`, {method: 'PUT', body})
+          : await send('/black/pro/clients', {
+              method: 'POST',
+              body: Object.fromEntries(Object.entries(body).filter(([, v]) => v !== '')),
+            });
+        if (ok) (client || setC(emptyClient), onDone());
       }}
     >
-      <p className="font-medium">{copy.clients.add}</p>
-      <p className="text-sm text-muted">{copy.clients.addNote}</p>
-      <div className="grid gap-4 md:grid-cols-2">
-        <Field label={copy.clients.name} required maxLength={160} value={c.name} onChange={set('name')} />
-        <Field label={copy.clients.pan} maxLength={10} value={c.pan} onChange={set('pan', true)} />
-        <Field label={copy.clients.gstin} maxLength={15} value={c.gstin} onChange={set('gstin', true)} />
-        <Field label={copy.clients.email} type="email" maxLength={160} value={c.email} onChange={set('email')} />
-        <Field
-          label={copy.clients.mobile}
-          inputMode="numeric"
-          maxLength={10}
-          value={c.mobile}
-          onChange={set('mobile')}
-        />
+      <p className="font-medium">{client ? t.editTitle(client.name) : t.add}</p>
+      {!client && <p className="text-sm text-muted">{t.addNote}</p>}
+      {!own && (
+        <>
+          <fieldset className="space-y-4">
+            <legend className="eyebrow mb-3">{t.groups.who}</legend>
+            <div className="grid gap-4 md:grid-cols-2">
+              <Field label={t.name} required maxLength={160} value={c.name} onChange={set('name')} />
+              <Select label={t.type} value={c.type} onChange={set('type')}>
+                {Object.entries(CLIENT_TYPES).map(([id, x]) => (
+                  <option key={id} value={id}>
+                    {x.label}
+                  </option>
+                ))}
+              </Select>
+              <Field label={t.pan} required={false} maxLength={10} value={c.pan} onChange={set('pan', true)} />
+              <Field label={t.gstin} required={false} maxLength={15} value={c.gstin} onChange={set('gstin', true)} />
+              <Field label={t.born} required={false} type="date" value={c.born} onChange={set('born')} />
+              <Select label={t.gstFrequency} value={c.gstFrequency} onChange={set('gstFrequency')}>
+                {Object.entries(GST_FREQUENCY).map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </fieldset>
+          <fieldset className="space-y-4">
+            <legend className="eyebrow mb-3">{t.groups.reach}</legend>
+            <div className="grid gap-4 md:grid-cols-2">
+              <Field label={t.address} required={false} maxLength={300} value={c.address} onChange={set('address')} />
+              <Select label={t.state} value={c.state} onChange={set('state')}>
+                <option value="">—</option>
+                {STATE_NAMES.map((x) => (
+                  <option key={x} value={x}>
+                    {x}
+                  </option>
+                ))}
+              </Select>
+              <Field label={t.contact} required={false} maxLength={120} value={c.contact} onChange={set('contact')} />
+              <Field
+                label={t.mobile}
+                required={false}
+                inputMode="numeric"
+                maxLength={10}
+                value={c.mobile}
+                onChange={set('mobile')}
+              />
+              <Field
+                label={t.email}
+                required={false}
+                type="email"
+                maxLength={160}
+                value={c.email}
+                onChange={set('email')}
+              />
+            </div>
+          </fieldset>
+        </>
+      )}
+      <fieldset className="space-y-4">
+        <legend className="eyebrow mb-3">{t.groups.work}</legend>
+        <div className="flex flex-wrap gap-2" role="group" aria-label={t.services}>
+          {Object.entries(CLIENT_SERVICES).map(([id, x]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={c.services.includes(id)}
+              onClick={() => pick(id)}
+              className={chip(c.services.includes(id))}
+            >
+              {x.label}
+            </button>
+          ))}
+        </div>
+        <TextArea label={t.notes} required={false} maxLength={1000} rows={3} value={c.notes} onChange={set('notes')} />
+      </fieldset>
+      <div className="flex flex-wrap items-center gap-4">
+        <Button type="submit" variant="outline" icon={null}>
+          {client ? t.saveEdit : t.save}
+        </Button>
+        {onCancel && (
+          <button type="button" className="text-sm underline underline-offset-4" onClick={onCancel}>
+            {t.cancel}
+          </button>
+        )}
       </div>
-      <Button type="submit" variant="outline" icon={null}>
-        {copy.clients.save}
-      </Button>
       <Note note={note} />
     </form>
   );
 }
 
+/** One client's card: who they are, how to reach them, and a link into their books for each service given. */
+function ClientCard({c, working, onEdit, onEnd}) {
+  const t = copy.clients;
+  const facts = [
+    CLIENT_TYPES[c.type]?.label,
+    c.pan && `PAN ${c.pan}`,
+    c.gstin && `GSTIN ${c.gstin}`,
+    c.gstin && GST_FREQUENCY[c.gstFrequency],
+  ].filter(Boolean);
+  const reach = [c.contact, c.mobile, c.email, [c.address, c.state].filter(Boolean).join(', ')].filter(Boolean);
+  return (
+    <li className={`space-y-4 rounded-[18px] border p-5 ${working ? 'border-ink' : 'border-rule'}`}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 text-sm">
+          <p className="text-base font-medium break-words">{c.name}</p>
+          <p className="break-words text-muted">{[t.via[c.via], ...facts].join(' · ')}</p>
+          {reach.length > 0 && <p className="mt-1 break-words text-muted">{reach.join(' · ')}</p>}
+        </div>
+        <Button
+          variant={working ? 'accent' : 'outline'}
+          icon={null}
+          to="/black/dashboard/invoices"
+          onClick={() => workOn(c)}
+        >
+          {t.open}
+        </Button>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {(c.services ?? []).length === 0 && <span className="text-sm text-muted">{t.noServices}</span>}
+        {Object.entries(CLIENT_SERVICES)
+          .filter(([id]) => c.services?.includes(id))
+          .map(([id, x]) => (
+            <Link key={id} to={`/black/dashboard/${x.section}`} onClick={() => workOn(c)} className={chip(false)}>
+              {x.label}
+            </Link>
+          ))}
+      </div>
+      {c.notes && <p className="text-sm break-words whitespace-pre-line">{c.notes}</p>}
+      <div className="flex flex-wrap gap-4 text-sm">
+        <button type="button" className="underline underline-offset-4" onClick={onEdit}>
+          {t.edit}
+        </button>
+        <button type="button" className="underline underline-offset-4" onClick={onEnd}>
+          {t.end}
+        </button>
+      </div>
+    </li>
+  );
+}
+
 function ClientList({clients, onDone}) {
   const [q, setQ] = useState('');
+  const [editing, setEditing] = useState(null);
   const [note, setNote] = useState('');
   const send = useSend(setNote);
   const working = useWorkingOn();
   const s = q.trim().toLowerCase();
   const shown = s
-    ? clients.filter((c) => [c.name, c.gstin, c.email].some((x) => x?.toLowerCase().includes(s)))
+    ? clients.filter((c) => [c.name, c.gstin, c.pan, c.email, c.mobile].some((x) => x?.toLowerCase().includes(s)))
     : clients;
   return (
     <section className="space-y-4">
-      {clients.length > 8 && (
-        <div className="max-w-sm">
-          <Field label={copy.clients.search} type="search" value={q} onChange={(e) => setQ(e.target.value)} />
-        </div>
-      )}
-      <ul className="border-t border-rule">
-        {clients.length === 0 && <li className="py-3 text-sm text-muted">{copy.clients.none}</li>}
-        {shown.map((c) => (
-          <li key={c._id} className="flex flex-wrap items-center justify-between gap-3 border-b border-rule py-3">
-            <span className="min-w-0 text-sm">
-              <span className="block font-medium break-words">{c.name}</span>
-              <span className="block text-muted break-words">
-                {copy.clients.via[c.via]}
-                {c.gstin && ` · ${c.gstin}`}
-                {!c.gstin && c.pan && ` · PAN ${c.pan}`}
-              </span>
-            </span>
-            <span className="flex flex-wrap items-center gap-4">
-              <Button
-                variant={working?.id === c._id ? 'accent' : 'outline'}
-                icon={null}
-                to="/black/dashboard/invoices"
-                onClick={() => workOn(c)}
-              >
-                {copy.clients.open}
-              </Button>
-              <button
-                type="button"
-                className="text-sm underline underline-offset-4"
-                onClick={async () => {
-                  if (!window.confirm(copy.clients.endAsk(c.name))) return;
-                  if (await send(`/black/pro/clients/${c._id}`, {method: 'DELETE'})) {
-                    if (working?.id === c._id) workOn(null);
-                    onDone();
-                  }
-                }}
-              >
-                {copy.clients.end}
-              </button>
-            </span>
-          </li>
-        ))}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <p className="eyebrow">{copy.clients.count(clients.length)}</p>
+        {clients.length > 6 && (
+          <div className="w-full max-w-sm">
+            <Field
+              label={copy.clients.search}
+              required={false}
+              type="search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+            />
+          </div>
+        )}
+      </div>
+      <ul className="grid gap-4 xl:grid-cols-2">
+        {clients.length === 0 && <li className="text-sm text-muted">{copy.clients.none}</li>}
+        {shown.map((c) =>
+          editing === c._id ? (
+            <li key={c._id} className="xl:col-span-2">
+              <ClientForm client={c} onCancel={() => setEditing(null)} onDone={() => (setEditing(null), onDone())} />
+            </li>
+          ) : (
+            <ClientCard
+              key={c._id}
+              c={c}
+              working={working?.id === c._id}
+              onEdit={() => setEditing(c._id)}
+              onEnd={async () => {
+                if (!window.confirm(copy.clients.endAsk(c.name))) return;
+                if (await send(`/black/pro/clients/${c._id}`, {method: 'DELETE'})) {
+                  if (working?.id === c._id) workOn(null);
+                  onDone();
+                }
+              }}
+            />
+          ),
+        )}
       </ul>
       <Note note={note} />
     </section>
@@ -261,6 +406,14 @@ export function Practice() {
           {copy.apply.status.paused}
           {pro.reason && `: ${pro.reason}`}
         </p>
+      ) : d.bharatId === false ? (
+        <section className="space-y-4 rounded-[18px] border border-rule p-5">
+          <p className="font-medium">{copy.bharatId.title}</p>
+          <p className="text-sm text-muted">{copy.bharatId.body}</p>
+          <Button to="/bharat-id/dashboard" variant="accent">
+            {copy.bharatId.get}
+          </Button>
+        </section>
       ) : (
         <Apply pro={pro} onDone={r.reload} />
       )}

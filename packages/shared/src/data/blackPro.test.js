@@ -19,3 +19,13 @@ test('a client account: the GSTIN must hold the PAN', () => {
   assert.match(proClientProblem({name: ''}), /name/);
   assert.equal(maskPan('ABCPS1234K'), 'ABXXXXX34K');
 });
+
+test('a client card: the PAN fits the kind of client, services from the list', () => {
+  const c = {name: 'Sharma Traders', type: 'proprietor', pan: 'ABCPS1234K', services: ['gst', 'books']};
+  assert.equal(proClientProblem(c), null);
+  assert.match(proClientProblem({...c, type: 'company'}), /company/);
+  assert.equal(proClientProblem({...c, type: 'company', pan: 'ABCCS1234K'}), null);
+  assert.equal(proClientProblem({...c, type: 'aop', pan: 'ABCBS1234K'}), null);
+  assert.match(proClientProblem({...c, services: ['tea']}), /services/);
+  assert.match(proClientProblem({...c, born: '1/2/1990'}), /YYYY/);
+});

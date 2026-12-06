@@ -19,7 +19,7 @@ import {Pro} from '../models/Pro.js';
 import {Filing} from '../models/Filing.js';
 import {ProBill} from '../models/ProBill.js';
 import {ProClient} from '../models/ProClient.js';
-import {newCode} from './pro.routes.js';
+import {hasBharatId, newCode} from './pro.routes.js';
 import {Doc} from '../models/Doc.js';
 import {readSettings, saveSettings} from '../models/Settings.js';
 
@@ -106,7 +106,11 @@ staffRoutes.get('/staff/pros', team, async (req, res) => {
     {$group: {_id: '$proId', n: {$sum: 1}}},
   ]);
   const n = Object.fromEntries(counts.map((c) => [c._id, c.n]));
-  res.json({data: pros.map((p) => ({...p, clients: n[p._id] ?? 0}))});
+  // Whether each one waiting still holds an issued Bharat ID (approving needs it); null when identity does not answer.
+  const ids = await Promise.all(
+    pros.map((p) => (p.status === 'requested' ? hasBharatId(p._id).catch(() => null) : undefined)),
+  );
+  res.json({data: pros.map((p, i) => ({...p, clients: n[p._id] ?? 0, bharatId: ids[i]}))});
 });
 
 // Which moves the team may make on a professional, from what it is now.
@@ -122,6 +126,8 @@ staffRoutes.patch(
     const {status, reason} = req.body;
     const from = Object.keys(PRO_MOVES).filter((k) => PRO_MOVES[k].includes(status));
     if (status !== 'approved' && !reason) throw badInput('Say why, for them to read');
+    if (status === 'approved' && !(await hasBharatId(req.params.id)))
+      throw conflict('NEEDS_BHARAT_ID', 'This professional has no issued Bharat ID; it must be issued before approval');
     const pro = await Pro.findOneAndUpdate(
       {_id: req.params.id, status: {$in: from}},
       {$set: {status, reason, decidedBy: req.user.email, decidedAt: new Date()}},
@@ -187,6 +193,9 @@ staffRoutes.get('/staff/filings', team, async (req, res) => {
 
 staffRoutes.get('/staff/pros/:id/clients', team, async (req, res) => {
   if (!(await Pro.exists({_id: req.params.id}))) throw notFound('No such professional');
-  const clients = await ProClient.find({proId: req.params.id}, {name: 1, via: 1, status: 1, createdAt: 1}).lean();
+  const clients = await ProClient.find(
+    {proId: req.params.id},
+    {name: 1, type: 1, via: 1, status: 1, services: 1, createdAt: 1},
+  ).lean();
   res.json({data: clients});
 });
