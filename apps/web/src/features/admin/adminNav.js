@@ -44,11 +44,14 @@ const OPS = ['staff', 'superadmin'];
 const MONEY = ['finance', 'superadmin'];
 const SUPER = ['superadmin'];
 
-// Grouped in the sidebar by `group`, in this order.
+// The sidebar's groups, in this order, like every dashboard's: home first, the daily desk, each area's work, then
+// money, people and settings. Within a group, sections keep their order in ADMIN_SECTIONS.
+const GROUPS = ['Home', 'Orders and help', 'Bharat ID', 'Products', 'Pirento Intern', 'Money', 'People', 'Settings'];
+
 export const ADMIN_SECTIONS = [
   {
     id: 'overview',
-    group: 'Overview',
+    group: 'Home',
     label: 'Overview',
     icon: LayoutDashboard,
     roles: ALL_STAFF,
@@ -56,7 +59,7 @@ export const ADMIN_SECTIONS = [
   },
   {
     id: 'my-work',
-    group: 'Work',
+    group: 'Home',
     label: 'My work',
     icon: ClipboardList,
     roles: ['support', 'staff', 'superadmin'],
@@ -64,7 +67,7 @@ export const ADMIN_SECTIONS = [
   },
   {
     id: 'book',
-    group: 'Work',
+    group: 'Orders and help',
     label: 'Book a service',
     icon: FilePlus2,
     roles: OPS, // ACCESS.booking
@@ -72,7 +75,7 @@ export const ADMIN_SECTIONS = [
   },
   {
     id: 'orders',
-    group: 'Work',
+    group: 'Orders and help',
     label: 'Orders',
     icon: ShoppingBag,
     roles: ['staff', 'finance', 'superadmin'],
@@ -80,7 +83,7 @@ export const ADMIN_SECTIONS = [
   },
   {
     id: 'legal-desk',
-    group: 'Work',
+    group: 'Products',
     label: 'Legal desk',
     icon: Scale,
     roles: ['staff', 'finance', 'superadmin'], // ACCESS.orders
@@ -89,7 +92,7 @@ export const ADMIN_SECTIONS = [
   },
   {
     id: 'green',
-    group: 'Work',
+    group: 'Products',
     label: 'Pirento Green',
     icon: Sprout,
     roles: ['staff', 'finance', 'superadmin'], // ACCESS.orders
@@ -98,7 +101,7 @@ export const ADMIN_SECTIONS = [
   },
   {
     id: 'bharat-id',
-    group: 'Work',
+    group: 'Bharat ID',
     label: 'Bharat ID review',
     icon: BadgeCheck,
     roles: OPS,
@@ -107,7 +110,7 @@ export const ADMIN_SECTIONS = [
   },
   {
     id: 'enrol',
-    group: 'Work',
+    group: 'Bharat ID',
     label: 'New Bharat ID',
     icon: UserPlus,
     roles: ALL_STAFF, // ACCESS.enrol
@@ -115,7 +118,7 @@ export const ADMIN_SECTIONS = [
   },
   {
     id: 'centres',
-    group: 'Work',
+    group: 'Bharat ID',
     label: 'Enrolment centres',
     icon: QrCode,
     roles: ALL_STAFF, // ACCESS.enrol to see; ACCESS.identity to make and close
@@ -124,7 +127,7 @@ export const ADMIN_SECTIONS = [
   },
   {
     id: 'business',
-    group: 'Work',
+    group: 'Bharat ID',
     label: 'Bharat ID for Business',
     icon: Building2,
     roles: OPS, // ACCESS.business
@@ -133,7 +136,7 @@ export const ADMIN_SECTIONS = [
   },
   {
     id: 'tickets',
-    group: 'Work',
+    group: 'Orders and help',
     label: 'Tickets',
     icon: Inbox,
     roles: ['support', 'staff', 'superadmin'],
@@ -141,7 +144,7 @@ export const ADMIN_SECTIONS = [
   },
   {
     id: 'enquiries',
-    group: 'Work',
+    group: 'Orders and help',
     label: 'Enquiries',
     icon: Mail,
     roles: ['support', 'staff', 'superadmin'], // ACCESS.support
@@ -149,7 +152,7 @@ export const ADMIN_SECTIONS = [
   },
   {
     id: 'invoices',
-    group: 'Work',
+    group: 'Money',
     label: 'Invoices',
     icon: ReceiptText,
     roles: MONEY, // ACCESS.payments
@@ -158,7 +161,7 @@ export const ADMIN_SECTIONS = [
   },
   {
     id: 'shipments',
-    group: 'Work',
+    group: 'Orders and help',
     label: 'Shipments',
     icon: Truck,
     roles: OPS, // ACCESS.shipping
@@ -167,7 +170,7 @@ export const ADMIN_SECTIONS = [
   },
   {
     id: 'giftox',
-    group: 'Work',
+    group: 'Products',
     label: 'Giftox',
     icon: Gift,
     roles: ['staff', 'finance', 'superadmin'], // ACCESS.giftox; items and prices: finance and superadmins (ACCESS.pricing)
@@ -176,7 +179,7 @@ export const ADMIN_SECTIONS = [
   },
   {
     id: 'black',
-    group: 'Work',
+    group: 'Products',
     label: 'Pirento Black',
     icon: FileStack,
     roles: ['staff', 'finance', 'superadmin'], // ACCESS.black; prices and e-stamps: finance and superadmins (ACCESS.pricing)
@@ -185,8 +188,8 @@ export const ADMIN_SECTIONS = [
   },
   {
     id: 'vault',
-    group: 'Work',
-    label: 'Vault',
+    group: 'Products',
+    label: 'Pirento Vault',
     icon: HeartHandshake,
     roles: ['support', 'staff', 'superadmin'], // ACCESS.vault; releasing: superadmin only (ACCESS.vaultRelease)
     intro:
@@ -194,7 +197,7 @@ export const ADMIN_SECTIONS = [
   },
   {
     id: 'openings',
-    group: 'Work',
+    group: 'Pirento Intern',
     label: 'Openings',
     icon: Megaphone,
     roles: OPS,
@@ -203,7 +206,7 @@ export const ADMIN_SECTIONS = [
   },
   {
     id: 'companies',
-    group: 'Work',
+    group: 'Pirento Intern',
     label: 'Intern companies',
     icon: Building2,
     roles: OPS, // ACCESS.openings
@@ -211,7 +214,7 @@ export const ADMIN_SECTIONS = [
   },
   {
     id: 'capital',
-    group: 'Work',
+    group: 'Products',
     label: 'Pirento Capital',
     icon: Landmark,
     roles: ['staff', 'finance', 'superadmin'], // ACCESS.capital; settings: finance and superadmins (ACCESS.capitalSettings)
@@ -277,7 +280,7 @@ export const ADMIN_SECTIONS = [
   },
   {
     id: 'certificates',
-    group: 'Records',
+    group: 'Pirento Intern',
     label: 'Certificates',
     icon: GraduationCap,
     roles: OPS,
@@ -285,7 +288,7 @@ export const ADMIN_SECTIONS = [
   },
   {
     id: 'programme',
-    group: 'Work',
+    group: 'Pirento Intern',
     label: 'Intern programme',
     icon: GraduationCap,
     roles: OPS, // ACCESS.openings; prices are superadmin only
@@ -294,7 +297,7 @@ export const ADMIN_SECTIONS = [
   },
   {
     id: 'intern-work',
-    group: 'Work',
+    group: 'Pirento Intern',
     label: 'Intern paid work',
     icon: Briefcase,
     roles: OPS,
@@ -303,7 +306,7 @@ export const ADMIN_SECTIONS = [
   },
   {
     id: 'ai',
-    group: 'Records',
+    group: 'Settings',
     label: 'Pirento AI',
     icon: Sparkles,
     roles: ['support', 'staff', 'superadmin'], // ACCESS.ai; settings and plans: superadmin
@@ -312,7 +315,7 @@ export const ADMIN_SECTIONS = [
   },
   {
     id: 'courses',
-    group: 'Records',
+    group: 'Pirento Intern',
     label: 'Intern courses',
     icon: BookOpen,
     roles: OPS, // ACCESS.learning
@@ -321,7 +324,7 @@ export const ADMIN_SECTIONS = [
   },
   {
     id: 'services',
-    group: 'Records',
+    group: 'Settings',
     label: 'Services & prices',
     icon: Briefcase,
     roles: ALL_STAFF,
@@ -330,7 +333,7 @@ export const ADMIN_SECTIONS = [
   },
   {
     id: 'notifications',
-    group: 'Work',
+    group: 'Orders and help',
     label: 'Notifications',
     icon: BellRing,
     roles: ['support', 'staff', 'superadmin'], // ACCESS.whatsapp; channels, log and broadcasts: ACCESS.notices
@@ -339,7 +342,7 @@ export const ADMIN_SECTIONS = [
   },
   {
     id: 'settings',
-    group: 'Records',
+    group: 'Settings',
     label: 'Site settings',
     icon: SlidersHorizontal,
     roles: SUPER,
@@ -347,7 +350,7 @@ export const ADMIN_SECTIONS = [
   },
   {
     id: 'audit',
-    group: 'Records',
+    group: 'Settings',
     label: 'Audit trail',
     icon: ScrollText,
     roles: SUPER,
@@ -358,7 +361,10 @@ export const ADMIN_SECTIONS = [
 export const isStaffRole = (role) => ALL_STAFF.includes(role);
 /** Where someone's own area is: staff work in the admin, customers in their dashboard. */
 export const homeFor = (user) => (isStaffRole(user?.role) ? '/admin' : '/dashboard');
-export const sectionsFor = (role) => ADMIN_SECTIONS.filter((s) => s.roles.includes(role));
+export const sectionsFor = (role) =>
+  ADMIN_SECTIONS.filter((s) => s.roles.includes(role)).sort(
+    (a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group),
+  );
 
 export const ROLES = ['customer', 'support', 'finance', 'staff', 'superadmin'];
 export const roleLabel = (role) =>

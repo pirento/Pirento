@@ -188,7 +188,7 @@ function useAppNav() {
   if (pathname.startsWith('/admin') || isStaffRole(user?.role)) {
     return {
       title: 'Pirento Admin',
-      // One sidebar group per section group (Work, People, Money…), keeping their order.
+      // One sidebar group per section group (Home, Orders and help … Settings), in adminNav's order.
       groups: Object.entries(Object.groupBy(sectionsFor(user?.role), (s) => s.group)).map(([label, items]) => ({
         label,
         items: items.map((s) => ({...s, to: `/admin/${s.id}`})),
