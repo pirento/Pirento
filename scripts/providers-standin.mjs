@@ -16,6 +16,7 @@ const debits = new Map(); // debits presented on them
 const quotes = new Map(); // the insurer's quotes (Capital)
 const policies = new Map(); // policies by Pirento's reference
 const byCallback = new Map();
+const filers = new Map(); // ERI and GSP OTP transactions
 const id = (p) => p + crypto.randomBytes(8).toString('hex').toUpperCase();
 
 const send = (res, code, body, type = 'application/json') => {
@@ -29,7 +30,7 @@ const server = http.createServer(async (req, res) => {
   for await (const c of req) chunks.push(c);
   const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString() || '{}') : {};
   const path = url.pathname;
-  const digio = !/^\/(__test|apisetu|bluedart|whatsapp|insurer)/.test(path);
+  const digio = !/^\/(__test|apisetu|bluedart|whatsapp|insurer|eri|gsp)/.test(path);
   if (digio && !/^Basic .+/.test(req.headers.authorization ?? '')) {
     return send(res, 401, {code: 'UNAUTHORIZED', message: 'No credentials'});
   }
@@ -92,6 +93,31 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && m) {
     const d = docs.get(m[1]);
     return d ? send(res, 200, {id: d.id, agreement_status: d.agreement_status}) : send(res, 404, {code: 'NOT_FOUND'});
+  }
+
+  // Pirento Black's ERI (income tax) and GSP (GST): every OTP is 123456; a return filed once per transaction.
+  if (path.startsWith('/eri/') || path.startsWith('/gsp/')) {
+    if (req.headers.authorization !== 'Bearer test') return send(res, 401, {code: 'UNAUTHORIZED'});
+    const otpOk = () => body.otp === '123456' && filers.has(body.txnId);
+    const txn = () => {
+      const t = id('TXN');
+      filers.set(t, body);
+      return t;
+    };
+    const route = `${req.method} ${path}`;
+    if (route === 'POST /eri/clients/otp' || route === 'POST /gsp/auth/otp' || /\/(everify|evc)\/otp$/.test(path))
+      return send(res, 200, {txnId: txn()});
+    if (!otpOk() && /verify$|\/token$|\/file$|everify$/.test(path))
+      return send(res, 400, {code: 'OTP', message: 'The OTP is not right'});
+    if (route === 'POST /eri/clients/verify') return send(res, 200, {added: true});
+    if (route === 'GET /eri/prefill') return send(res, 200, {salary: 900000, tds: 12000, savingsInterest: 4000});
+    if (route === 'POST /eri/returns') return send(res, 200, {token: id('RET')});
+    if (route === 'POST /eri/returns/everify') return send(res, 200, {ackNo: String(Date.now()).padStart(15, '1')});
+    if (route === 'POST /gsp/auth/token') return send(res, 200, {authToken: id('AUTH'), expiresIn: 21600});
+    if (req.method === 'PUT' && path.startsWith('/gsp/returns/')) return send(res, 200, {referenceId: id('REF')});
+    if (/^\/gsp\/returns\/[^/]+\/submit$/.test(path)) return send(res, 200, {status: 'submitted'});
+    if (/^\/gsp\/returns\/[^/]+\/file$/.test(path)) return send(res, 200, {arn: id('AA09')});
+    return send(res, 404, {code: 'NOT_FOUND'});
   }
 
   // Pirento Capital's insurance partner: a quote at 1% of the cover, a policy issued once per reference.

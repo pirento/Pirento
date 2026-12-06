@@ -160,3 +160,15 @@ export function gstr3b(row) {
     net: Object.fromEntries(heads.map((h) => [h, row.out[h] - row.in[h]])),
   };
 }
+
+/** GSTR-3B in the layout of GSTN's return API: 3.1(a) outward supplies and 4(A)(5) all other ITC (rupees). */
+export function gstr3bJson({gstin, month, g3b}) {
+  const r = (p) => Math.round(p) / 100;
+  const heads = (x) => ({iamt: r(x.igst), camt: r(x.cgst), samt: r(x.sgst), csamt: 0});
+  return {
+    gstin,
+    ret_period: `${month.slice(5)}${month.slice(0, 4)}`,
+    sup_details: {osup_det: {txval: r(g3b.outward.taxable), ...heads(g3b.outward)}},
+    itc_elg: {itc_avl: [{ty: 'OTH', ...heads(g3b.itc)}], itc_net: heads(g3b.itc)},
+  };
+}

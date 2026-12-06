@@ -389,6 +389,19 @@ export const NOTICE_EVENTS = [
     },
   },
   {
+    id: 'black.filing',
+    product: 'black',
+    title: 'Your return: filed, with its acknowledgement or ARN',
+    channels: all,
+    important: true,
+    sample: {
+      brand: 'Pirento Black',
+      label: 'GSTR-1 · 2026-11',
+      big: 'Filed',
+      note: 'GSTR-1 for 2026-11: ARN AA0911261234567.',
+    },
+  },
+  {
     id: 'black.bill',
     product: 'black',
     title: 'Professional’s daily bill: paid or not paid',

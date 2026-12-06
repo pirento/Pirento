@@ -19,7 +19,12 @@ export const config = {
     sdk: digioSandbox ? 'https://ext.digio.in/sdk/v11/digio.js' : 'https://app.digio.in/sdk/v11/digio.js',
     nachConfigId: env('DIGIO_NACH_CONFIG', ''), // Pirento's eNACH set-up on Digio, for professionals' daily bills
   },
+  // shortcut: our own contracts for the ERI (income tax) and the GSP (GST) until the providers' docs and keys arrive.
+  eri: {url: env('ERI_URL', ''), id: env('ERI_ID', ''), key: env('ERI_KEY', '')},
+  gsp: {url: env('GSP_URL', ''), id: env('GSP_CLIENT_ID', ''), key: env('GSP_KEY', '')},
 };
 
+export const eriOn = () => Boolean(config.eri.url && config.eri.key);
+export const gspOn = () => Boolean(config.gsp.url && config.gsp.key);
 export const digioOn = () => Boolean(config.digio.clientId && config.digio.clientSecret);
 export const mandateOn = () => digioOn() && Boolean(config.digio.nachConfigId);

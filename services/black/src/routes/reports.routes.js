@@ -151,7 +151,7 @@ reportRoutes.post(
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 /** One month's GSTR-1 and GSTR-3B from the books, with what still needs the person's eye. */
-async function gstMonth(userId, month) {
+export async function gstMonth(userId, month) {
   if (!MONTH.test(month ?? '')) throw badInput('Give the month as 2026-05');
   const [business, invoices, uploads] = await Promise.all([
     Business.findById(userId).lean(),

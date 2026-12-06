@@ -55,6 +55,7 @@ import {Clients} from '../black/books/Clients';
 import {Reports} from '../black/books/Reports';
 import {GstReturns} from '../black/books/GstReturns';
 import {Itr} from '../black/books/Itr';
+import {Filings} from '../black/books/FileReturn';
 import {Invoices} from '../black/books/Invoices';
 import {Billing} from '../black/pro/Billing';
 import {ClientBar} from '../black/pro/ClientBar';
@@ -584,6 +585,13 @@ export function OrdersDashboard({product, section = 'overview'}) {
         <DashSection n={1} id="itr" label={blackBooks.itr.label} title={blackBooks.itr.title}>
           <ClientBar />
           <Itr key={books} />
+        </DashSection>
+      )}
+
+      {section === 'filings' && (
+        <DashSection n={1} id="filings" label={blackBooks.filing.label} title={blackBooks.filing.title}>
+          <ClientBar />
+          <Filings key={books} />
         </DashSection>
       )}
 

@@ -1,6 +1,6 @@
 // Black → Income tax: the year's sales from the person's books and the least income they may show under
-// presumptive taxation (blackItr.js), with the cash part they type in. The tax itself and the filing are our team's
-// (black-itr) or the portal's; filing straight through an ERI is Expected.
+// presumptive taxation (blackItr.js), with the cash part they type in, then the tax in both regimes (TaxCompute). The
+// filing is our team's (black-itr), the portal's, or through an ERI once its keys are set.
 import {useState} from 'react';
 import {PRESUMPTIVE, PRESUMPTIVE_CHECKED, financialYear, presumptive} from '@pirento/shared';
 import {Button} from '../../../components/ui/Button';
@@ -9,12 +9,14 @@ import {chip} from '../../../components/ui/chip';
 import {blackBooks} from '../../../data/site';
 import {useApi} from '../../../lib/api/useApi';
 import {Select, rs, toPaise} from './ui';
+import {TaxCompute} from './TaxCompute';
 import {years} from './Reports';
 
 const copy = blackBooks.itr;
 
 export function Itr() {
-  const [fy, setFy] = useState(financialYear(new Date()));
+  // Last year first: the one whose return is due.
+  const [fy, setFy] = useState(() => years()[1] ?? financialYear(new Date()));
   const [kind, setKind] = useState('business');
   const [cash, setCash] = useState('');
   const r = useApi(`/black/books/reports?fy=${fy}`);
@@ -68,6 +70,7 @@ export function Itr() {
           <li key={t}>{t}</li>
         ))}
       </ul>
+      {r.data && <TaxCompute key={fy + kind} fy={fy} business={p.within ? p.least : 0} presumptive={p.within} />}
       <section className="space-y-3 rounded-[18px] border border-rule p-5">
         <p className="font-medium">{copy.file.title}</p>
         <p className="text-sm text-muted">{copy.file.body}</p>
@@ -76,7 +79,6 @@ export function Itr() {
           <Button to="/checkout/talk-to-ca" variant="outline">
             {copy.file.ca}
           </Button>
-          <span className="text-sm text-muted">{copy.file.direct}</span>
         </div>
       </section>
       <p className="text-xs text-muted">{copy.caveat(PRESUMPTIVE_CHECKED)}</p>

@@ -4,6 +4,7 @@ import {createContext, useContext, useEffect, useRef, useState} from 'react';
 import {Link, NavLink, useLocation} from 'react-router-dom';
 import {
   ArrowLeftRight,
+  BadgeCheck,
   Award,
   BookOpen,
   Briefcase,
@@ -98,6 +99,7 @@ const SECTION_ICONS = {
   reports: ChartColumn,
   gst: FileCheck2,
   itr: IndianRupee,
+  filings: BadgeCheck,
   practice: BriefcaseBusiness,
   billing: ReceiptText,
   cases: Scale,

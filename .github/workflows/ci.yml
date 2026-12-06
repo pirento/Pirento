@@ -54,6 +54,10 @@ jobs:
           DIGIO_AADHAAR_TEMPLATE: TEST_AADHAAR # Aadhaar OTP for big Capital approvals
           INSURER_URL: http://127.0.0.1:4090/insurer # Capital's credit insurance
           INSURER_KEY: test
+          ERI_URL: http://127.0.0.1:4090/eri # Black: income tax returns
+          ERI_KEY: test
+          GSP_URL: http://127.0.0.1:4090/gsp # Black: GST returns
+          GSP_KEY: test
           # Vault linked accounts, death certificates and Blue Dart parcels against the same stand-in
           DIGIO_AA_URL: http://127.0.0.1:4090/fiu_api
           DIGIO_AA_TEMPLATE: TEST_TEMPLATE

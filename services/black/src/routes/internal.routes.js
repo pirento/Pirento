@@ -9,6 +9,7 @@ import {Client} from '../models/Client.js';
 import {Doc} from '../models/Doc.js';
 import {Invoice} from '../models/Invoice.js';
 import {Pro} from '../models/Pro.js';
+import {Filing} from '../models/Filing.js';
 import {ProBill} from '../models/ProBill.js';
 import {ProClient} from '../models/ProClient.js';
 import {ProMandate} from '../models/ProMandate.js';
@@ -34,6 +35,8 @@ async function dropBooks(userId) {
     Upload.deleteMany({userId}),
     Txn.deleteMany({userId}),
     Doc.deleteMany({userId, status: 'draft'}),
+    // A filed return is the department's record; Pirento's copy of it goes too.
+    Filing.deleteMany({owner: userId}),
     Doc.updateMany(
       {userId},
       {$set: {userId: 'forgotten', answers: {}, extra: [], signers: []}, $unset: {draft: 1, file: 1, by: 1}},
@@ -46,6 +49,8 @@ internalRoutes.post('/internal/forget', validate(z.object({userId: z.string().mi
   if (await Doc.exists({$or: [{userId}, {by: userId}], status: 'paying'}))
     throw conflict('DOC_PAYING', 'A Pirento Black document is being paid for. Try again in a minute.');
   // A professional's unpaid bill is money owed; it is paid (or written off by the team) before the account goes.
+  if (await Filing.exists({$or: [{owner: userId}, {userId}], status: 'paying'}))
+    throw conflict('FILING_PAYING', 'A return is being submitted. Try again in a minute.');
   if (await ProBill.exists({proId: userId, status: {$ne: 'paid'}}))
     throw conflict('PRO_BILL_UNPAID', 'A Pirento Black daily bill is unpaid. Pay it under Billing first.');
   await dropBooks(userId);
@@ -59,6 +64,7 @@ internalRoutes.post('/internal/forget', validate(z.object({userId: z.string().mi
     Usage.updateMany({proId: userId}, {$set: {proId: 'forgotten'}, $unset: {client: 1, note: 1, clientId: 1}}),
     ProBill.updateMany({proId: userId}, {$set: {proId: 'forgotten'}}),
     Doc.updateMany({by: userId}, {$unset: {by: 1}}),
+    Filing.updateMany({userId}, {$set: {userId: 'forgotten'}, $unset: {by: 1}}),
   ]);
   res.json({data: {forgotten: true}});
 });

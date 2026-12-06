@@ -1,11 +1,12 @@
 // Black → GST returns: one month's GSTR-1 and GSTR-3B figures counted from the person's own books, what still needs
-// their eye, the due dates, and the GSTR-1 JSON for the GST portal's offline tool. Pirento files nothing itself here:
-// the person uploads on the portal or books our team; filing straight through a GST Suvidha Provider is Expected.
+// their eye, the due dates, the GSTR-1 JSON for the GST portal's offline tool, and filing either return through a GST
+// Suvidha Provider (FileReturn) once its keys are set; or the person books our team.
 import {useState} from 'react';
 import {Button} from '../../../components/ui/Button';
 import {blackBooks} from '../../../data/site';
 import {saveFile} from '../../../lib/api/binary';
 import {useApi} from '../../../lib/api/useApi';
+import {FileReturn} from './FileReturn';
 import {Note, Select, rs, today} from './ui';
 
 const copy = blackBooks.gst;
@@ -126,12 +127,12 @@ export function GstReturns() {
         </>
       )}
 
+      <FileReturn key={month} kind="gst" period={month} gstin={d?.gstin} />
       <section className="space-y-3 rounded-[18px] border border-rule p-5">
         <p className="font-medium">{copy.file.title}</p>
         <p className="text-sm text-muted">{copy.file.body}</p>
         <div className="flex flex-wrap items-center gap-3">
           <Button to="/checkout/black-gst">{copy.file.team}</Button>
-          <span className="text-sm text-muted">{copy.file.direct}</span>
         </div>
       </section>
       <p className="text-xs text-muted">{copy.caveat}</p>

@@ -140,6 +140,7 @@ export const WALLET_SALES = [
   // The e-stamp on a document is a separate debit (black-stamp-), government duty, never invoiced.
   {prefix: 'black-doc-', key: 'black-docs', product: 'black', name: 'Pirento Black documents'},
   {prefix: 'black-pro-', key: 'black-pro', product: 'black', name: 'Pirento Black professionals’ daily bills'},
+  {prefix: 'black-file-', key: 'black-filings', product: 'black', name: 'Pirento Black returns filed'},
   {prefix: 'bid:', key: 'bharat-id', product: 'bharat-id', name: 'Bharat ID for Business API calls', monthly: true},
 ];
 
