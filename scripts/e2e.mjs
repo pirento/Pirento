@@ -5833,8 +5833,9 @@ let caHolder; // a CA with an issued Bharat ID, for Pirento Black's professional
   check('black: an invoice on the client’s books', inv.data?.number?.startsWith('ST/'), inv);
   check('black: own books untouched', (await call('/black/books/business', {token: pro})).data === null);
   check(
-    'black: another person cannot open those books',
-    (await call('/black/books/business', {token: user, headers: as})).error?.code === 'NOT_YOUR_CLIENT',
+    'black: someone who is not an approved professional cannot use Black',
+    (await call('/black/books/business', {token: user})).error?.code === 'NOT_PRO' &&
+      (await call('/black/books/business', {token: user, headers: as})).error?.code === 'NOT_PRO',
   );
   const today = (await call('/black/pro/me', {token: pro})).data?.today;
   check('black: the work is charged to today', today?.amount === 1000 && today.count === 1, today);
@@ -5880,20 +5881,28 @@ let caHolder; // a CA with an issued Bharat ID, for Pirento Black's professional
       const y = d.getUTCMonth() >= 3 ? d.getUTCFullYear() : d.getUTCFullYear() - 1;
       return `${String(y).slice(2)}-${String(y + 1).slice(2)}`;
     })();
-    let t = (
-      await call('/black/filings/itr', {method: 'POST', token: user, body: {pan: 'ABCPV1234K', dob: '1990-01-01', fy}})
+    const person = (
+      await call('/black/pro/clients', {
+        method: 'POST',
+        token: pro,
+        body: {name: 'Ravi Kumar', type: 'individual', pan: 'ABCPK1234L', services: ['itr']},
+      })
     ).data;
-    t = (await call(`/black/filings/${t?._id}/otp`, {method: 'POST', token: user, body: {otp: '123456'}})).data;
+    const forRavi = {token: pro, headers: {'x-black-client': person?._id}};
+    let t = (
+      await call('/black/filings/itr', {method: 'POST', ...forRavi, body: {pan: 'ABCPK1234L', dob: '1990-01-01', fy}})
+    ).data;
+    t = (await call(`/black/filings/${t?._id}/otp`, {method: 'POST', ...forRavi, body: {otp: '123456'}})).data;
     check('black: the department’s prefill comes back', t?.prefill?.salary === 90000000, t);
     t = (
       await call(`/black/filings/${t?._id}/submit`, {
         method: 'POST',
-        token: user,
+        ...forRavi,
         body: {input: t?.prefill, regime: 'new'},
       })
     ).data;
     check('black: income tax return submitted as ITR-1', t?.status === 'submitted' && t.summary?.form === 'ITR-1', t);
-    t = (await call(`/black/filings/${t?._id}/otp`, {method: 'POST', token: user, body: {otp: '123456'}})).data;
+    t = (await call(`/black/filings/${t?._id}/otp`, {method: 'POST', ...forRavi, body: {otp: '123456'}})).data;
     check('black: e-verified with an acknowledgement', t?.status === 'filed' && Boolean(t.ack), t);
   }
 }

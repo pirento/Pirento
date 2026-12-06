@@ -30,7 +30,7 @@ export const productNav = {
       ['How it works', '/black#how'],
       ['Questions', '/black#faq'],
     ],
-    cta: ['See services', '/black#services', 'Services'],
+    cta: ['Join as a professional', '/black/dashboard', 'Join'],
   },
   green: {
     links: [
@@ -343,24 +343,24 @@ export const productDashboards = {
     {id: 'make', label: 'Make a document', icon: 'make'},
     {id: 'cases', label: 'Court cases', icon: 'cases'},
   ]),
-  // Grouped in the sidebar: a CA, advocate or tax professional opens a client's card under Practice, then works on
-  // that client's books under Accounting and Returns (the ClientBar shows whose).
+  // Pirento Black is for CAs, advocates and tax professionals: their practice first, then the client's books, returns
+  // and papers they open from a client's card (the ClientBar shows whose), then our team and their account.
   black: [
-    {id: 'overview', label: 'Overview', icon: 'overview', group: 'Your work'},
-    {id: 'orders', label: 'My filings', icon: 'orders', group: 'Your work'},
-    {...DOCUMENTS, group: 'Your work'},
-    {id: 'studio', label: 'Make a document', icon: 'make', group: 'Your work'},
-    {id: 'invoices', label: 'Invoices', icon: 'invoices', group: 'Accounting'},
-    {id: 'bank', label: 'Bank and bills', icon: 'bank', group: 'Accounting'},
-    {id: 'clients', label: 'Customers', icon: 'clients', group: 'Accounting'},
-    {id: 'reports', label: 'Reports and audit', icon: 'reports', group: 'Accounting'},
+    {id: 'overview', label: 'Overview', icon: 'overview', group: 'Practice'},
+    {id: 'practice', label: 'Clients', icon: 'practice', group: 'Practice'},
+    {id: 'billing', label: 'Billing', icon: 'billing', group: 'Practice'},
+    {id: 'invoices', label: 'Invoices', icon: 'invoices', group: 'Client books'},
+    {id: 'bank', label: 'Bank and bills', icon: 'bank', group: 'Client books'},
+    {id: 'clients', label: 'Customers', icon: 'clients', group: 'Client books'},
+    {id: 'reports', label: 'Reports and audit', icon: 'reports', group: 'Client books'},
     {id: 'gst', label: 'GST returns', icon: 'gst', group: 'Returns'},
     {id: 'itr', label: 'Income tax', icon: 'itr', group: 'Returns'},
     {id: 'filings', label: 'Filings', icon: 'filings', group: 'Returns'},
-    {id: 'practice', label: 'Clients', icon: 'practice', group: 'Practice'},
-    {id: 'billing', label: 'Billing', icon: 'billing', group: 'Practice'},
+    {id: 'studio', label: 'Make a document', icon: 'make', group: 'Documents'},
+    {id: 'services', label: 'Book our team', icon: 'services', group: 'Our team'},
+    {id: 'orders', label: 'Team orders', icon: 'orders', group: 'Our team'},
+    {...DOCUMENTS, label: 'Order files', group: 'Our team'},
     {id: 'receipts', label: 'Receipts', icon: 'receipts', group: 'Account'},
-    {id: 'services', label: 'Services', icon: 'services', group: 'Account'},
     ...SHARED_SECTIONS.map((x) => ({...x, group: 'Account'})),
   ],
   green: ORDER_SECTIONS('My sponsorships', 'Plantation drives', [
@@ -897,7 +897,7 @@ export const appDashboards = {
             'legal',
             'Fill the checkout by chatting, review a contract, reply to a notice, ask about your order, read a document in your language.',
           ],
-          ['black', 'Explain a tax notice, list your filing dates and add them to your calendar.'],
+          ['black', 'Explain a client’s tax notice, list their filing dates and add them to your calendar.'],
           ['green', 'A report of your tree sponsorships, and a CSR section for your company.'],
           ['giftox', 'The right gift box for a budget, and the message to go with it.'],
           ['intern', 'Tasks set for you, a tutor in every lesson, mock interviews and a resume draft.'],
@@ -2502,16 +2502,17 @@ export const greenPlus = {
 // statement lines matched to them, and each client's statement of account.
 // Pirento Black for professionals (CA, advocate, tax professional) and the people who give them access.
 export const blackPro = {
+  join: {label: 'Join', title: 'For CAs, advocates / and tax professionals.'},
   practice: {label: 'Clients', title: 'Your clients. / Their books, returns and papers.'},
   billing: {label: 'Billing', title: 'Your daily bill. / Paid by itself.'},
   bharatId: {
     title: 'First, your own Bharat ID',
-    body: 'A CA, advocate or tax professional works for clients on Pirento Black with their own issued Bharat ID. Get it, then send your registration for our team to check; your account opens once both are done.',
+    body: 'Pirento Black is only for CAs, advocates and tax professionals, each with their own issued Bharat ID. Get it, then send your registration for our team to check; Black opens once both are done.',
     get: 'Get your Bharat ID',
   },
   apply: {
-    title: 'Are you a CA, advocate or tax professional?',
-    body: 'Keep your clients’ books, make their documents and prepare and file their returns from one account. Your Bharat ID is issued; our team checks your registration next.',
+    title: 'Join as a CA, advocate or tax professional',
+    body: 'Pirento Black is only for professionals. Put in your clients’ details, keep their books, make their documents and prepare and file their returns from one account. Your Bharat ID is issued; our team checks your registration next, and Black opens once it is approved.',
     kind: 'You are',
     name: 'Name as on your registration',
     firm: 'Firm (if any)',
@@ -2526,20 +2527,9 @@ export const blackPro = {
       paused: 'Paused by our team',
     },
   },
-  grant: {
-    title: 'Your CA or advocate',
-    body: 'Give a professional on Pirento Black access to your books here with their code. They work on your invoices, bills and returns; you can take it back at any time.',
-    code: 'Their code',
-    send: 'Give access',
-    given: (name) => `${name} can now work on your books.`,
-    none: 'Nobody has access to your books.',
-    take: 'Take back',
-  },
   clients: {
-    code: (c) => `Your code for clients: ${c}`,
-    codeNote: 'A client who has a Pirento account gives you access to their own books with it.',
     add: 'Add a client',
-    addNote: 'For a client without a Pirento account: their card here, their books kept by you.',
+    addNote: 'Their card here; their books, documents and returns are kept by you on Pirento Black.',
     editTitle: (n) => `Edit ${n}`,
     audit: 'Accounts are audited (the income tax return is due 31 October)',
     groups: {who: 'Who they are', reach: 'Where and how to reach them', work: 'What you do for them'},
@@ -2570,6 +2560,8 @@ export const blackPro = {
     search: 'Find a client',
   },
   due: {
+    label: 'Overview',
+    heading: 'Every client’s / returns due.',
     title: 'Returns due',
     body: 'From each client card: the latest GSTR-1 and GSTR-3B (the quarter under QRMP) and last year’s income tax return, with where each stands in that client’s books.',
     none: 'Nothing due. Choose GST filing or ITR filing on a client’s card to track it here.',
@@ -2591,9 +2583,9 @@ export const blackPro = {
   },
   bar: {
     working: (n) => `Working on ${n}’s books`,
-    own: 'Back to your own books',
+    own: 'Back to your firm’s own books',
     pick: 'Books of',
-    self: 'Your own',
+    self: 'Your firm (own books)',
     charged: 'Work here goes on your daily bill.',
     gone: 'You no longer have access to those books.',
   },

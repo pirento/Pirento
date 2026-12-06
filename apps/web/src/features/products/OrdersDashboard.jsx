@@ -59,7 +59,7 @@ import {Filings} from '../black/books/FileReturn';
 import {Invoices} from '../black/books/Invoices';
 import {Billing} from '../black/pro/Billing';
 import {ClientBar} from '../black/pro/ClientBar';
-import {Practice} from '../black/pro/Practice';
+import {Practice, PracticeOverview} from '../black/pro/Practice';
 import {useWorkingOn} from '../black/pro/working';
 import {MonthlyTrees} from '../green/plus/MonthlyTrees';
 import {Teams} from '../green/plus/Teams';
@@ -338,6 +338,9 @@ function Waiting({toPay, details, replies, base}) {
 export function OrdersDashboard({product, section = 'overview'}) {
   const books = useWorkingOn()?.id ?? 'own';
   const {redirect, user} = useSignedIn();
+  const black = product.slug === 'black';
+  // Pirento Black is for approved professionals: until then every section but Receipts shows how to join.
+  const proMe = useApi(black && user ? '/black/pro/me' : null);
   const orders = useApi(user ? '/orders' : null);
   const wallet = useApi(user ? '/wallet' : null);
   const [filter, setFilter] = useState('open');
@@ -349,6 +352,8 @@ export function OrdersDashboard({product, section = 'overview'}) {
   if (redirect) return redirect;
   if (!current) return <Navigate to={`/${product.slug}/dashboard`} replace />;
   if (!user) return <div className="min-h-dvh" />;
+  if (black && !proMe.data) return <div className="min-h-dvh" />;
+  const shut = black && proMe.data.pro?.status !== 'approved' && section !== 'receipts';
 
   const mine = orders.data?.filter((o) => o.product === product.slug) ?? [];
   const toPay = mine.filter((o) => o.status === 'pending_payment');
@@ -378,7 +383,7 @@ export function OrdersDashboard({product, section = 'overview'}) {
             }
             className="mt-5 text-[clamp(2.25rem,4.4vw,3.75rem)] leading-[1.02] break-words"
           />
-          {section === 'overview' && (
+          {section === 'overview' && !black && (
             <p className="body mt-4" aria-live="polite">
               {!orders.data
                 ? 'Loading your orders…'
@@ -398,7 +403,19 @@ export function OrdersDashboard({product, section = 'overview'}) {
         </div>
       </header>
 
-      {section === 'overview' && (
+      {shut && (
+        <DashSection n={1} id="join" label={blackPro.join.label} title={blackPro.join.title}>
+          <Practice />
+        </DashSection>
+      )}
+
+      {!shut && black && section === 'overview' && (
+        <DashSection n={1} id="due" label={blackPro.due.label} title={blackPro.due.heading}>
+          <PracticeOverview />
+        </DashSection>
+      )}
+
+      {!shut && section === 'overview' && !black && (
         <>
           <DashSection n={++n} id="glance" label={copy.glance.label} title={copy.glance.title}>
             <StatsRow
@@ -453,7 +470,7 @@ export function OrdersDashboard({product, section = 'overview'}) {
         </>
       )}
 
-      {section === 'orders' && (
+      {!shut && section === 'orders' && (
         <DashSection
           n={1}
           id="orders"
@@ -486,177 +503,177 @@ export function OrdersDashboard({product, section = 'overview'}) {
         </DashSection>
       )}
 
-      {section === 'documents' && (
+      {!shut && section === 'documents' && (
         <DashSection n={1} id="documents" label={copy.documents.label} title={copy.documents.title}>
           <p className="body -mt-2 mb-8">{copy.documents.intro}</p>
           <Documents product={product} mine={mine} />
         </DashSection>
       )}
 
-      {section === 'consultations' && (
+      {!shut && section === 'consultations' && (
         <DashSection n={1} id="consultations" label={copy.consultations.label} title={copy.consultations.title}>
           <p className="body -mt-2 mb-8">{copy.consultations.intro}</p>
           <Consultations mine={mine} orders={orders} browse={browse} product={product} />
         </DashSection>
       )}
 
-      {section === 'make' && (
+      {!shut && section === 'make' && (
         <DashSection n={1} id="make" label={legalDesk.make.label} title={legalDesk.make.title}>
           <p className="body -mt-2 mb-8">{legalDesk.make.intro}</p>
           <MakeDocument />
         </DashSection>
       )}
 
-      {section === 'cases' && (
+      {!shut && section === 'cases' && (
         <DashSection n={1} id="cases" label={legalDesk.cases.label} title={legalDesk.cases.title}>
           <p className="body -mt-2 mb-8">{legalDesk.cases.intro}</p>
           <CourtCases />
         </DashSection>
       )}
 
-      {section === 'portfolio' && (
+      {!shut && section === 'portfolio' && (
         <DashSection n={1} id="portfolio" label={green.portfolio.label} title={green.portfolio.title}>
           <Portfolio mine={mine} loading={!orders.data} />
         </DashSection>
       )}
 
-      {section === 'certificates' && (
+      {!shut && section === 'certificates' && (
         <DashSection n={1} id="certificates" label={green.certificate.label} title={green.certificate.title}>
           <Certificates mine={mine} loading={!orders.data} />
         </DashSection>
       )}
 
-      {section === 'market' && (
+      {!shut && section === 'market' && (
         <DashSection n={1} id="market" label={green.market.label} title={green.market.title}>
           <Market />
         </DashSection>
       )}
 
-      {section === 'trees' && (
+      {!shut && section === 'trees' && (
         <DashSection n={1} id="trees" label={green.trees.label} title={green.trees.title}>
           <p className="body -mt-2 mb-8">{green.trees.intro}</p>
           <GreenTrees mine={mine} loading={!orders.data} />
         </DashSection>
       )}
 
-      {section === 'studio' && (
+      {!shut && section === 'studio' && (
         <DashSection n={1} id="studio" label={blackStudio.label} title={blackStudio.title}>
           <ClientBar />
           <DocStudio key={books} />
         </DashSection>
       )}
 
-      {section === 'invoices' && (
+      {!shut && section === 'invoices' && (
         <DashSection n={1} id="invoices" label={blackBooks.invoices.label} title={blackBooks.invoices.title}>
           <ClientBar />
           <Invoices key={books} />
         </DashSection>
       )}
 
-      {section === 'bank' && (
+      {!shut && section === 'bank' && (
         <DashSection n={1} id="bank" label={blackBooks.bank.label} title={blackBooks.bank.title}>
           <ClientBar />
           <BankFiles key={books} />
         </DashSection>
       )}
 
-      {section === 'clients' && (
+      {!shut && section === 'clients' && (
         <DashSection n={1} id="clients" label={blackBooks.clients.label} title={blackBooks.clients.title}>
           <ClientBar />
           <Clients key={books} />
         </DashSection>
       )}
 
-      {section === 'reports' && (
+      {!shut && section === 'reports' && (
         <DashSection n={1} id="reports" label={blackBooks.reports.label} title={blackBooks.reports.title}>
           <ClientBar />
           <Reports key={books} />
         </DashSection>
       )}
 
-      {section === 'gst' && (
+      {!shut && section === 'gst' && (
         <DashSection n={1} id="gst" label={blackBooks.gst.label} title={blackBooks.gst.title}>
           <ClientBar />
           <GstReturns key={books} />
         </DashSection>
       )}
 
-      {section === 'itr' && (
+      {!shut && section === 'itr' && (
         <DashSection n={1} id="itr" label={blackBooks.itr.label} title={blackBooks.itr.title}>
           <ClientBar />
           <Itr key={books} />
         </DashSection>
       )}
 
-      {section === 'filings' && (
+      {!shut && section === 'filings' && (
         <DashSection n={1} id="filings" label={blackBooks.filing.label} title={blackBooks.filing.title}>
           <ClientBar />
           <Filings key={books} />
         </DashSection>
       )}
 
-      {section === 'practice' && (
+      {!shut && section === 'practice' && (
         <DashSection n={1} id="practice" label={blackPro.practice.label} title={blackPro.practice.title}>
           <Practice />
         </DashSection>
       )}
 
-      {section === 'billing' && (
+      {!shut && section === 'billing' && (
         <DashSection n={1} id="billing" label={blackPro.billing.label} title={blackPro.billing.title}>
           <Billing />
         </DashSection>
       )}
 
-      {section === 'monthly' && (
+      {!shut && section === 'monthly' && (
         <DashSection n={1} id="monthly" label={greenPlus.monthly.label} title={greenPlus.monthly.title}>
           <MonthlyTrees />
         </DashSection>
       )}
 
-      {section === 'events' && (
+      {!shut && section === 'events' && (
         <DashSection n={1} id="events" label={greenPlus.events.label} title={greenPlus.events.title}>
           <Events />
         </DashSection>
       )}
 
-      {section === 'teams' && (
+      {!shut && section === 'teams' && (
         <DashSection n={1} id="teams" label={greenPlus.teams.label} title={greenPlus.teams.title}>
           <Teams />
         </DashSection>
       )}
 
-      {section === 'bulk' && (
+      {!shut && section === 'bulk' && (
         <DashSection n={1} id="bulk" label={giftoxCopy.bulk.label} title={giftoxCopy.bulk.title}>
           <p className="body -mt-2 mb-8">{giftoxCopy.bulk.intro}</p>
           <BulkSend />
         </DashSection>
       )}
 
-      {section === 'build' && (
+      {!shut && section === 'build' && (
         <DashSection n={1} id="build" label={giftoxCopy.build.label} title={giftoxCopy.build.title}>
           <BuildBox />
         </DashSection>
       )}
 
-      {section === 'dates' && (
+      {!shut && section === 'dates' && (
         <DashSection n={1} id="dates" label={giftoxCopy.dates.label} title={giftoxCopy.dates.title}>
           <GiftDates />
         </DashSection>
       )}
 
-      {section === 'business' && (
+      {!shut && section === 'business' && (
         <DashSection n={1} id="business" label={giftoxCopy.business.label} title={giftoxCopy.business.title}>
           <ForCompanies />
         </DashSection>
       )}
 
-      {section === 'receipts' && (
+      {!shut && section === 'receipts' && (
         <DashSection n={1} id="receipts" label="Receipts" title="Every payment, / ready to print.">
           <ReceiptList orders={orders.data && mine} />
         </DashSection>
       )}
 
-      {section === 'services' && (
+      {!shut && section === 'services' && (
         <DashSection
           n={1}
           id="services"

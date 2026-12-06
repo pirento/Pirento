@@ -1,6 +1,6 @@
-// Professionals working for clients: which books a request acts on, and charging their work to the day's bill.
-// A professional sends x-black-client: <ProClient id>; every book, document and report route then reads and writes
-// that client's books (req.owner) instead of their own, and charged work goes on the professional's daily bill.
+// Pirento Black is for approved professionals only (CAs, advocates, tax professionals): which books a request acts on,
+// and charging their work to the day's bill. A professional sends x-black-client: <ProClient id>; every book, document
+// and report route then reads and writes that client's books (req.owner); without it, their own firm's books.
 import {ApiError, indiaDay, isId} from '@pirento/shared/server';
 import {Pro} from '../models/Pro.js';
 import {ProClient} from '../models/ProClient.js';
@@ -10,13 +10,19 @@ import {readSettings} from '../models/Settings.js';
 
 /** Sets req.owner (whose books) and, when acting for a client, req.pro and req.client. */
 export async function actAs(req, _res, next) {
+  const pro = await Pro.findOne({_id: req.user.sub, status: 'approved'}).lean();
+  if (!pro)
+    throw new ApiError(
+      403,
+      'NOT_PRO',
+      'Pirento Black is for CAs, advocates and tax professionals our team has approved. Apply under Black → Clients.',
+    );
   req.owner = req.user.sub;
   req.pro = null;
   req.client = null;
   const id = req.get('x-black-client');
   if (!id) return next();
-  const pro = await Pro.findOne({_id: req.user.sub, status: 'approved'}).lean();
-  const client = pro && isId(id) && (await ProClient.findOne({_id: id, proId: pro._id, status: 'active'}).lean());
+  const client = isId(id) && (await ProClient.findOne({_id: id, proId: pro._id, status: 'active'}).lean());
   if (!client) throw new ApiError(403, 'NOT_YOUR_CLIENT', 'You no longer have access to this client’s books');
   req.owner = client.owner;
   req.pro = pro;

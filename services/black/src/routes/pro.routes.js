@@ -1,6 +1,6 @@
-// Pirento Black for professionals and the people they work for. A CA, advocate or tax professional asks to work for
-// clients (our team checks the registration), then makes client accounts or is given access by a person to their own
-// books with the professional's code. Charged work becomes one bill a day, paid from the wallet or the bank (eNACH).
+// Pirento Black's professionals: a CA, advocate or tax professional with an issued Bharat ID asks to join (our team
+// checks the registration), then keeps a card per client and works on that client's books, documents and returns.
+// Charged work becomes one bill a day, paid from the wallet or the bank (eNACH).
 import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import {Router} from 'express';
@@ -30,9 +30,8 @@ import {
 } from '@pirento/shared/server';
 import {config, mandateOn} from '../config.js';
 import {createMandate, mandateStatus} from '../lib/digio.js';
-import {accessNews, proRequest} from '../lib/notices.js';
+import {proRequest} from '../lib/notices.js';
 import {collectBill} from '../lib/proBills.js';
-import {Business} from '../models/Business.js';
 import {Pro} from '../models/Pro.js';
 import {ProBill} from '../models/ProBill.js';
 import {ProClient} from '../models/ProClient.js';
@@ -65,23 +64,17 @@ async function approved(req) {
   return pro;
 }
 
-/** Everything the Professionals and Billing pages show, for a professional or for a person. */
+/** Everything the Clients and Billing pages show: the professional's standing, and once approved their clients. */
 proRoutes.get('/pro/me', async (req, res) => {
   const me = req.user.sub;
-  const [pro, grants, s, bharatId] = await Promise.all([
+  const [pro, s, bharatId] = await Promise.all([
     Pro.findById(me).lean(),
-    ProClient.find({owner: me, via: 'granted', status: 'active'}).lean(),
     readSettings(),
     hasBharatId(me).catch(() => null), // unknown when identity does not answer; apply checks again
   ]);
-  const givenTo = await Pro.find(
-    {_id: {$in: grants.map((g) => g.proId)}},
-    {name: 1, kind: 1, firm: 1, regNo: 1},
-  ).lean();
   const data = {
     pro,
     bharatId,
-    givenTo,
     workPrices: s.workPrices ?? {},
     proLimit: s.proLimit ?? null,
     mandateOn: mandateOn(),
@@ -232,39 +225,6 @@ proRoutes.put('/pro/clients/:id', validate(clientBody), async (req, res) => {
 proRoutes.delete('/pro/clients/:id', async (req, res) => {
   const c = await ownClient(req);
   await ProClient.updateOne({_id: c._id}, {$set: {status: 'ended'}});
-  res.json({data: {ended: true}});
-});
-
-/** A person gives a professional access to their own books with the professional's code. */
-proRoutes.post(
-  '/pro/grant',
-  validate(z.object({code: z.string().trim().toUpperCase().max(12), name: text(160)})),
-  async (req, res) => {
-    const pro = await Pro.findOne({code: req.body.code, status: 'approved'}).lean();
-    if (!pro) throw notFound('No professional has this code. Check it with them.');
-    if (pro._id === req.user.sub) throw badInput('That is your own code');
-    const business = await Business.findById(req.user.sub, {name: 1, gstin: 1}).lean();
-    const name = req.body.name || business?.name || req.user.email || 'A Pirento customer';
-    await ProClient.findOneAndUpdate(
-      {proId: pro._id, owner: req.user.sub},
-      {
-        $set: {status: 'active', name, gstin: business?.gstin},
-        $setOnInsert: {via: 'granted', email: req.user.email},
-      },
-      {upsert: true},
-    );
-    accessNews(pro._id, name, 'Gave you access to their books');
-    res.json({data: {name: pro.name, kind: pro.kind}});
-  },
-);
-
-proRoutes.delete('/pro/grant/:proId', async (req, res) => {
-  const ended = await ProClient.findOneAndUpdate(
-    {proId: req.params.proId, owner: req.user.sub, via: 'granted', status: 'active'},
-    {$set: {status: 'ended'}},
-  );
-  if (!ended) throw notFound('This professional has no access to your books');
-  accessNews(ended.proId, ended.name, 'Took back access to their books');
   res.json({data: {ended: true}});
 });
 

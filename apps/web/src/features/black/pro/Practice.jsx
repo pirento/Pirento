@@ -1,7 +1,7 @@
-// Black → Clients. A person gives their CA or advocate access to their books by the professional's code (and
-// takes it back); a CA, advocate or tax professional with an issued Bharat ID asks our team to check them, then keeps a
-// card per client (details and the services they give) and opens any client's books to work on them (workOn), charged
-// to their daily bill.
+// Black → Clients and Overview, for CAs, advocates and tax professionals. Someone with an issued Bharat ID asks our
+// team to check their registration (until then every Black page shows this); once approved they keep a card per
+// client (details and the services they give), see each client's returns due, and open any client's books to work on
+// them (workOn), charged to their daily bill.
 import {useState} from 'react';
 import {Link, useNavigate} from 'react-router-dom';
 import {CLIENT_SERVICES, CLIENT_TYPES, DUE_CHECKED, GST_FREQUENCY, PRO_KINDS, STATE_NAMES} from '@pirento/shared';
@@ -83,63 +83,6 @@ function Apply({pro, onDone}) {
       </Button>
       <Note note={note} />
     </form>
-  );
-}
-
-function Grant({givenTo, onDone}) {
-  const [code, setCode] = useState('');
-  const [note, setNote] = useState('');
-  const send = useSend(setNote);
-  return (
-    <section className="space-y-4">
-      <p className="eyebrow">{copy.grant.title}</p>
-      <p className="text-sm text-muted">{copy.grant.body}</p>
-      <ul className="border-t border-rule">
-        {givenTo.length === 0 && <li className="py-3 text-sm text-muted">{copy.grant.none}</li>}
-        {givenTo.map((p) => (
-          <li key={p._id} className="flex flex-wrap items-center justify-between gap-3 border-b border-rule py-3">
-            <span className="min-w-0 text-sm">
-              <span className="block font-medium">{p.name}</span>
-              <span className="block text-muted">
-                {PRO_KINDS[p.kind]?.label} · {p.regNo}
-                {p.firm && ` · ${p.firm}`}
-              </span>
-            </span>
-            <button
-              type="button"
-              className="text-sm underline underline-offset-4"
-              onClick={async () => {
-                if (await send(`/black/pro/grant/${p._id}`, {method: 'DELETE'})) onDone();
-              }}
-            >
-              {copy.grant.take}
-            </button>
-          </li>
-        ))}
-      </ul>
-      <form
-        className="flex flex-wrap items-end gap-3"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          const ok = await send('/black/pro/grant', {method: 'POST', body: {code}}, (r) => copy.grant.given(r.name));
-          if (ok) (setCode(''), onDone());
-        }}
-      >
-        <div className="w-full max-w-[14rem]">
-          <Field
-            label={copy.grant.code}
-            required
-            maxLength={12}
-            value={code}
-            onChange={(e) => setCode(e.target.value.toUpperCase())}
-          />
-        </div>
-        <Button type="submit" variant="outline" icon={null}>
-          {copy.grant.send}
-        </Button>
-      </form>
-      <Note note={note} />
-    </section>
   );
 }
 
@@ -525,11 +468,6 @@ export function Practice() {
     <div className="space-y-12">
       {pro?.status === 'approved' ? (
         <>
-          <section className="space-y-2 rounded-[18px] border border-rule p-5">
-            <p className="text-lg font-medium tabular-nums">{copy.clients.code(pro.code)}</p>
-            <p className="text-sm text-muted">{copy.clients.codeNote}</p>
-          </section>
-          <DueTracker key={d.clients.map((c) => c.updatedAt).join()} />
           <ClientList clients={d.clients} onDone={r.reload} />
           <ClientForm onDone={r.reload} />
         </>
@@ -551,7 +489,11 @@ export function Practice() {
       ) : (
         <Apply pro={pro} onDone={r.reload} />
       )}
-      <Grant givenTo={d.givenTo} onDone={r.reload} />
     </div>
   );
+}
+
+/** Black → Overview: every client's returns due, with what is waiting in their books. */
+export function PracticeOverview() {
+  return <DueTracker />;
 }

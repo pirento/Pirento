@@ -55,21 +55,41 @@ const SITE = {
     ],
   },
   black: {
-    pill: 'Filing season open',
+    pill: 'Professionals only',
     steps: [
-      {title: 'Choose the filing', body: 'GST, ITR, TDS, accounting or documents, each with a fixed price.'},
-      signIn,
-      {title: 'Share your details', body: 'Tell us who you are filing for and when it is due.'},
-      {title: 'Track and verify', body: 'Follow the work in your dashboard; finished work gets a BLK- code.'},
+      {
+        title: 'Get your Bharat ID',
+        body: 'Every professional on Pirento Black works under their own issued Bharat ID.',
+      },
+      {
+        title: 'Send your registration',
+        body: 'Your ICAI membership, Bar Council enrolment or tax practitioner number; our team checks it.',
+      },
+      {
+        title: 'Add your clients',
+        body: 'A card per client: PAN, GSTIN, address, GST frequency and the services you give them.',
+      },
+      {
+        title: 'Do the work, file the returns',
+        body: 'Their books, documents and returns, with every client’s due dates in one list. Work is billed to you once a day.',
+      },
     ],
     faq: [
       {
-        q: 'Do you file with GSTN automatically?',
-        a: 'No. Our team prepares and files the work; there is no automatic GSTN filing.',
+        q: 'Who can use Pirento Black?',
+        a: 'Only CAs, advocates and tax professionals our team has approved, each with their own issued Bharat ID. It is not a self-service app for taxpayers.',
+      },
+      {
+        q: 'Whose data goes in?',
+        a: 'Your clients’. You put in each client’s details, invoices, bills and bank statements, and you answer to them for it.',
+      },
+      {
+        q: 'Does it file with the GST portal and the income tax department?',
+        a: 'Through a GSP and an ERI with the OTPs from the portal, once those providers are connected; until then you file on the portal and mark the return filed here with its acknowledgement.',
       },
       {
         q: 'Are drafts ready to use as they are?',
-        a: 'Drafts need review by a qualified person before you rely on them.',
+        a: 'No. Pirento AI drafts from the answers you give; you check every document and figure before you rely on it.',
       },
     ],
   },
@@ -394,22 +414,25 @@ export const PRODUCTS = [
     slug: 'black',
     name: 'Pirento Black',
     short: 'Black',
-    quote: 'Document and filing workflows.',
+    quote: 'For CAs, advocates and tax professionals.',
     overview:
-      'Make documents in their Indian format with Pirento AI, keep GST invoices and bank statements in one place, and have our team file GST, ITR and TDS at a fixed price.',
+      'The workspace for CAs, advocates and tax professionals: put in your clients’ details, keep their books, make their documents and prepare and file their returns, with every client’s due dates in one list.',
     highlights: [
       {
-        title: 'Make a document',
-        body: 'Rent agreements, affidavits, letters and more, laid out in the usual Indian format, with e-stamp and Aadhaar eSign through Digio and a PB- code anyone can check.',
+        title: 'Your clients in one place',
+        body: 'A card per client with PAN, GSTIN and the services you give, and their GSTR-1, GSTR-3B and income tax return due dates in one list.',
       },
       {
-        title: 'Invoices and books',
-        body: 'GST invoices to your clients, purchase bills and bank statements read for you, and receipts matched to invoices.',
+        title: 'Their books and returns',
+        body: 'GST invoices, purchase bills and bank statements read for you, profit and loss, GSTR-1 and GSTR-3B from the books, and the income tax worked in both regimes.',
       },
-      {title: 'Tax filing', body: 'GST, ITR and TDS filed by our team, with the price shown before you start.'},
+      {
+        title: 'Their documents',
+        body: 'Agreements, affidavits, notices and letters in the usual Indian format, with e-stamp and Aadhaar eSign through Digio and your “Drafted by” line.',
+      },
     ],
     caveat:
-      'Pirento AI writes from your answers; no lawyer or CA checks a document unless you book our team. Filing on the GST and income tax portals is done by our team, not automatically.',
+      'Only for professionals our team has approved. Pirento AI drafts from your answers; you check every document and figure. Filing through a GSP and an ERI runs once those providers are connected.',
     status: 'now',
   },
   {

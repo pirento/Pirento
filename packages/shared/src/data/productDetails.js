@@ -24,16 +24,19 @@ export const PRODUCT_DETAILS = {
   black: {
     more: [
       {
-        title: 'Due dates in one place',
-        body: 'Tell us when the filing is due at checkout; it is on the order from day one.',
+        title: 'Every due date in one list',
+        body: 'GSTR-1, GSTR-3B and the income tax return of each client, late ones first.',
       },
-      {title: 'Paid once', body: 'Pay from your wallet or by card and UPI; the price never changes after you order.'},
-      {title: 'Done by people', body: 'Our team prepares and files the work. Nothing is filed automatically.'},
+      {
+        title: 'One bill a day',
+        body: 'Work for clients adds up through the day and is taken from your wallet, or your bank through auto-pay.',
+      },
+      {title: 'Your name on the paper', body: 'Documents you make end with your “Drafted by” line and registration.'},
     ],
     audience: [
-      {title: 'Salaried people', body: 'Your ITR filed by someone who checks it first.'},
-      {title: 'Traders and shops', body: 'Monthly and quarterly GST returns and TDS, at a fixed price.'},
-      {title: 'Growing companies', body: 'Bookkeeping and business documents without a full-time accountant.'},
+      {title: 'Chartered accountants', body: 'Clients’ books, GST returns and income tax in one place.'},
+      {title: 'Advocates', body: 'Agreements, affidavits and legal notices drafted in the usual Indian format.'},
+      {title: 'Tax professionals', body: 'GST and income tax work for many clients, with their due dates tracked.'},
     ],
     related: ['legal', 'capital', 'vault'],
   },

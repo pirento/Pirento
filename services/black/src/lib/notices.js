@@ -41,17 +41,6 @@ export const proNews = (pro, big, note) =>
     link: '/black/dashboard/practice',
   });
 
-/** A person gave a professional access to their books, or took it back. */
-export const accessNews = (proId, name, big) =>
-  notify(proId, {
-    event: 'black.pro',
-    brand: 'Pirento Black',
-    label: name,
-    big,
-    note: 'Open Client accounts in Pirento Black.',
-    link: '/black/dashboard/practice',
-  });
-
 export const proRequest = (pro) =>
   notifyStaff('black', {
     event: 'staff.black-pro',
