@@ -69,6 +69,7 @@ import {
   FileSpreadsheet,
   ChartColumn,
   FileCheck2,
+  IndianRupee,
 } from 'lucide-react';
 import {PirentoLogo, SiteLogo, hasLogo} from './PirentoLogo';
 import {CommandPalette, openCommandPalette} from './CommandPalette';
@@ -94,6 +95,7 @@ const SECTION_ICONS = {
   clients: Users,
   reports: ChartColumn,
   gst: FileCheck2,
+  itr: IndianRupee,
   cases: Scale,
   trees: Sprout,
   market: LineChart,

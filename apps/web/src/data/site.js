@@ -351,6 +351,7 @@ export const productDashboards = {
     {id: 'clients', label: 'Clients', icon: 'clients'},
     {id: 'reports', label: 'Reports', icon: 'reports'},
     {id: 'gst', label: 'GST returns', icon: 'gst'},
+    {id: 'itr', label: 'Income tax', icon: 'itr'},
   ]),
   green: ORDER_SECTIONS('My sponsorships', 'Plantation drives', [
     {id: 'portfolio', label: 'Portfolio', icon: 'portfolio'},
@@ -2648,6 +2649,46 @@ export const blackBooks = {
       direct: 'Filing from Pirento in one click: Expected',
     },
     caveat: 'These are figures from your books, not a filed return. Pirento has not sent anything to the GST portal.',
+  },
+  itr: {
+    label: 'Income tax',
+    title: 'Your income tax. / From your books.',
+    intro:
+      'For a small business or professional on presumptive income: your year’s sales from the books here and the least income you may show. Our team, or a CA, works out the tax and files.',
+    year: 'Financial year',
+    fy: (fy) => `FY 20${fy.slice(0, 2)}-${fy.slice(3)}`,
+    kind: 'You are',
+    kinds: {
+      business: 'A business (trading, shop, services)',
+      profession: 'A professional (doctor, lawyer, CA, designer …)',
+    },
+    cash: 'Of that, received in cash (₹)',
+    receipts: 'Sales in your books',
+    receiptsNote: 'Before GST, from invoices and sales copies',
+    digital: 'Received by bank or UPI',
+    rates: (r) =>
+      r.cashRate === r.digitalRate
+        ? `${r.digitalRate}% of all receipts`
+        : `${r.digitalRate}% of these, ${r.cashRate}% of cash`,
+    least: 'Least income to show',
+    leastNote: (s) => `Presumptive income under ${s} (Section 58 from tax year 2026-27)`,
+    within: (limit) => `Within the ${limit} limit for presumptive income.`,
+    over: (limit) =>
+      `Above the ${limit} limit: presumptive income is not open to you this year; books and possibly a tax audit apply. Talk to a CA.`,
+    points: [
+      'You may show more income than this, never less unless your books are audited.',
+      'The higher limit holds only while cash is at most 5% of what you received.',
+      'Salary, rent, interest and capital gains are added apart, and the return also asks for deductions you choose.',
+    ],
+    file: {
+      title: 'File it',
+      body: 'Book our team to work out the tax in both regimes and file your return, or talk to a CA first.',
+      team: 'Book ITR filing',
+      ca: 'Talk to a CA',
+      direct: 'Filing from Pirento through the tax department: Expected',
+    },
+    caveat: (d) =>
+      `Rules as Pirento last checked them on ${d}. These are figures to check, not a filed return or tax advice.`,
   },
   clients: {
     label: 'Clients',

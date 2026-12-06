@@ -188,3 +188,4 @@ export * from './data/blackFormats.js';
 export * from './data/blackReports.js';
 export * from './data/blackGst.js';
 export {GIFT_BOXES} from './data/giftBoxes.js';
+export * from './data/blackItr.js';

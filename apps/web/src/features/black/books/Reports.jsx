@@ -15,7 +15,7 @@ const gst = (x) => x.cgst + x.sgst + x.igst;
 const monthName = (ym) =>
   new Date(`${ym}-01T00:00:00Z`).toLocaleDateString('en-IN', {month: 'short', year: 'numeric', timeZone: 'UTC'});
 
-function years() {
+export function years() {
   const now = financialYear(new Date());
   const start = 2000 + Number(now.slice(0, 2));
   return [0, 1, 2].map((i) => `${String(start - i).slice(2)}-${String(start - i + 1).slice(2)}`);
