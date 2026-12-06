@@ -52,6 +52,7 @@ import {DocStudio} from '../black/DocStudio';
 import {BankFiles} from '../black/books/BankFiles';
 import {Clients} from '../black/books/Clients';
 import {Reports} from '../black/books/Reports';
+import {GstReturns} from '../black/books/GstReturns';
 import {Invoices} from '../black/books/Invoices';
 import {MonthlyTrees} from '../green/plus/MonthlyTrees';
 import {Teams} from '../green/plus/Teams';
@@ -557,6 +558,12 @@ export function OrdersDashboard({product, section = 'overview'}) {
       {section === 'reports' && (
         <DashSection n={1} id="reports" label={blackBooks.reports.label} title={blackBooks.reports.title}>
           <Reports />
+        </DashSection>
+      )}
+
+      {section === 'gst' && (
+        <DashSection n={1} id="gst" label={blackBooks.gst.label} title={blackBooks.gst.title}>
+          <GstReturns />
         </DashSection>
       )}
 

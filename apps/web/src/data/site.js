@@ -350,6 +350,7 @@ export const productDashboards = {
     {id: 'bank', label: 'Bank and bills', icon: 'bank'},
     {id: 'clients', label: 'Clients', icon: 'clients'},
     {id: 'reports', label: 'Reports', icon: 'reports'},
+    {id: 'gst', label: 'GST returns', icon: 'gst'},
   ]),
   green: ORDER_SECTIONS('My sponsorships', 'Plantation drives', [
     {id: 'portfolio', label: 'Portfolio', icon: 'portfolio'},
@@ -2618,6 +2619,35 @@ export const blackBooks = {
       `From ${c.invoices} invoice${c.invoices === 1 ? '' : 's'}, ${c.sales} sales cop${c.sales === 1 ? 'y' : 'ies'}, ${c.purchases} purchase bill${c.purchases === 1 ? '' : 's'} and ${c.bankLines} bank line${c.bankLines === 1 ? '' : 's'}.`,
     caveat:
       'These are figures to check, not a filed return. An invoice made here and also uploaded as a sales copy counts twice: keep each sale in one place.',
+  },
+  gst: {
+    label: 'GST returns',
+    title: 'Your GST month. / Ready to file.',
+    intro:
+      'GSTR-1 and GSTR-3B figures for one month, counted from your books here. Check them, then upload on the GST portal or let our team file.',
+    month: 'Return month',
+    due: (r1, r3b) => `For a monthly filer: GSTR-1 is due by ${r1}, GSTR-3B by ${r3b}.`,
+    empty: 'Nothing in this month yet. Make invoices, or upload or import your sales and purchase bills.',
+    problems: 'Needs your eye',
+    gstr1: 'GSTR-1: sales',
+    b2b: 'To registered buyers (B2B)',
+    b2cs: 'To buyers without GSTIN (B2C small)',
+    counts: (n, tax) => `${n} invoice${n === 1 ? '' : 's'} · GST ${tax}`,
+    json: 'Download GSTR-1 JSON',
+    jsonNote:
+      'Open the file in the GST portal’s offline tool and check it before you upload. B2C large sales, HSN summary and documents issued are entered on the portal.',
+    gstr3b: 'GSTR-3B: tax to pay',
+    cols: ['', 'IGST', 'CGST', 'SGST'],
+    rows: {outward: 'Tax on sales (3.1 a)', itc: 'Input tax credit (4 A 5)', net: 'Out less in'},
+    netNote:
+      'Before the set-off order, credit carried forward, reverse charge and late fees, which the portal works out. Credit counts only when the seller has filed it in your GSTR-2B.',
+    file: {
+      title: 'File it',
+      body: 'Upload the JSON yourself on the GST portal, or book our team to check your books and file both returns for you.',
+      team: 'Book GST filing',
+      direct: 'Filing from Pirento in one click: Expected',
+    },
+    caveat: 'These are figures from your books, not a filed return. Pirento has not sent anything to the GST portal.',
   },
   clients: {
     label: 'Clients',

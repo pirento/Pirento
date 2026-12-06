@@ -2,7 +2,7 @@
 // and the list with what has come in against each. An invoice opens to print (?invoice=<id>).
 import {useState} from 'react';
 import {useSearchParams} from 'react-router-dom';
-import {STATE_NAMES, invoiceTotals} from '@pirento/shared';
+import {GST_RATES, STATE_NAMES, invoiceTotals} from '@pirento/shared';
 import {Button} from '../../../components/ui/Button';
 import {Field} from '../../../components/ui/Field';
 import {blackBooks} from '../../../data/site';
@@ -13,7 +13,7 @@ import {InvoiceView} from './InvoiceView';
 import {Note, Select, rs, toPaise, today} from './ui';
 
 const copy = blackBooks.invoices;
-const GST = [0, 0.25, 3, 5, 12, 18, 28];
+const GST = GST_RATES;
 
 function BusinessForm({business, onSaved}) {
   const [f, setF] = useState({name: '', gstin: '', state: '', address: '', prefix: 'INV', ...business});

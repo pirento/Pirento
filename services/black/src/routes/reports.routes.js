@@ -3,9 +3,20 @@
 // from billing software as CSV. Only their own records.
 import {Router} from 'express';
 import {z} from 'zod';
-import {REGISTER_SOURCES, ageing, financialYear, fyMonths, parseRegisterCsv, yearReport} from '@pirento/shared';
+import {
+  REGISTER_SOURCES,
+  ageing,
+  financialYear,
+  fyMonths,
+  gstDue,
+  gstr1,
+  gstr3b,
+  parseRegisterCsv,
+  yearReport,
+} from '@pirento/shared';
 import {badInput, indiaDay, validate} from '@pirento/shared/server';
 import {openItems} from '../lib/books.js';
+import {Business} from '../models/Business.js';
 import {Invoice} from '../models/Invoice.js';
 import {Txn} from '../models/Txn.js';
 import {Upload} from '../models/Upload.js';
@@ -131,3 +142,50 @@ reportRoutes.post(
     res.json({data: {added: fresh.length, skipped: rows.length - fresh.length}});
   },
 );
+
+// ── GST returns ──
+
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/** One month's GSTR-1 and GSTR-3B from the books, with what still needs the person's eye. */
+async function gstMonth(userId, month) {
+  if (!MONTH.test(month ?? '')) throw badInput('Give the month as 2026-05');
+  const [business, invoices, uploads] = await Promise.all([
+    Business.findById(userId).lean(),
+    Invoice.find(
+      {userId, status: 'issued', date: {$regex: `^${month}`}},
+      {number: 1, date: 1, client: 1, lines: 1, totals: 1},
+    ).lean(),
+    Upload.find(
+      {userId, kind: {$in: ['sale', 'purchase']}, status: 'read', 'bill.date': {$regex: `^${month}`}},
+      {kind: 1, bill: 1},
+    ).lean(),
+  ]);
+  const sales = uploads.filter((u) => u.kind === 'sale').map((u) => u.bill);
+  const r1 = gstr1({gstin: business?.gstin, month, invoices, sales});
+  const year = yearReport(financialYear(new Date(`${month}-15T00:00:00Z`)), [
+    ...invoices.map((i) => ({side: 'out', date: i.date, ...i.totals})),
+    ...uploads.map((u) => ({side: u.kind === 'sale' ? 'out' : 'in', ...u.bill})),
+  ]);
+  return {
+    month,
+    gstin: business?.gstin ?? null,
+    due: gstDue(month),
+    gstr1: r1,
+    gstr3b: gstr3b(year.months.find((m) => m.month === month)),
+  };
+}
+
+reportRoutes.get('/books/gst', async (req, res) => {
+  const g = await gstMonth(req.user.sub, req.query.month);
+  res.json({data: {...g, gstr1: {summary: g.gstr1.summary, problems: g.gstr1.problems}}});
+});
+
+reportRoutes.get('/books/gst/gstr1.json', async (req, res) => {
+  const g = await gstMonth(req.user.sub, req.query.month);
+  res.set({
+    'content-type': 'application/json',
+    'content-disposition': `attachment; filename="GSTR1_${g.gstr1.json.fp}.json"`,
+  });
+  res.send(JSON.stringify(g.gstr1.json));
+});

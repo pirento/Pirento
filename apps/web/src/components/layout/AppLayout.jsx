@@ -68,6 +68,7 @@ import {
   Send,
   FileSpreadsheet,
   ChartColumn,
+  FileCheck2,
 } from 'lucide-react';
 import {PirentoLogo, SiteLogo, hasLogo} from './PirentoLogo';
 import {CommandPalette, openCommandPalette} from './CommandPalette';
@@ -92,6 +93,7 @@ const SECTION_ICONS = {
   bank: Landmark,
   clients: Users,
   reports: ChartColumn,
+  gst: FileCheck2,
   cases: Scale,
   trees: Sprout,
   market: LineChart,

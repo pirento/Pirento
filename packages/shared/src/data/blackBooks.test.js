@@ -20,7 +20,7 @@ test('invoice totals split tax within a state and across states', () => {
   const other = invoiceTotals(lines, false).totals;
   assert.equal(other.igst, 3_60_017);
   assert.equal(other.total, same.total);
-  assert.equal(lineProblem({desc: 'x', qty: 1, rate: 100, gst: 7}), 'GST rate must be 0, 0.25, 3, 5, 12, 18 or 28');
+  assert.equal(lineProblem({desc: 'x', qty: 1, rate: 100, gst: 7}), 'GST rate must be 0, 0.25, 3, 5, 12, 18, 28 or 40');
   assert.equal(lineProblem({desc: 'x', qty: 1, rate: 100, gst: 18, hsn: '998314'}), null);
 });
 

@@ -25,7 +25,7 @@ export function lineProblem(l) {
   if (l.hsn && !/^\d{4,8}$/.test(l.hsn)) return 'HSN or SAC is 4 to 8 digits';
   if (!(l.qty > 0 && l.qty <= 1e6)) return 'Quantity must be above 0';
   if (!money(l.rate)) return 'Give each line a rate';
-  if (![0, 0.25, 3, 5, 12, 18, 28].includes(l.gst)) return 'GST rate must be 0, 0.25, 3, 5, 12, 18 or 28';
+  if (![0, 0.25, 3, 5, 12, 18, 28, 40].includes(l.gst)) return 'GST rate must be 0, 0.25, 3, 5, 12, 18, 28 or 40';
   return null;
 }
 
