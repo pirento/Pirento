@@ -99,8 +99,9 @@ export const giftFields = (product, answers = {}) =>
     : {};
 
 /** Whether a paid gift order may make its parcels now: any logo approved, and the date's booking day reached. */
+// By step, not by the object: a hydrated order shows an unset nested `branding` as an empty object.
 export const shipReady = (order, now = new Date()) =>
-  (!order.branding || order.branding.step === 'approved') && (!order.shipFrom || new Date(order.shipFrom) <= now);
+  (!order.branding?.step || order.branding.step === 'approved') && (!order.shipFrom || new Date(order.shipFrom) <= now);
 
 /** The questions an order to many people asks once for all of them. */
 export const bulkQuestions = (service) =>

@@ -66,7 +66,9 @@ export function giftQuestions(slug, {bulk = false} = {}) {
       help: 'Leave it empty to send it as soon as it is packed. We aim for the date; the courier decides the day.',
     },
     {id: 'tellThem', label: 'Text them that a gift is coming?', options: TELL_THEM, optional: true},
-    ...(BRANDABLE.includes(slug) ? [{id: 'branding', label: 'Put your logo on it?', options: ['Yes', 'No']}] : []),
+    ...(BRANDABLE.includes(slug)
+      ? [{id: 'branding', label: 'Put your logo on it?', options: ['Yes', 'No'], optional: true}]
+      : []),
   ];
 }
 
