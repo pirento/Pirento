@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {BLACK_DOCS, answerProblem, blackDoc, signersOf} from './black.js';
-import {FORMATS, fieldsOf, fixedBody, layoutDoc, monthsBetween} from './blackFormats.js';
+import {FORMATS, STEP_MAX, fieldsOf, fixedBody, layoutDoc, monthsBetween, stepsOf} from './blackFormats.js';
 
 const filled = (t) =>
   Object.fromEntries(
@@ -79,4 +79,49 @@ test('witnesses with a mobile sign too; optional answers may stay empty', () => 
   assert.equal(answerProblem({label: 'PAN', pan: true, optional: true}, ''), null);
   assert.equal(answerProblem({label: 'PAN', pan: true}, 'abc'), 'PAN: a PAN like ABCDE1234F');
   assert.equal(answerProblem({label: 'Rel', choice: ['S/o']}, 'X/o'), 'Rel: pick one of the choices');
+});
+
+test('every form comes in steps of at most seven questions, each question once', () => {
+  for (const t of BLACK_DOCS) {
+    const all = [...fieldsOf(t), {id: 'aiAsked', label: 'Something Pirento AI asked'}];
+    const steps = stepsOf(t, all);
+    assert.ok(
+      steps.every((s) => s.questions.length >= 1 && s.questions.length <= STEP_MAX),
+      t.id,
+    );
+    assert.deepEqual(steps.flatMap((s) => s.questions.map((q) => q.id)).sort(), all.map((q) => q.id).sort(), t.id);
+    assert.equal(steps.at(-1).ai, true);
+    assert.equal(steps[0].title, t.parties[0].role, `${t.id} starts with its first party`);
+  }
+  const titles = stepsOf(blackDoc('rent-agreement')).map((s) => s.title);
+  assert.deepEqual(titles, ['Owner', 'Tenant', 'The home', 'Rent and term', 'House rules', 'Where it is signed']);
+});
+
+test('a GST letter names the officer and the signatory accepts', () => {
+  const t = blackDoc('gst-authorisation');
+  const text = layoutDoc(t, {signatoryName: 'Ravi', gstOffice: 'Ward 12'}, ['Body'], null)
+    .map((b) => b.t ?? JSON.stringify(b.who))
+    .join(' ');
+  assert.match(text, /Jurisdictional GST Officer[\s\S]*Ward 12/);
+  assert.match(text, /ACCEPTANCE/);
+  assert.match(text, /I, Ravi, hereby accept/);
+  assert.deepEqual(
+    signersOf(t, {ownerName: 'A', signatoryName: 'Ravi'}).map((x) => x.role),
+    ['Proprietor or director', 'Authorised signatory'],
+  );
+});
+
+test('cash rent above ₹5,000 leaves room for the revenue stamp', () => {
+  const t = blackDoc('rent-receipt');
+  const has = (a) => layoutDoc(t, a, [], null).some((b) => b.k === 'box');
+  assert.ok(has({mode: 'cash', rent: '12000'}));
+  assert.ok(!has({mode: 'UPI', rent: '12000'}));
+  assert.ok(!has({mode: 'cash', rent: '4000'}));
+});
+
+test('answers in another script are refused, so the paper never prints "?"', () => {
+  const q = {id: 'ownerName', label: 'Owner’s full name'};
+  assert.equal(answerProblem(q, 'Ramesh Gupta'), null);
+  assert.equal(answerProblem({...q, long: true}, 'Flat 4, “Sai” Apartments\n₹18,000 — paid'), null);
+  assert.match(answerProblem(q, 'रमेश गुप्ता'), /English letters/);
 });

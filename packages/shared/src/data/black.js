@@ -5,15 +5,30 @@
 import {witnessSigners} from './blackFormats.js';
 
 // ── Documents ──
-// `fields` are the questions always asked first; Pirento AI asks the rest from what the person says. `parties` are
-// who signs with Aadhaar eSign (their name and mobile field ids). `stamp`: usually made on stamp paper, so an e-stamp
-// of the state's value is attached (admin sets the values; Pirento never guesses a duty).
+// `fields` are the template's own questions, one fact each, in `group`s that become the steps of the form (a party's
+// details come from the format, see stepsOf). `parties` are who signs with Aadhaar eSign (their name and mobile field
+// ids). `stamp`: usually made on stamp paper, so an e-stamp of the state's value is attached (admin sets the values;
+// Pirento never guesses a duty).
 const who = (p, label) => [
   {id: `${p}Name`, label: `${label}’s full name (as on PAN)`},
   {id: `${p}Mobile`, label: `${label}’s mobile (for Aadhaar eSign)`, mobile: true},
 ];
-const ADDRESS = {id: 'address', label: 'Address of the property or premises', long: true};
-const STATE = {id: 'state', label: 'State', state: true};
+const g = (group, fields) => fields.map((f) => ({...f, group}));
+const STATE = {id: 'state', label: 'State the document is made in', state: true};
+const PREMISES = (what = 'property') => ({id: 'address', label: `Full address of the ${what}`, long: true});
+const START = {id: 'startDate', label: 'Starts on', date: true};
+const MONTHS_FOR = {id: 'months', label: 'For how many months (11 is usual)', number: true};
+const RENT = {id: 'rent', label: 'Monthly rent (₹)', number: true};
+const DEPOSIT = {id: 'deposit', label: 'Security deposit (₹)', number: true};
+const DUE_DAY = {id: 'dueDay', label: 'Rent is paid by which day of the month', number: true};
+const NOTICE = {id: 'noticeMonths', label: 'Notice to end it (months)', number: true};
+const LOCK_IN = {id: 'lockInMonths', label: 'Lock-in period (months)', number: true, optional: true};
+const RAISE = {id: 'raisePct', label: 'Rent increase on renewal (%)', number: true, optional: true};
+const COURT = {id: 'court', label: 'City whose courts settle disputes'};
+const PURPOSE = {id: 'purpose', label: 'Where it will be submitted (office, bank, college)'};
+const COMPANY = {id: 'company', label: 'Company or business name'};
+const EMPLOYEE = {id: 'employee', label: 'Employee’s full name'};
+const DESIGNATION = {id: 'designation', label: 'Employee’s designation'};
 
 export const BLACK_DOCS = [
   {
@@ -30,9 +45,20 @@ export const BLACK_DOCS = [
     fields: [
       ...who('owner', 'Owner'),
       ...who('tenant', 'Tenant'),
-      ADDRESS,
-      STATE,
-      {id: 'rent', label: 'Monthly rent (₹)', number: true},
+      ...g('The home', [
+        PREMISES('home let'),
+        STATE,
+        {id: 'furnishing', label: 'Furnishing', choice: ['Unfurnished', 'Semi-furnished', 'Fully furnished']},
+        {id: 'occupants', label: 'Who will live there', choice: ['Family', 'Bachelors', 'Company lease']},
+      ]),
+      ...g('Rent and term', [START, MONTHS_FOR, RENT, DUE_DAY, DEPOSIT, RAISE]),
+      ...g('House rules', [
+        NOTICE,
+        LOCK_IN,
+        {id: 'bills', label: 'Electricity and water bills are paid by', choice: ['Tenant', 'Owner']},
+        {id: 'maintenance', label: 'Society maintenance is paid by', choice: ['Owner', 'Tenant', 'No maintenance']},
+        {id: 'pets', label: 'Pets allowed', choice: ['No', 'Yes']},
+      ]),
     ],
   },
   {
@@ -46,7 +72,26 @@ export const BLACK_DOCS = [
       {role: 'Lessor', p: 'lessor'},
       {role: 'Lessee', p: 'lessee'},
     ],
-    fields: [...who('lessor', 'Lessor'), ...who('lessee', 'Lessee'), ADDRESS, STATE],
+    fields: [
+      ...who('lessor', 'Lessor'),
+      ...who('lessee', 'Lessee'),
+      ...g('The premises', [
+        PREMISES('shop or office'),
+        STATE,
+        {id: 'area', label: 'Area (sq ft)', number: true, optional: true},
+        {id: 'use', label: 'Used as (shop, office, godown …)'},
+      ]),
+      ...g('Rent and term', [
+        START,
+        MONTHS_FOR,
+        RENT,
+        {id: 'gstOnRent', label: 'GST on the rent', choice: ['Not charged', 'Charged extra', 'Included']},
+        DUE_DAY,
+        DEPOSIT,
+        RAISE,
+      ]),
+      ...g('Rules', [NOTICE, LOCK_IN, COURT]),
+    ],
   },
   {
     id: 'affidavit',
@@ -56,7 +101,10 @@ export const BLACK_DOCS = [
     keywords: 'affidavit declaration sworn statement halafnama',
     stamp: true,
     parties: [{role: 'Deponent', p: 'deponent'}],
-    fields: [...who('deponent', 'Deponent'), STATE, {id: 'statement', label: 'What you declare', long: true}],
+    fields: [
+      ...who('deponent', 'Deponent'),
+      ...g('What you swear', [STATE, PURPOSE, {id: 'statement', label: 'What you declare, in your words', long: true}]),
+    ],
   },
   {
     id: 'name-change-affidavit',
@@ -68,9 +116,14 @@ export const BLACK_DOCS = [
     parties: [{role: 'Deponent', p: 'deponent'}],
     fields: [
       ...who('deponent', 'Deponent'),
-      STATE,
-      {id: 'oldName', label: 'Old name'},
-      {id: 'newName', label: 'New name'},
+      ...g('The name', [
+        STATE,
+        {id: 'oldName', label: 'Old name, exactly as written before'},
+        {id: 'newName', label: 'New name'},
+        {id: 'reason', label: 'Why it changed', choice: ['Marriage', 'Spelling correction', 'Personal choice']},
+        {id: 'oldIn', label: 'Documents that carry the old name', optional: true},
+        PURPOSE,
+      ]),
     ],
   },
   {
@@ -81,7 +134,15 @@ export const BLACK_DOCS = [
     keywords: 'address proof residence declaration',
     stamp: true,
     parties: [{role: 'Deponent', p: 'deponent'}],
-    fields: [...who('deponent', 'Deponent'), STATE],
+    fields: [
+      ...who('deponent', 'Deponent'),
+      ...g('The address', [
+        STATE,
+        {id: 'since', label: 'Living there since', date: true},
+        {id: 'holding', label: 'The home is', choice: ['Owned by me', 'Rented', 'My family’s']},
+        PURPOSE,
+      ]),
+    ],
   },
   {
     id: 'gap-affidavit',
@@ -91,7 +152,17 @@ export const BLACK_DOCS = [
     keywords: 'gap year study education college admission',
     stamp: true,
     parties: [{role: 'Deponent', p: 'deponent'}],
-    fields: [...who('deponent', 'Deponent'), STATE, {id: 'gap', label: 'Gap from and to, and why', long: true}],
+    fields: [
+      ...who('deponent', 'Deponent'),
+      ...g('The gap', [
+        STATE,
+        {id: 'lastPassed', label: 'Last exam passed, and the year'},
+        {id: 'gapFrom', label: 'Gap from', month: true},
+        {id: 'gapTo', label: 'Gap to', month: true},
+        {id: 'gapReason', label: 'What you did in the gap, and why', long: true},
+        {id: 'course', label: 'Course or college you are applying to'},
+      ]),
+    ],
   },
   {
     id: 'indemnity-bond',
@@ -101,7 +172,18 @@ export const BLACK_DOCS = [
     keywords: 'indemnity bond lost document duplicate',
     stamp: true,
     parties: [{role: 'Indemnifier', p: 'indemnifier'}],
-    fields: [...who('indemnifier', 'Indemnifier'), STATE, {id: 'purpose', label: 'What it is for', long: true}],
+    fields: [
+      ...who('indemnifier', 'Indemnifier'),
+      ...g('What it covers', [
+        STATE,
+        {id: 'item', label: 'Document lost or being replaced (share certificate, FD receipt …)'},
+        {id: 'itemNo', label: 'Its number'},
+        {id: 'issuer', label: 'Issued by (bank, company, office)'},
+        {id: 'lostOn', label: 'Lost on', date: true, optional: true},
+        {id: 'fir', label: 'Police complaint or FIR number', optional: true},
+        {id: 'value', label: 'Value covered (₹)', number: true, optional: true},
+      ]),
+    ],
   },
   {
     id: 'partnership-deed',
@@ -115,11 +197,23 @@ export const BLACK_DOCS = [
       {role: 'Partner 2', p: 'partner2'},
     ],
     fields: [
-      {id: 'firmName', label: 'Firm name'},
       ...who('partner1', 'First partner'),
       ...who('partner2', 'Second partner'),
-      ADDRESS,
-      STATE,
+      ...g('The firm', [
+        {id: 'firmName', label: 'Firm name'},
+        {id: 'business', label: 'Business the firm does'},
+        PREMISES('firm’s place of business'),
+        STATE,
+        {id: 'startDate', label: 'Partnership starts on', date: true},
+      ]),
+      ...g('Money and shares', [
+        {id: 'capital1', label: 'First partner’s capital (₹)', number: true},
+        {id: 'capital2', label: 'Second partner’s capital (₹)', number: true},
+        {id: 'share1', label: 'First partner’s share of profit and loss (%)', number: true},
+        {id: 'share2', label: 'Second partner’s share of profit and loss (%)', number: true},
+        {id: 'bank', label: 'Bank account operated by', choice: ['Either partner', 'Both partners jointly']},
+        COURT,
+      ]),
     ],
   },
   {
@@ -133,7 +227,18 @@ export const BLACK_DOCS = [
       {role: 'Discloser', p: 'discloser'},
       {role: 'Recipient', p: 'recipient'},
     ],
-    fields: [...who('discloser', 'Discloser'), ...who('recipient', 'Recipient'), STATE],
+    fields: [
+      ...who('discloser', 'Discloser'),
+      ...who('recipient', 'Recipient'),
+      ...g('What is kept secret', [
+        STATE,
+        {id: 'reason', label: 'Why the information is shared (the project or talks)'},
+        {id: 'kind', label: 'Who shares', choice: ['Only the Discloser (one way)', 'Both sides (mutual)']},
+        START,
+        {id: 'years', label: 'Kept secret for how many years', number: true},
+        COURT,
+      ]),
+    ],
   },
   {
     id: 'service-agreement',
@@ -146,7 +251,28 @@ export const BLACK_DOCS = [
       {role: 'Client', p: 'client'},
       {role: 'Service provider', p: 'provider'},
     ],
-    fields: [...who('client', 'Client'), ...who('provider', 'Service provider'), STATE],
+    fields: [
+      ...who('client', 'Client'),
+      ...who('provider', 'Service provider'),
+      ...g('The work', [
+        STATE,
+        {id: 'work', label: 'The work to be done', long: true},
+        START,
+        {id: 'endDate', label: 'Ends on', date: true, optional: true},
+        {id: 'owner', label: 'Who owns what is made', choice: ['Client, once paid', 'Service provider']},
+      ]),
+      ...g('Payment', [
+        {id: 'fee', label: 'Fee (₹)', number: true},
+        {
+          id: 'payTerms',
+          label: 'Paid',
+          choice: ['Once, on delivery', 'Monthly', 'In milestones', 'Half before, half after'],
+        },
+        {id: 'payDays', label: 'Invoices paid within (days)', number: true},
+        {id: 'noticeDays', label: 'Notice to end it (days)', number: true},
+        COURT,
+      ]),
+    ],
   },
   {
     id: 'loan-agreement',
@@ -162,8 +288,19 @@ export const BLACK_DOCS = [
     fields: [
       ...who('lender', 'Lender'),
       ...who('borrower', 'Borrower'),
-      STATE,
-      {id: 'amount', label: 'Amount (₹)', number: true},
+      ...g('The loan', [
+        STATE,
+        {id: 'amount', label: 'Amount lent (₹)', number: true},
+        {id: 'givenOn', label: 'Given on', date: true},
+        {id: 'mode', label: 'Given by', choice: ['Bank transfer', 'UPI', 'Cheque', 'Cash']},
+        {id: 'interest', label: 'Interest a year (%; 0 for none)', number: true},
+      ]),
+      ...g('Paying it back', [
+        {id: 'repay', label: 'Paid back', choice: ['In one payment', 'In monthly instalments']},
+        {id: 'repayBy', label: 'Fully paid back by', date: true},
+        {id: 'instalment', label: 'Monthly instalment (₹), if in instalments', number: true, optional: true},
+        COURT,
+      ]),
     ],
   },
   {
@@ -180,8 +317,20 @@ export const BLACK_DOCS = [
     fields: [
       ...who('seller', 'Seller'),
       ...who('buyer', 'Buyer'),
-      STATE,
-      {id: 'vehicle', label: 'Vehicle and registration number'},
+      ...g('The vehicle', [
+        {id: 'vehicle', label: 'Make and model'},
+        {id: 'regNo', label: 'Registration number'},
+        {id: 'engineNo', label: 'Engine number'},
+        {id: 'chassisNo', label: 'Chassis number'},
+        {id: 'year', label: 'Year of manufacture', number: true},
+      ]),
+      ...g('The sale', [
+        STATE,
+        {id: 'price', label: 'Sale price (₹)', number: true},
+        {id: 'mode', label: 'Paid by', choice: ['Bank transfer', 'UPI', 'Cheque', 'Cash']},
+        {id: 'handover', label: 'Handed over on', date: true},
+        {id: 'rcBy', label: 'RC transfer (Form 29 and 30) filed by', choice: ['Buyer', 'Seller']},
+      ]),
     ],
   },
   {
@@ -198,8 +347,12 @@ export const BLACK_DOCS = [
     fields: [
       ...who('principal', 'Principal'),
       ...who('attorney', 'Attorney'),
-      STATE,
-      {id: 'acts', label: 'What the attorney may do', long: true},
+      ...g('The powers', [
+        STATE,
+        {id: 'matter', label: 'The matter it is for (a property, a bank account, a case …)'},
+        {id: 'acts', label: 'What the attorney may do', long: true},
+        {id: 'until', label: 'Valid until', date: true, optional: true},
+      ]),
     ],
   },
   {
@@ -207,30 +360,54 @@ export const BLACK_DOCS = [
     format: 'letter',
     letter: {
       from: 'business',
-      to: 'The Proper Officer,\nGoods and Services Tax Department',
-      subject: 'Authorisation of authorised signatory',
+      to: 'The Jurisdictional GST Officer,\nGoods and Services Tax Department',
+      office: 'gstOffice',
+      subject: 'Letter of authorisation of authorised signatory',
+      accept: 'signatory',
     },
     title: 'GST authorised signatory letter',
     category: 'GST',
     keywords: 'gst authorised signatory authorisation letter registration',
     stamp: false,
-    parties: [{role: 'Proprietor or director', p: 'owner'}],
+    parties: [
+      {role: 'Proprietor or director', p: 'owner'},
+      {role: 'Authorised signatory', p: 'signatory'},
+    ],
     fields: [
-      {id: 'business', label: 'Business name'},
-      ...who('owner', 'Proprietor or director'),
-      {id: 'signatory', label: 'Authorised signatory’s name'},
+      ...who('owner', 'Proprietor, partner or director'),
+      ...who('signatory', 'Authorised signatory'),
+      ...g('The business', [
+        {id: 'business', label: 'Legal name of the business'},
+        {id: 'constitution', label: 'Business type', choice: ['Proprietorship', 'Partnership', 'Company', 'LLP']},
+        {id: 'gstin', label: 'GSTIN, if already registered', optional: true},
+        {id: 'gstOffice', label: 'GST ward, circle or range', optional: true},
+        {id: 'signatoryRole', label: 'Authorised signatory’s designation'},
+        {id: 'signatoryPan', label: 'Authorised signatory’s PAN', pan: true},
+      ]),
     ],
   },
   {
     id: 'gst-noc',
     format: 'letter',
-    letter: {to: 'Whomsoever it may concern', subject: 'No objection certificate for use of premises'},
+    letter: {
+      to: 'The Jurisdictional GST Officer,\nGoods and Services Tax Department',
+      subject: 'No objection certificate for use of premises',
+    },
     title: 'NOC from property owner for GST',
     category: 'GST',
     keywords: 'noc no objection gst registration premises owner consent',
     stamp: false,
     parties: [{role: 'Owner', p: 'owner'}],
-    fields: [...who('owner', 'Property owner'), {id: 'business', label: 'Business using the premises'}, ADDRESS],
+    fields: [
+      ...who('owner', 'Property owner'),
+      ...g('The premises', [
+        {id: 'business', label: 'Business using the premises'},
+        {id: 'user', label: 'Name of the person running it'},
+        PREMISES('premises'),
+        {id: 'basis', label: 'The premises are', choice: ['Let on rent', 'Given free of rent']},
+        {id: 'relation', label: 'Your relation to them, if family', optional: true},
+      ]),
+    ],
   },
   {
     id: 'board-resolution',
@@ -241,9 +418,21 @@ export const BLACK_DOCS = [
     stamp: false,
     parties: [{role: 'Director', p: 'director'}],
     fields: [
-      {id: 'company', label: 'Company name and CIN'},
       ...who('director', 'Director signing'),
-      {id: 'resolution', label: 'What the board resolves', long: true},
+      ...g('The company', [
+        {id: 'company', label: 'Company name'},
+        {id: 'cin', label: 'CIN'},
+        {id: 'office', label: 'Registered office address', long: true},
+      ]),
+      ...g('The resolution', [
+        {
+          id: 'about',
+          label: 'What it is about',
+          choice: ['Open a bank account', 'Authorised signatory', 'GST or other registration', 'Other'],
+        },
+        {id: 'resolution', label: 'What the board resolves, in your words', long: true},
+        {id: 'authorised', label: 'Who is authorised (name and designation)', optional: true},
+      ]),
     ],
   },
   {
@@ -256,10 +445,20 @@ export const BLACK_DOCS = [
     stamp: false,
     parties: [{role: 'Employer', p: 'employer'}],
     fields: [
-      {id: 'company', label: 'Company name'},
       ...who('employer', 'Person signing for the company'),
-      {id: 'employee', label: 'Employee’s full name'},
-      {id: 'role', label: 'Role'},
+      ...g('The job', [
+        COMPANY,
+        EMPLOYEE,
+        {id: 'role', label: 'Role'},
+        {id: 'location', label: 'Work location'},
+        {id: 'joinOn', label: 'Joining date', date: true},
+      ]),
+      ...g('Pay and terms', [
+        {id: 'ctc', label: 'Pay a year, CTC (₹)', number: true},
+        {id: 'probation', label: 'Probation (months)', number: true},
+        {id: 'noticeDays', label: 'Notice period (days)', number: true},
+        {id: 'acceptBy', label: 'Accept the offer by', date: true},
+      ]),
     ],
   },
   {
@@ -272,9 +471,15 @@ export const BLACK_DOCS = [
     stamp: false,
     parties: [{role: 'Employer', p: 'employer'}],
     fields: [
-      {id: 'company', label: 'Company name'},
       ...who('employer', 'Person signing for the company'),
-      {id: 'employee', label: 'Employee’s full name'},
+      ...g('The employee', [
+        COMPANY,
+        EMPLOYEE,
+        DESIGNATION,
+        {id: 'fromDate', label: 'Worked from', date: true},
+        {id: 'toDate', label: 'Last working day', date: true},
+        {id: 'relieved', label: 'Also a relieving letter', choice: ['Yes', 'No']},
+      ]),
     ],
   },
   {
@@ -287,9 +492,16 @@ export const BLACK_DOCS = [
     stamp: false,
     parties: [{role: 'Employer', p: 'employer'}],
     fields: [
-      {id: 'company', label: 'Company name'},
       ...who('employer', 'Person signing for the company'),
-      {id: 'employee', label: 'Employee’s full name'},
+      ...g('The employee', [
+        COMPANY,
+        EMPLOYEE,
+        DESIGNATION,
+        {id: 'joinOn', label: 'Working here since', date: true},
+        {id: 'gross', label: 'Monthly gross salary (₹)', number: true},
+        {id: 'net', label: 'Monthly take-home salary (₹)', number: true, optional: true},
+        PURPOSE,
+      ]),
     ],
   },
   {
@@ -302,9 +514,7 @@ export const BLACK_DOCS = [
     parties: [{role: 'Landlord', p: 'landlord'}],
     fields: [
       ...who('landlord', 'Landlord'),
-      {id: 'tenant', label: 'Tenant’s full name'},
-      ADDRESS,
-      {id: 'rent', label: 'Monthly rent (₹)', number: true},
+      ...g('The rent', [{id: 'tenant', label: 'Tenant’s full name'}, PREMISES('home rented'), RENT]),
     ],
   },
   {
@@ -315,7 +525,16 @@ export const BLACK_DOCS = [
     keywords: 'income declaration self certificate annual income',
     stamp: false,
     parties: [{role: 'Declarant', p: 'declarant'}],
-    fields: [...who('declarant', 'Declarant'), {id: 'income', label: 'Yearly income (₹)', number: true}],
+    fields: [
+      ...who('declarant', 'Declarant'),
+      ...g('The income', [
+        {id: 'fy', label: 'Financial year (e.g. 2025-26)'},
+        {id: 'income', label: 'Total income that year (₹)', number: true},
+        {id: 'sources', label: 'Where it comes from (salary, farming, shop …)'},
+        {id: 'occupation', label: 'Your occupation'},
+        PURPOSE,
+      ]),
+    ],
   },
 ];
 
@@ -351,6 +570,9 @@ export function answerProblem(field, raw) {
   if (field.pan && !/^[A-Z]{5}\d{4}[A-Z]$/.test(v)) return `${field.label}: a PAN like ABCDE1234F`;
   if (field.din && !/^\d{8}$/.test(v)) return `${field.label}: 8 digits`;
   if (v.length > (field.long ? 1000 : 160)) return `${field.label} is too long`;
+  // The paper prints in English with a Latin font, so other scripts would come out as '?'.
+  // shortcut: English only, add an embedded Devanagari font with shaping when Hindi documents are offered.
+  if (/[^\x20-\x7e\xa0-\xff\n₹‘’“”–—]/.test(v)) return `${field.label}: write it in English letters, as on PAN`;
   if (field.mobile && !/^[6-9]\d{9}$/.test(v)) return `${field.label}: a 10-digit mobile`;
   if (field.number && !(Number(v.replace(/,/g, '')) >= 0)) return `${field.label}: a number`;
   return null;

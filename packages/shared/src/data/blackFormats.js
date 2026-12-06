@@ -20,13 +20,14 @@ const WITNESSES = [1, 2].flatMap((n) => [
     optional: true,
   },
 ]);
-const person = (p) => [REL(p), RELATIVE(p), HOME(p)];
+const PAN = (p) => ({id: `${p}Pan`, label: 'PAN (optional)', pan: true, optional: true});
+const person = (p) => [REL(p), RELATIVE(p), HOME(p), PAN(p)];
 
 const ORDINAL = ['first', 'second', 'third', 'fourth'];
 const blank = '__________';
 const val = (a, id) => String(a?.[id] ?? '').trim() || blank;
 const intro = (a, p) =>
-  `${val(a, `${p}Name`)}, ${a?.[`${p}Rel`] || 'S/o / D/o / W/o'} ${val(a, `${p}Relative`)}, residing at ${val(a, `${p}Address`)}`;
+  `${val(a, `${p}Name`)}, ${a?.[`${p}Rel`] || 'S/o / D/o / W/o'} ${val(a, `${p}Relative`)}, residing at ${val(a, `${p}Address`)}${a?.[`${p}Pan`] ? `, holding PAN ${a[`${p}Pan`]}` : ''}`;
 const signer = (a, p, label) => ({label, name: a?.[`${p}Name`] || ''});
 const witnesses = (a) => [
   {k: 'h', t: 'WITNESSES'},
@@ -100,7 +101,7 @@ export const FORMATS = {
     name: 'Affidavit',
     fields: (t) => [REL(t.parties[0].p), RELATIVE(t.parties[0].p), AGE(t.parties[0].p), HOME(t.parties[0].p), PLACE],
     write:
-      'Write only the numbered statements the deponent swears to, each a plain fact in the first person (“That I …”). Do not write the title, the opening “I, … do hereby solemnly affirm” line, the verification or the deponent’s signature.',
+      'Write only the numbered statements the deponent swears to, each a plain fact in the first person (“That I …”), the first being “That I am the deponent herein and am competent to swear this affidavit.” and the last saying where it will be submitted. Do not write the title, the opening “I, … do hereby solemnly affirm” line, the verification or the deponent’s signature.',
     notes: [
       'An affidavit is sworn before a Notary Public or an Oath Commissioner: print the signed copy and have it attested. Pirento cannot notarise it.',
     ],
@@ -183,16 +184,18 @@ export const FORMATS = {
   },
   letter: {
     name: 'Letter or certificate',
-    fields: () => [{id: 'signerTitle', label: 'Designation of the person signing'}, PLACE],
+    fields: (t) => [{id: `${t.parties[0].p}Title`, label: 'Designation of the person signing'}, PLACE],
     write:
       'Write only the body of the letter in short paragraphs, in the first person plural for a company. Do not write the date, the address lines, the subject, the salutation’s closing or the signature block.',
     notes: [
       'Print it on the company’s or business’s letterhead if it has one; it is signed by the person named with Aadhaar eSign.',
+      'There is no form prescribed for a GST letter of authorisation: it is uploaded on the GST portal with the registration or the change of signatory.',
     ],
     layout: (t, a, paras, date) => {
       const L = t.letter;
       const p = t.parties[0].p;
-      const to = L.to?.field ? val(a, L.to.field) : L.to;
+      const to = [L.to?.field ? val(a, L.to.field) : L.to, L.office && a?.[L.office]].filter(Boolean).join('\n');
+      const acc = L.accept && t.parties.find((x) => x.p === L.accept);
       return [
         ...(L.from ? [{k: 'title', t: val(a, L.from).toUpperCase()}] : []),
         {k: 'right', t: `Date: ${date}`},
@@ -203,12 +206,25 @@ export const FORMATS = {
           k: 'sign',
           who: [
             {
-              label: [val(a, 'signerTitle'), L.from ? `for ${val(a, L.from)}` : ''].filter(Boolean).join(', '),
+              label: [val(a, `${p}Title`), L.from ? `for ${val(a, L.from)}` : ''].filter(Boolean).join(', '),
               name: a?.[`${p}Name`] || '',
             },
           ],
         },
         {k: 'p', t: `Place: ${val(a, 'place')}`},
+        ...(acc
+          ? [
+              {k: 'h', t: 'ACCEPTANCE'},
+              {
+                k: 'p',
+                t: `I, ${val(a, `${acc.p}Name`)}, hereby accept this authorisation and shall be responsible for all acts done by me as ${acc.role.toLowerCase()}.`,
+              },
+              {
+                k: 'sign',
+                who: [signer(a, acc.p, `${acc.role}${a?.[`${acc.p}Pan`] ? `, PAN ${a[`${acc.p}Pan`]}` : ''}`)],
+              },
+            ]
+          : []),
       ];
     },
   },
@@ -235,7 +251,7 @@ export const FORMATS = {
   resolution: {
     name: 'Board resolution',
     fields: () => [
-      {id: 'meetingOn', label: 'Date of the board meeting', date: true},
+      {id: 'meetingOn', label: 'Date of the board meeting', date: true, group: 'The meeting'},
       {id: 'place', label: 'Place of the meeting (city)'},
       {id: 'directorDin', label: 'DIN of the director signing', din: true},
     ],
@@ -246,31 +262,29 @@ export const FORMATS = {
     ],
     layout: (t, a, paras, date) => [
       {k: 'title', t: val(a, 'company').toUpperCase()},
-      {k: 'center', t: 'CERTIFIED TRUE COPY OF THE RESOLUTION PASSED BY THE BOARD OF DIRECTORS'},
+      {k: 'center', t: `CIN: ${val(a, 'cin')}\n${val(a, 'office')}`},
       {
-        k: 'p',
-        t: `At the meeting of the Board of Directors of ${val(a, 'company')} held on ${a?.meetingOn ? dayText(a.meetingOn) : blank} at ${val(a, 'place')}, the following resolution was passed:`,
+        k: 'center',
+        t: `CERTIFIED TRUE COPY OF THE RESOLUTION PASSED BY THE BOARD OF DIRECTORS OF ${val(a, 'company').toUpperCase()} AT ITS MEETING HELD ON ${(a?.meetingOn ? dayText(a.meetingOn) : blank).toUpperCase()} AT ${val(a, 'place').toUpperCase()}`,
       },
       ...body(paras),
-      {k: 'p', t: 'Certified to be a true copy.'},
-      {
-        k: 'sign',
-        who: [{label: `Director, DIN ${val(a, 'directorDin')}, for ${val(a, 'company')}`, name: a?.directorName || ''}],
-      },
-      {k: 'p', t: `Date: ${date}`},
+      {k: 'p', t: `Certified true copy\nFor ${val(a, 'company')}`},
+      {k: 'sign', who: [{label: `Director, DIN ${val(a, 'directorDin')}`, name: a?.directorName || ''}]},
+      {k: 'p', t: `Date: ${date}\nPlace: ${val(a, 'place')}`},
     ],
   },
   receipt: {
     name: 'Rent receipts',
     fields: () => [
-      {id: 'fromMonth', label: 'First month', month: true},
-      {id: 'toMonth', label: 'Last month (up to 12)', month: true},
-      {id: 'mode', label: 'Paid by', choice: ['bank transfer', 'UPI', 'cheque', 'cash']},
+      {id: 'fromMonth', label: 'First month', month: true, group: 'Months and payment'},
+      {id: 'toMonth', label: 'Last month (up to 12)', month: true, group: 'Months and payment'},
+      {id: 'mode', label: 'Paid by', choice: ['bank transfer', 'UPI', 'cheque', 'cash'], group: 'Months and payment'},
       {
         id: 'landlordPan',
         label: 'Landlord’s PAN (needed when the yearly rent is above ₹1,00,000)',
         pan: true,
         optional: true,
+        group: 'Months and payment',
       },
     ],
     notes: [
@@ -291,6 +305,9 @@ export const FORMATS = {
         t: `Landlord: ${val(a, 'landlordName')}${a?.landlordPan ? `, PAN ${a.landlordPan}` : ''}. Date: ${date}`,
       },
       {k: 'sign', who: [signer(a, 'landlord', 'Landlord')]},
+      ...(a?.mode === 'cash' && Number(String(a?.rent ?? '0').replace(/,/g, '')) > 5000
+        ? [{k: 'box', t: 'Fix a ₹1 revenue stamp here and sign across it (cash rent above ₹5,000)'}]
+        : []),
     ],
   },
 };
@@ -313,8 +330,15 @@ export const fieldsOf = (t) => {
   const named = (f) => {
     const party =
       many &&
-      t.parties.find((x) => /^(Rel|Relative|Address|Age)$/.test(f.id.slice(x.p.length)) && f.id.startsWith(x.p));
-    return party ? {...f, label: `${party.role}: ${f.label[0].toLowerCase()}${f.label.slice(1)}`} : f;
+      t.parties.find(
+        (x) => /^(Rel|Relative|Address|Age|Pan|Title)$/.test(f.id.slice(x.p.length)) && f.id.startsWith(x.p),
+      );
+    return party
+      ? {
+          ...f,
+          label: `${party.role}: ${/^[A-Z]{2}/.test(f.label) ? f.label : f.label[0].toLowerCase() + f.label.slice(1)}`,
+        }
+      : f;
   };
   return [...t.fields, ...(FORMATS[t.format]?.fields(t) ?? []).map(named)];
 };
@@ -331,3 +355,44 @@ export const witnessSigners = (answers) =>
   [1, 2]
     .filter((n) => answers?.[`witness${n}Name`] && answers?.[`witness${n}Mobile`])
     .map((n) => ({role: `Witness ${n}`, name: answers[`witness${n}Name`], mobile: answers[`witness${n}Mobile`]}));
+
+export const STEP_MAX = 7; // questions on one step of the form
+
+/**
+ * The form in steps of at most STEP_MAX questions, one fact each: each party's details, then the template's groups,
+ * then anything else the format asks, then where it is signed and the witnesses, then Pirento AI's questions
+ * (`ai: true`). `questions` is the full list the document asks now (the server's `questionsOf`); every question lands
+ * in exactly one step.
+ */
+export function stepsOf(t, questions = fieldsOf(t)) {
+  const own = new Set(fieldsOf(t).map((f) => f.id));
+  const left = questions.filter((q) => own.has(q.id));
+  const steps = [];
+  const take = (keep) => left.filter(keep).map((q) => left.splice(left.indexOf(q), 1)[0]);
+  const add = (title, qs, ai = false) => {
+    for (let i = 0; i < qs.length; i += STEP_MAX)
+      steps.push({title: i ? `${title} (more)` : title, questions: qs.slice(i, i + STEP_MAX), ai});
+  };
+  for (const p of t.parties)
+    add(
+      p.role,
+      take((q) => q.id.startsWith(p.p) && /^[A-Z]/.test(q.id.slice(p.p.length))),
+    );
+  for (const group of [...new Set(left.map((q) => q.group).filter(Boolean))])
+    add(
+      group,
+      take((q) => q.group === group),
+    );
+  const signing = take((q) => q.id === 'place' || q.id.startsWith('witness'));
+  add(
+    'More details',
+    take(() => true),
+  );
+  add('Where it is signed', signing);
+  add(
+    'Pirento AI asks',
+    questions.filter((q) => !own.has(q.id)),
+    true,
+  );
+  return steps;
+}

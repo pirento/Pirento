@@ -1,11 +1,11 @@
-// One document being made: the questions on the left (the template's, its format's, then Pirento AI's), the page
-// beside them in its fixed format, redrawn as the person types (marked, Pirento AI's words cut: the server never sends
+// One document being made: the questions on the left in steps of five to seven (each party, the terms, where it is
+// signed, then Pirento AI's), the page beside them in its fixed format, redrawn as the person types (marked, Pirento AI's words cut: the server never sends
 // the full text before payment), full screen on demand, then paying with an e-stamp and Aadhaar eSign, and the PDF.
 import {useEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {Link} from 'react-router-dom';
-import {ArrowLeft, Download, Expand, X} from 'lucide-react';
-import {FORMATS, blackDoc, cutWords, fixedBody, layoutDoc} from '@pirento/shared';
+import {ArrowLeft, Check, Download, Expand, X} from 'lucide-react';
+import {FORMATS, STATE_NAMES, answerProblem, blackDoc, cutWords, fixedBody, layoutDoc, stepsOf} from '@pirento/shared';
 import {Button} from '../../components/ui/Button';
 import {Field} from '../../components/ui/Field';
 import {TextArea} from '../../components/ui/TextArea';
@@ -15,6 +15,7 @@ import {saveFile} from '../../lib/api/binary';
 import {useApi} from '../../lib/api/useApi';
 import {inr} from '../../lib/format';
 import {Paper} from './Paper';
+import {chip} from '../../components/ui/chip';
 
 /** The page as it will print: the format's own lines from the answers being typed, around the body. */
 function blocksFor(doc, answers) {
@@ -27,7 +28,7 @@ function blocksFor(doc, answers) {
 }
 
 function Question({q, value, onChange}) {
-  const label = q.label;
+  const label = q.optional ? q.label.replace(/\s*\(optional\)$/, '') + ' (optional)' : q.label;
   if (q.long)
     return (
       <TextArea
@@ -39,7 +40,8 @@ function Question({q, value, onChange}) {
         onChange={(e) => onChange(e.target.value)}
       />
     );
-  if (q.choice)
+  const choices = q.choice ?? (q.state ? STATE_NAMES : null);
+  if (choices)
     return (
       <label className="block">
         <span className="text-sm font-medium">{label}</span>
@@ -49,7 +51,7 @@ function Question({q, value, onChange}) {
           className="mt-2 block w-full rounded-[14px] border border-rule bg-paper px-4 py-3"
         >
           <option value="">{copy.pick}</option>
-          {q.choice.map((c) => (
+          {choices.map((c) => (
             <option key={c}>{c}</option>
           ))}
         </select>
@@ -206,29 +208,86 @@ function Finished({doc, onDone}) {
   );
 }
 
+/** Where to open: past the form once a draft exists, else the first step with a question still to answer. */
+const startAt = (d, steps) =>
+  d.draft && !steps.some((s) => s.ai && s.questions.some((q) => !d.answers?.[q.id]))
+    ? steps.length
+    : Math.max(
+        0,
+        steps.findIndex((s) => s.questions.some((q) => !q.optional && !d.answers?.[q.id])),
+      );
+
+function StepBar({steps, at, onPick}) {
+  return (
+    <ol className="flex flex-wrap gap-2" aria-label={copy.steps}>
+      {[...steps.map((s) => s.title), copy.reviewStep].map((title, i) => (
+        <li key={`${title}-${i}`}>
+          <button
+            type="button"
+            onClick={() => onPick(i)}
+            aria-current={i === at ? 'step' : undefined}
+            className={`inline-flex items-center gap-1.5 ${chip(i === at)}`}
+          >
+            {i < at && <Check aria-hidden className="size-3" />}
+            {i + 1}. {title}
+          </button>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 export function DocEditor({id, catalogue, onBack}) {
   const doc = useApi(`/black/docs/${id}`);
   const d = doc.data;
   const [answers, setAnswers] = useState({});
+  const [at, setAt] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const full = useRef(null);
+  const top = useRef(null);
+  const t = d && blackDoc(d.template);
+  const steps = t ? stepsOf(t, d.questions) : [];
   useEffect(() => {
-    if (d) setAnswers(d.answers ?? {});
+    if (d) {
+      setAnswers(d.answers ?? {});
+      setAt(startAt(d, steps));
+    }
   }, [d?._id]);
+  useEffect(() => {
+    // A new step on a phone opens where the last one ended: bring its heading back into view.
+    if (top.current && top.current.getBoundingClientRect().top < 0) top.current.scrollIntoView({block: 'start'});
+  }, [at]);
   if (doc.error) return <p className="text-muted">⚠ {doc.error.message}</p>;
-  if (!d) return null;
+  if (!d || at === null) return null;
   const draft = d.status === 'draft';
   const paid = !['draft', 'paying'].includes(d.status);
   const blocks = blocksFor(d, draft ? answers : d.answers);
-  const notes = FORMATS[blackDoc(d.template)?.format]?.notes ?? [];
+  const notes = FORMATS[t?.format]?.notes ?? [];
   const openFull = () => full.current?.showModal();
-  const write = async (e) => {
+  const step = steps[at] ?? null;
+  // The last step the person fills before the body is written: Pirento AI's step comes only after a first draft.
+  const writes = step && (step.ai || !steps[at + 1] || steps[at + 1].ai);
+  const go = (i) => {
+    setError('');
+    setAt(Math.max(0, Math.min(i, steps.length)));
+  };
+  const save = async (e) => {
     e.preventDefault();
     setError('');
+    for (const q of step.questions) {
+      const problem = answerProblem(q, answers[q.id]);
+      if (problem) return setError(problem);
+    }
     setBusy(true);
     try {
-      await api(`/black/docs/${id}`, {method: 'PUT', body: {answers, draft: true}});
+      const next = await api(`/black/docs/${id}`, {method: 'PUT', body: {answers, draft: Boolean(writes)}});
+      if (!writes) go(at + 1);
+      else {
+        const after = stepsOf(t, next.questions);
+        const asks = after.findIndex((s) => s.ai && s.questions.some((q) => !next.answers?.[q.id]));
+        setAt(asks >= 0 ? asks : after.length);
+      }
     } catch (err) {
       setError(err.code === 'AI_OFF' ? copy.aiOff : err.message);
     }
@@ -247,30 +306,62 @@ export function DocEditor({id, catalogue, onBack}) {
       <div className="grid gap-10 lg:grid-cols-12">
         <div className="space-y-8 lg:col-span-5 xl:col-span-4">
           {draft ? (
-            <form onSubmit={write} className="space-y-5">
-              <p className="eyebrow">{copy.questions}</p>
-              {d.questions.map((q) => (
-                <Question
-                  key={q.id}
-                  q={q}
-                  value={answers[q.id] ?? ''}
-                  onChange={(v) => setAnswers((a) => ({...a, [q.id]: v}))}
-                />
-              ))}
-              {error && (
-                <p role="alert" className="text-sm">
-                  ⚠ {error}
-                </p>
+            <>
+              <div ref={top} className="scroll-mt-24">
+                <StepBar steps={steps} at={at} onPick={go} />
+              </div>
+              {step ? (
+                <form onSubmit={save} className="space-y-5" key={at}>
+                  <div>
+                    <p className="eyebrow">{copy.stepOf(at + 1, steps.length + 1)}</p>
+                    <h3 className="mt-2 text-xl">{step.title}</h3>
+                    {step.ai && <p className="mt-2 text-sm text-muted">{copy.aiStep}</p>}
+                  </div>
+                  {step.questions.map((q) => (
+                    <Question
+                      key={q.id}
+                      q={q}
+                      value={answers[q.id] ?? ''}
+                      onChange={(v) => setAnswers((a) => ({...a, [q.id]: v}))}
+                    />
+                  ))}
+                  {error && (
+                    <p role="alert" className="text-sm">
+                      ⚠ {error}
+                    </p>
+                  )}
+                  <div className="flex flex-wrap items-center gap-3">
+                    {at > 0 && (
+                      <Button type="button" variant="outline" icon={null} onClick={() => go(at - 1)}>
+                        {copy.backStep}
+                      </Button>
+                    )}
+                    <Button
+                      type="submit"
+                      variant={writes ? 'accent' : 'primary'}
+                      icon={null}
+                      disabled={busy || (writes && !fixedBody(t, answers) && d.aiLeft === 0)}
+                    >
+                      {busy ? (writes ? copy.updating : copy.saving) : writes ? copy.update : copy.next}
+                    </Button>
+                  </div>
+                  {writes && !fixedBody(t, answers) && <p className="text-sm text-muted">{copy.aiLeft(d.aiLeft)}</p>}
+                </form>
+              ) : (
+                <div className="space-y-4">
+                  <p className="eyebrow">{copy.stepOf(steps.length + 1, steps.length + 1)}</p>
+                  <h3 className="text-xl">{copy.reviewStep}</h3>
+                  <p className="text-sm text-muted">{d.draft ? copy.reviewNote : copy.reviewEmpty}</p>
+                  <Button type="button" variant="outline" icon={null} onClick={() => go(0)}>
+                    {copy.editAnswers}
+                  </Button>
+                </div>
               )}
-              <Button type="submit" variant="outline" icon={null} disabled={busy || d.aiLeft === 0}>
-                {busy ? copy.updating : copy.update}
-              </Button>
-              <p className="text-sm text-muted">{copy.aiLeft(d.aiLeft)}</p>
-            </form>
+            </>
           ) : (
             <Finished doc={d} onDone={doc.reload} />
           )}
-          {draft && d.draft && <PayPanel doc={d} catalogue={catalogue} onDone={doc.reload} />}
+          {draft && d.draft && !step && <PayPanel doc={d} catalogue={catalogue} onDone={doc.reload} />}
           <p className="text-sm text-muted">{copy.caveat}</p>
         </div>
         <div className="min-w-0 space-y-4 lg:sticky lg:top-24 lg:col-span-7 lg:self-start xl:col-span-8">

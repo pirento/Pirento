@@ -1,14 +1,14 @@
 // Pirento Black's documents as A4 PDFs, built by hand (plain text needs no PDF library) from the same blocks the
 // browser previews: numbered pages, a footer with the verification code on every page, and for a preview a red
 // watermark drawn over each page.
-// Helvetica speaks Latin-1 only, so documents are in English (rupees as "Rs").
+// Helvetica speaks Latin-1 only, so documents are in English (rupees as "Rs.") and answers are checked to be so.
 import {PREVIEW_MARK} from '@pirento/shared';
 
 const W = 595;
 const H = 842;
 const latin1 = (s) =>
   String(s ?? '')
-    .replace(/₹/g, 'Rs ')
+    .replace(/₹\s?/g, 'Rs. ')
     .replace(/█/g, '#')
     .replace(/[‘’]/g, "'")
     .replace(/[“”]/g, '"')

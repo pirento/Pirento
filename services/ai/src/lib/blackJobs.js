@@ -17,8 +17,8 @@ itself in the fixed Indian format for "document.format" (the heading, the partie
 date, the signature blocks, any verification or notary space), so never write those; write only what "document.write"
 asks for, as plain-text paragraphs, one clause each, numbered in the text where clauses are numbered. Never write a
 stamp duty or stamp value. Then list what is still needed: "ask" holds up to 3 short questions for facts the body
-needs and the answers lack (an id in camelCase, a label the person reads, "long" for a paragraph answer), never a
-question already in "questions"; "missing" names the blanks left.`,
+needs and the answers lack, each asking one fact only (an id in camelCase, a label the person reads, "long" for a
+paragraph answer), never a question already in "questions"; "missing" names the blanks left.`,
     z.object({
       title: z.string(),
       paragraphs: z.array(z.string()),
