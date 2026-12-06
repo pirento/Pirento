@@ -1,5 +1,6 @@
 // Called by other services only. Account deletion forgets a person's Pirento Black data; a finished paper keeps
 // only what /verify shows (title, code, stamp, the PDF's SHA-256), so a copy someone holds can still be checked.
+// A professional's client accounts go with them; their paid bills stay as figures, without names.
 import {Router} from 'express';
 import {z} from 'zod';
 import {conflict, dropFiles, requireInternal, validate} from '@pirento/shared/server';
@@ -7,16 +8,21 @@ import {Business} from '../models/Business.js';
 import {Client} from '../models/Client.js';
 import {Doc} from '../models/Doc.js';
 import {Invoice} from '../models/Invoice.js';
+import {Pro} from '../models/Pro.js';
+import {ProBill} from '../models/ProBill.js';
+import {ProClient} from '../models/ProClient.js';
+import {ProMandate} from '../models/ProMandate.js';
+import {Usage} from '../models/Usage.js';
+import {checkDocs} from '../lib/jobs.js';
+import {runBilling} from '../lib/proBills.js';
 import {Txn} from '../models/Txn.js';
 import {Upload} from '../models/Upload.js';
 
 export const internalRoutes = Router();
 internalRoutes.use('/internal', requireInternal);
 
-internalRoutes.post('/internal/forget', validate(z.object({userId: z.string().min(1).max(40)})), async (req, res) => {
-  const {userId} = req.body;
-  if (await Doc.exists({userId, status: 'paying'}))
-    throw conflict('DOC_PAYING', 'A Pirento Black document is being paid for. Try again in a minute.');
+/** Drops one set of books: a person's own, or a client account a professional kept (pc-<id>). */
+async function dropBooks(userId) {
   const kept = await Doc.find({userId, status: {$ne: 'draft'}}, {file: 1}).lean();
   const uploads = await Upload.find({userId}, {file: 1}).lean();
   await dropFiles([...kept.map((d) => d.file), ...uploads.map((u) => u.file)].filter(Boolean));
@@ -30,8 +36,36 @@ internalRoutes.post('/internal/forget', validate(z.object({userId: z.string().mi
     Doc.deleteMany({userId, status: 'draft'}),
     Doc.updateMany(
       {userId},
-      {$set: {userId: 'forgotten', answers: {}, extra: [], signers: []}, $unset: {draft: 1, file: 1}},
+      {$set: {userId: 'forgotten', answers: {}, extra: [], signers: []}, $unset: {draft: 1, file: 1, by: 1}},
     ),
   ]);
+}
+
+internalRoutes.post('/internal/forget', validate(z.object({userId: z.string().min(1).max(40)})), async (req, res) => {
+  const {userId} = req.body;
+  if (await Doc.exists({$or: [{userId}, {by: userId}], status: 'paying'}))
+    throw conflict('DOC_PAYING', 'A Pirento Black document is being paid for. Try again in a minute.');
+  // A professional's unpaid bill is money owed; it is paid (or written off by the team) before the account goes.
+  if (await ProBill.exists({proId: userId, status: {$ne: 'paid'}}))
+    throw conflict('PRO_BILL_UNPAID', 'A Pirento Black daily bill is unpaid. Pay it under Billing first.');
+  await dropBooks(userId);
+  // The client accounts a professional made hold their clients' details: they go with the professional.
+  const made = await ProClient.find({proId: userId, via: 'made'}, {owner: 1}).lean();
+  for (const c of made) await dropBooks(c.owner);
+  await Promise.all([
+    Pro.deleteOne({_id: userId}),
+    ProClient.deleteMany({$or: [{proId: userId}, {owner: userId}]}),
+    ProMandate.deleteOne({_id: userId}),
+    Usage.updateMany({proId: userId}, {$set: {proId: 'forgotten'}, $unset: {client: 1, note: 1, clientId: 1}}),
+    ProBill.updateMany({proId: userId}, {$set: {proId: 'forgotten'}}),
+    Doc.updateMany({by: userId}, {$unset: {by: 1}}),
+  ]);
   res.json({data: {forgotten: true}});
+});
+
+/** Tests run the timed work at a chosen time: professionals' bills made and taken, signing checked. */
+internalRoutes.post('/internal/run-jobs', validate(z.object({at: z.coerce.date()})), async (req, res) => {
+  await runBilling(req.body.at);
+  await checkDocs(req.body.at);
+  res.json({data: {ran: true}});
 });

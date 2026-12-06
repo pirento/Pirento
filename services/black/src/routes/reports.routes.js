@@ -67,14 +67,14 @@ const fyOf = (q) => {
 };
 
 reportRoutes.get('/books/reports', async (req, res) => {
-  res.json({data: await report(req.user.sub, fyOf(req.query))});
+  res.json({data: await report(req.owner, fyOf(req.query))});
 });
 
 const rupees = (p) => (p / 100).toFixed(2);
 
 reportRoutes.get('/books/reports.csv', async (req, res) => {
   const fy = fyOf(req.query);
-  const r = await report(req.user.sub, fy);
+  const r = await report(req.owner, fy);
   const head = [
     'Month',
     'Sales taxable',
@@ -125,7 +125,7 @@ reportRoutes.post(
     const {rows, error} = parseRegisterCsv(csv);
     if (error) throw badInput(error);
     const have = new Set(
-      (await Upload.find({userId: req.user.sub, kind}, {'bill.number': 1, 'bill.party': 1}).lean()).map((u) =>
+      (await Upload.find({userId: req.owner, kind}, {'bill.number': 1, 'bill.party': 1}).lean()).map((u) =>
         `${u.bill?.number}|${u.bill?.party}`.toLowerCase(),
       ),
     );
@@ -133,7 +133,7 @@ reportRoutes.post(
     if (fresh.length)
       await Upload.insertMany(
         fresh.map((r) => ({
-          userId: req.user.sub,
+          userId: req.owner,
           kind,
           source,
           name: `${REGISTER_SOURCES[source]} · ${r.number}`,
@@ -180,12 +180,12 @@ async function gstMonth(userId, month) {
 }
 
 reportRoutes.get('/books/gst', async (req, res) => {
-  const g = await gstMonth(req.user.sub, req.query.month);
+  const g = await gstMonth(req.owner, req.query.month);
   res.json({data: {...g, gstr1: {summary: g.gstr1.summary, problems: g.gstr1.problems}}});
 });
 
 reportRoutes.get('/books/gst/gstr1.json', async (req, res) => {
-  const g = await gstMonth(req.user.sub, req.query.month);
+  const g = await gstMonth(req.owner, req.query.month);
   res.set({
     'content-type': 'application/json',
     'content-disposition': `attachment; filename="GSTR1_${g.gstr1.json.fp}.json"`,

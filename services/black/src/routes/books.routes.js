@@ -31,12 +31,14 @@ import {Client} from '../models/Client.js';
 import {Invoice} from '../models/Invoice.js';
 import {Txn} from '../models/Txn.js';
 import {Upload} from '../models/Upload.js';
+import mongoose from 'mongoose';
 import {autoMatch, clientStatement, matchTxn, openItems, readUpload} from '../lib/books.js';
+import {charge, uncharge, workPrice} from '../lib/practice.js';
 
 export const bookRoutes = Router();
 
 const own = (Model, what) => async (req, id) => {
-  const doc = isId(id) && (await Model.findOne({_id: id, userId: req.user.sub}));
+  const doc = isId(id) && (await Model.findOne({_id: id, userId: req.owner}));
   if (!doc) throw notFound(`No ${what} of yours has this id`);
   return doc;
 };
@@ -49,7 +51,7 @@ const text = (n) => z.string().trim().max(n).optional();
 // ── Business ──
 
 bookRoutes.get('/books/business', async (req, res) => {
-  res.json({data: await Business.findById(req.user.sub).lean()});
+  res.json({data: await Business.findById(req.owner).lean()});
 });
 
 bookRoutes.put(
@@ -70,7 +72,7 @@ bookRoutes.put(
     if (!b.state) throw badInput('Give your state, or your GSTIN');
     b.prefix = (b.prefix || 'INV').toUpperCase();
     if (!BOOKS.prefix.test(b.prefix)) throw badInput('The prefix is up to 8 letters, digits or dashes');
-    res.json({data: await Business.findOneAndUpdate({_id: req.user.sub}, {$set: b}, {upsert: true, new: true}).lean()});
+    res.json({data: await Business.findOneAndUpdate({_id: req.owner}, {$set: b}, {upsert: true, new: true}).lean()});
   },
 );
 
@@ -93,13 +95,13 @@ const cleanClient = (body) => {
 };
 
 bookRoutes.get('/books/clients', async (req, res) => {
-  res.json({data: await Client.find({userId: req.user.sub}).sort({name: 1}).limit(BOOKS.maxClients).lean()});
+  res.json({data: await Client.find({userId: req.owner}).sort({name: 1}).limit(BOOKS.maxClients).lean()});
 });
 
 bookRoutes.post('/books/clients', validate(clientBody), async (req, res) => {
-  if ((await Client.countDocuments({userId: req.user.sub})) >= BOOKS.maxClients)
+  if ((await Client.countDocuments({userId: req.owner})) >= BOOKS.maxClients)
     throw conflict('TOO_MANY', `Up to ${BOOKS.maxClients} clients`);
-  res.status(201).json({data: await Client.create({...cleanClient(req.body), userId: req.user.sub})});
+  res.status(201).json({data: await Client.create({...cleanClient(req.body), userId: req.owner})});
 });
 
 bookRoutes.put('/books/clients/:id', validate(clientBody), async (req, res) => {
@@ -110,16 +112,16 @@ bookRoutes.put('/books/clients/:id', validate(clientBody), async (req, res) => {
 
 bookRoutes.get('/books/clients/:id/statement', async (req, res) => {
   const c = await ownClient(req, req.params.id);
-  res.json({data: {client: c, ...(await clientStatement(req.user.sub, String(c._id)))}});
+  res.json({data: {client: c, ...(await clientStatement(req.owner, String(c._id)))}});
 });
 
 // ── Invoices ──
 
 bookRoutes.get('/books/invoices', async (req, res) => {
-  const filter = {userId: req.user.sub, ...(isId(req.query.clientId) && {clientId: req.query.clientId})};
+  const filter = {userId: req.owner, ...(isId(req.query.clientId) && {clientId: req.query.clientId})};
   const [invoices, items] = await Promise.all([
     Invoice.find(filter, {lines: 0, seller: 0}).sort({date: -1, createdAt: -1}).limit(500).lean(),
-    openItems(req.user.sub),
+    openItems(req.owner),
   ]);
   const got = new Map(items.map((i) => [i.id, i.received]));
   res.json({data: invoices.map((i) => ({...i, received: got.get(String(i._id)) ?? 0}))});
@@ -148,7 +150,7 @@ bookRoutes.post(
     }),
   ),
   async (req, res) => {
-    const seller = await Business.findById(req.user.sub).lean();
+    const seller = await Business.findById(req.owner).lean();
     if (!seller) throw conflict('NO_BUSINESS', 'Add your business details first');
     const client = await ownClient(req, req.body.clientId);
     const problem = req.body.lines.map(lineProblem).find(Boolean);
@@ -156,9 +158,14 @@ bookRoutes.post(
     if (req.body.due && req.body.due < req.body.date) throw badInput('The due date is before the invoice date');
     const {lines, totals} = invoiceTotals(req.body.lines, client.state === seller.state);
     const fy = financialYear(`${req.body.date}T12:00:00+05:30`);
-    const n = await nextSeq(`black-inv-${req.user.sub}-${fy}`);
+    // Charged before the number is taken, so a refused charge never leaves a gap in the invoice series.
+    const _id = new mongoose.Types.ObjectId();
+    const ref = `invoice-${_id}`;
+    await charge(req, {kind: 'invoice', ref, amount: await workPrice('invoice'), note: client.name});
+    const n = await nextSeq(`black-inv-${req.owner}-${fy}`);
     const invoice = await Invoice.create({
-      userId: req.user.sub,
+      _id,
+      userId: req.owner,
       number: `${seller.prefix}/${fy}/${String(n).padStart(4, '0')}`,
       fy,
       clientId: String(client._id),
@@ -169,6 +176,9 @@ bookRoutes.post(
       lines,
       totals,
       notes: req.body.notes,
+    }).catch(async (err) => {
+      await uncharge(ref);
+      throw err;
     });
     res.status(201).json({data: invoice});
   },
@@ -176,13 +186,13 @@ bookRoutes.post(
 
 bookRoutes.get('/books/invoices/:id', async (req, res) => {
   const i = await ownInvoice(req, req.params.id);
-  const received = (await openItems(req.user.sub)).find((x) => x.id === String(i._id))?.received ?? 0;
+  const received = (await openItems(req.owner)).find((x) => x.id === String(i._id))?.received ?? 0;
   res.json({data: {...i.toObject(), received}});
 });
 
 bookRoutes.post('/books/invoices/:id/cancel', async (req, res) => {
   const i = await ownInvoice(req, req.params.id);
-  if (await Txn.exists({userId: req.user.sub, 'match.id': String(i._id)}))
+  if (await Txn.exists({userId: req.owner, 'match.id': String(i._id)}))
     throw conflict('HAS_RECEIPTS', 'Money is matched to this invoice; unmatch it first');
   const done = await Invoice.findOneAndUpdate(
     {_id: i._id, status: 'issued'},
@@ -198,9 +208,9 @@ bookRoutes.post('/books/invoices/:id/cancel', async (req, res) => {
 const TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'text/csv'];
 
 bookRoutes.get('/books/uploads', async (req, res) => {
-  const uploads = await Upload.find({userId: req.user.sub}, {file: 0}).sort({createdAt: -1}).limit(300).lean();
+  const uploads = await Upload.find({userId: req.owner}, {file: 0}).sort({createdAt: -1}).limit(300).lean();
   const counts = await Txn.aggregate([
-    {$match: {userId: req.user.sub}},
+    {$match: {userId: req.owner}},
     {$group: {_id: '$uploadId', lines: {$sum: 1}, matched: {$sum: {$cond: [{$ifNull: ['$match.id', false]}, 1, 0]}}}},
   ]);
   const by = new Map(counts.map((c) => [c._id, c]));
@@ -227,17 +237,30 @@ bookRoutes.post(
     const bytes = Buffer.from(data, 'base64');
     if (!bytes.length) throw badInput('The file is empty');
     const upload = await Upload.create({
-      userId: req.user.sub,
+      userId: req.owner,
       kind,
       name,
       type,
       clientId: kind === 'sale' ? clientId : undefined,
       file: await sealFile(config.fileKey, bytes, 'black-books'),
     });
-    const read = await readUpload(upload, bytes);
+    const read = await readCharged(req, upload, bytes);
     res.status(201).json({data: {...read.toObject(), file: undefined}});
   },
 );
+
+/**
+ * Reads a file; Pirento AI's reading is charged to a professional working for a client (once per file, read again
+ * free), and given back when nothing could be read. A bank's CSV is read without AI and never charged.
+ */
+async function readCharged(req, upload, bytes) {
+  const ai = !(upload.kind === 'statement' && /csv|text/.test(upload.type));
+  const ref = `read-${upload._id}`;
+  const charged = ai && (await charge(req, {kind: 'read', ref, amount: await workPrice('read'), note: upload.name}));
+  const read = await readUpload(upload, bytes);
+  if (charged && read.status !== 'read') await uncharge(ref);
+  return read;
+}
 
 const noFile = (u) => {
   if (u.source) throw badInput('This row was imported from billing software; it has no file');
@@ -248,7 +271,7 @@ bookRoutes.post('/books/uploads/:id/read', async (req, res) => {
   noFile(u);
   if (await Txn.exists({uploadId: String(u._id), 'match.id': {$exists: true}}))
     throw conflict('HAS_MATCHES', 'Lines of this statement are matched; unmatch them before reading it again');
-  const read = await readUpload(u, await openFile(config.fileKey, u.file));
+  const read = await readCharged(req, u, await openFile(config.fileKey, u.file));
   res.json({data: {...read.toObject(), file: undefined}});
 });
 
@@ -301,7 +324,7 @@ bookRoutes.get('/books/uploads/:id/file', async (req, res) => {
 bookRoutes.delete('/books/uploads/:id', async (req, res) => {
   const u = await ownUpload(req, req.params.id);
   // A bill that statement lines pay goes back to unmatched lines; a statement takes its own lines with it.
-  await Txn.updateMany({userId: req.user.sub, 'match.id': String(u._id)}, {$unset: {match: 1}});
+  await Txn.updateMany({userId: req.owner, 'match.id': String(u._id)}, {$unset: {match: 1}});
   await Txn.deleteMany({uploadId: String(u._id)});
   await u.deleteOne();
   await dropFiles([u.file].filter(Boolean));
@@ -312,26 +335,23 @@ bookRoutes.delete('/books/uploads/:id', async (req, res) => {
 
 bookRoutes.get('/books/txns', async (req, res) => {
   const filter = {
-    userId: req.user.sub,
+    userId: req.owner,
     ...(isId(req.query.uploadId) && {uploadId: req.query.uploadId}),
     ...(req.query.open === '1' && {'match.id': {$exists: false}}),
   };
-  const [txns, items] = await Promise.all([
-    Txn.find(filter).sort({date: -1}).limit(1000).lean(),
-    openItems(req.user.sub),
-  ]);
+  const [txns, items] = await Promise.all([Txn.find(filter).sort({date: -1}).limit(1000).lean(), openItems(req.owner)]);
   res.json({data: {txns, items}});
 });
 
 bookRoutes.post('/books/match', validate(z.object({txnId: z.string(), itemId: z.string()})), async (req, res) => {
-  const item = (await openItems(req.user.sub)).find((i) => i.id === req.body.itemId);
+  const item = (await openItems(req.owner)).find((i) => i.id === req.body.itemId);
   if (!item) throw notFound('No invoice or bill of yours has this id');
-  const txn = isId(req.body.txnId) && (await Txn.findOne({_id: req.body.txnId, userId: req.user.sub}).lean());
+  const txn = isId(req.body.txnId) && (await Txn.findOne({_id: req.body.txnId, userId: req.owner}).lean());
   if (!txn) throw notFound('No statement line of yours has this id');
   if ((txn.amount > 0 ? 'in' : 'out') !== item.side)
     throw badInput(txn.amount > 0 ? 'Money in pays a sales invoice' : 'Money out pays a purchase bill');
   if (Math.abs(txn.amount) > item.open) throw badInput('This is more than is still open on it');
-  const done = await matchTxn(req.user.sub, txn._id, item, 'hand');
+  const done = await matchTxn(req.owner, txn._id, item, 'hand');
   if (!done) throw conflict('MATCHED', 'This line is already matched');
   res.json({data: done});
 });
@@ -339,7 +359,7 @@ bookRoutes.post('/books/match', validate(z.object({txnId: z.string(), itemId: z.
 bookRoutes.post('/books/unmatch', validate(z.object({txnId: z.string()})), async (req, res) => {
   if (!isId(req.body.txnId)) throw notFound('No statement line of yours has this id');
   const done = await Txn.findOneAndUpdate(
-    {_id: req.body.txnId, userId: req.user.sub},
+    {_id: req.body.txnId, userId: req.owner},
     {$unset: {match: 1}},
     {new: true},
   ).lean();
@@ -348,5 +368,5 @@ bookRoutes.post('/books/unmatch', validate(z.object({txnId: z.string()})), async
 });
 
 bookRoutes.post('/books/match/auto', async (req, res) => {
-  res.json({data: {matched: await autoMatch(req.user.sub)}});
+  res.json({data: {matched: await autoMatch(req.owner)}});
 });

@@ -20,6 +20,7 @@ import {askAi} from './ai.js';
 import {docPdf} from './pdf.js';
 import {documentStatus, signRequest, signedPdf} from './digio.js';
 import {docNews} from './notices.js';
+import {charge, uncharge} from './practice.js';
 import {credit, debit} from './wallet.js';
 
 export const DOC_AI_CALLS = 25; // AI rounds one document may use
@@ -158,7 +159,7 @@ const stampOf = (stamps, pick) =>
  * Pays and sends the document on. The document is debited first (invoiced), the e-stamp second (duty, not invoiced);
  * if Digio then refuses, both come back. A document without a stamp and without signing is ready at once.
  */
-export async function payDoc(doc, {stamp: pick, sign}) {
+export async function payDoc(doc, {stamp: pick, sign}, req) {
   const t = blackDoc(doc.template);
   if (!doc.draft?.paragraphs?.length) throw badInput('Let Pirento AI write the draft first');
   const missing = fieldsOf(t).find((f) => !f.optional && !doc.answers[f.id]);
@@ -189,17 +190,20 @@ export async function payDoc(doc, {stamp: pick, sign}) {
     );
     throw why;
   };
-  await debit(doc.userId, price, `black-doc-${doc._id}`, `${t.title} · Pirento Black`).catch(back);
+  // The signed-in person pays: themselves, or a professional for a client, whose document goes on their daily bill.
+  const payer = req.user.sub;
+  const ref = `black-doc-${doc._id}`;
+  if (req.pro) await charge(req, {kind: 'doc', ref, amount: price, note: t.title}).catch(back);
+  else await debit(payer, price, ref, `${t.title} · Pirento Black`).catch(back);
+  const refund = (why) =>
+    req.pro ? uncharge(ref) : credit(payer, price, `refund-black-doc-${doc._id}`, `${t.title}: ${why}`);
   if (stamp) {
-    await debit(
-      doc.userId,
-      stamp.price,
-      `black-stamp-${doc._id}`,
-      `E-stamp ${rupees(stamp.value)} (${stamp.state})`,
-    ).catch(async (err) => {
-      await credit(doc.userId, price, `refund-black-doc-${doc._id}`, `${t.title}: not paid in full`).catch(() => {});
-      return back(err);
-    });
+    await debit(payer, stamp.price, `black-stamp-${doc._id}`, `E-stamp ${rupees(stamp.value)} (${stamp.state})`).catch(
+      async (err) => {
+        await refund('not paid in full').catch(() => {});
+        return back(err);
+      },
+    );
   }
   const pdf = docPdf({blocks: blocksOf(claimed, claimed.draft.paragraphs, new Date()), code});
   if (!signing) return finish(claimed, pdf, 'Ready to download');
@@ -220,16 +224,11 @@ export async function payDoc(doc, {stamp: pick, sign}) {
     docNews(sent, 'Sent for signing', `${t.title}: each party gets a link by SMS to sign with Aadhaar.`);
     return sent;
   } catch (err) {
-    await credit(doc.userId, price, `refund-black-doc-${doc._id}`, `${t.title}: Digio refused`).catch((e) =>
-      console.error('black refund', doc.no, e.message),
-    );
+    await refund('Digio refused').catch((e) => console.error('black refund', doc.no, e.message));
     if (stamp)
-      await credit(
-        doc.userId,
-        stamp.price,
-        `refund-black-stamp-${doc._id}`,
-        `E-stamp for ${t.title}: Digio refused`,
-      ).catch((e) => console.error('black stamp refund', doc.no, e.message));
+      await credit(payer, stamp.price, `refund-black-stamp-${doc._id}`, `E-stamp for ${t.title}: Digio refused`).catch(
+        (e) => console.error('black stamp refund', doc.no, e.message),
+      );
     await Doc.updateOne({_id: doc._id}, {$set: {status: 'failed', reason: err.message.slice(0, 200)}});
     throw err;
   }

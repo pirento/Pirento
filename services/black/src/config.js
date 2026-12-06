@@ -15,7 +15,11 @@ export const config = {
     clientId: env('DIGIO_CLIENT_ID', ''),
     clientSecret: env('DIGIO_CLIENT_SECRET', ''),
     api: env('DIGIO_URL', digioSandbox ? 'https://ext.digio.in:444' : 'https://api.digio.in'),
+    environment: digioSandbox ? 'sandbox' : 'production',
+    sdk: digioSandbox ? 'https://ext.digio.in/sdk/v11/digio.js' : 'https://app.digio.in/sdk/v11/digio.js',
+    nachConfigId: env('DIGIO_NACH_CONFIG', ''), // Pirento's eNACH set-up on Digio, for professionals' daily bills
   },
 };
 
 export const digioOn = () => Boolean(config.digio.clientId && config.digio.clientSecret);
+export const mandateOn = () => digioOn() && Boolean(config.digio.nachConfigId);

@@ -389,6 +389,26 @@ export const NOTICE_EVENTS = [
     },
   },
   {
+    id: 'black.bill',
+    product: 'black',
+    title: 'Professional’s daily bill: paid or not paid',
+    channels: all,
+    important: true,
+    sample: {
+      brand: 'Pirento Black',
+      label: 'Bill #31',
+      big: 'Paid',
+      note: '₹1,450 for 6 pieces of work on 2026-12-05.',
+    },
+  },
+  {
+    id: 'black.pro',
+    product: 'black',
+    title: 'Professional account checked, client access given or taken back',
+    channels: usual,
+    sample: {brand: 'Pirento Black', label: 'Asha Verma', big: 'Approved', note: 'You can work for clients now.'},
+  },
+  {
     id: 'order.refund',
     product: 'orders',
     title: 'Refund sent or not sent',
@@ -824,6 +844,15 @@ export const NOTICE_EVENTS = [
     channels: bell,
     staff: true,
     sample: {brand: 'Pirento admin', label: 'Order #100231', big: 'Customer replied', note: '"Here is my PAN."'},
+  },
+  {
+    id: 'staff.black-pro',
+    product: 'admin',
+    title: 'A CA, advocate or tax professional to check (Pirento Black)',
+    channels: quiet,
+    staff: true,
+    area: 'black',
+    sample: {brand: 'Pirento admin', label: 'Asha Verma', big: 'Professional to check', note: 'CA · 512345'},
   },
   {
     id: 'staff.order-new',

@@ -181,7 +181,7 @@ export const ADMIN_SECTIONS = [
     icon: FileStack,
     roles: ['staff', 'finance', 'superadmin'], // ACCESS.black; prices and e-stamps: finance and superadmins (ACCESS.pricing)
     intro:
-      'Documents people make with Pirento AI: what each costs, the e-stamps on offer per state, and every paper paid for, out for signing or ready.',
+      'Documents people make with Pirento AI, CAs, advocates and tax professionals to check, their daily bills, and the prices of documents, e-stamps and work for clients.',
   },
   {
     id: 'vault',

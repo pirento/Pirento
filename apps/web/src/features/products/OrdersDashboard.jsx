@@ -28,6 +28,7 @@ import {DashSection} from '../../components/ui/DashSection';
 import {Heading} from '../../components/ui/Heading';
 import {
   blackBooks,
+  blackPro,
   blackStudio,
   giftoxCopy,
   green,
@@ -55,6 +56,10 @@ import {Reports} from '../black/books/Reports';
 import {GstReturns} from '../black/books/GstReturns';
 import {Itr} from '../black/books/Itr';
 import {Invoices} from '../black/books/Invoices';
+import {Billing} from '../black/pro/Billing';
+import {ClientBar} from '../black/pro/ClientBar';
+import {Practice} from '../black/pro/Practice';
+import {useWorkingOn} from '../black/pro/working';
 import {MonthlyTrees} from '../green/plus/MonthlyTrees';
 import {Teams} from '../green/plus/Teams';
 import {AI_TOOLS_FOR} from '../../data/aiTools';
@@ -330,6 +335,7 @@ function Waiting({toPay, details, replies, base}) {
 }
 
 export function OrdersDashboard({product, section = 'overview'}) {
+  const books = useWorkingOn()?.id ?? 'own';
   const {redirect, user} = useSignedIn();
   const orders = useApi(user ? '/orders' : null);
   const wallet = useApi(user ? '/wallet' : null);
@@ -534,43 +540,62 @@ export function OrdersDashboard({product, section = 'overview'}) {
 
       {section === 'studio' && (
         <DashSection n={1} id="studio" label={blackStudio.label} title={blackStudio.title}>
-          <DocStudio />
+          <ClientBar />
+          <DocStudio key={books} />
         </DashSection>
       )}
 
       {section === 'invoices' && (
         <DashSection n={1} id="invoices" label={blackBooks.invoices.label} title={blackBooks.invoices.title}>
-          <Invoices />
+          <ClientBar />
+          <Invoices key={books} />
         </DashSection>
       )}
 
       {section === 'bank' && (
         <DashSection n={1} id="bank" label={blackBooks.bank.label} title={blackBooks.bank.title}>
-          <BankFiles />
+          <ClientBar />
+          <BankFiles key={books} />
         </DashSection>
       )}
 
       {section === 'clients' && (
         <DashSection n={1} id="clients" label={blackBooks.clients.label} title={blackBooks.clients.title}>
-          <Clients />
+          <ClientBar />
+          <Clients key={books} />
         </DashSection>
       )}
 
       {section === 'reports' && (
         <DashSection n={1} id="reports" label={blackBooks.reports.label} title={blackBooks.reports.title}>
-          <Reports />
+          <ClientBar />
+          <Reports key={books} />
         </DashSection>
       )}
 
       {section === 'gst' && (
         <DashSection n={1} id="gst" label={blackBooks.gst.label} title={blackBooks.gst.title}>
-          <GstReturns />
+          <ClientBar />
+          <GstReturns key={books} />
         </DashSection>
       )}
 
       {section === 'itr' && (
         <DashSection n={1} id="itr" label={blackBooks.itr.label} title={blackBooks.itr.title}>
-          <Itr />
+          <ClientBar />
+          <Itr key={books} />
+        </DashSection>
+      )}
+
+      {section === 'practice' && (
+        <DashSection n={1} id="practice" label={blackPro.practice.label} title={blackPro.practice.title}>
+          <Practice />
+        </DashSection>
+      )}
+
+      {section === 'billing' && (
+        <DashSection n={1} id="billing" label={blackPro.billing.label} title={blackPro.billing.title}>
+          <Billing />
         </DashSection>
       )}
 

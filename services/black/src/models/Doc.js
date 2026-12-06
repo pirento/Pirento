@@ -9,7 +9,8 @@ export const Doc = mongoose.model(
   new mongoose.Schema(
     {
       no: {type: Number, required: true, unique: true},
-      userId: {type: String, required: true, index: true},
+      userId: {type: String, required: true, index: true}, // whose books: a person, or a client account pc-<id>
+      by: String, // the professional who made it for a client: they are told, and they pay
       template: {type: String, required: true},
       title: {type: String, required: true},
       answers: {type: Object, default: {}},

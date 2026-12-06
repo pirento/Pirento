@@ -11,7 +11,7 @@ import {checkSigning, draftRound, fileOf, mergeAnswers, payDoc, previewPdf, view
 export const docRoutes = Router();
 
 const mine = async (req) => {
-  const doc = isId(req.params.id) && (await Doc.findOne({_id: req.params.id, userId: req.user.sub}));
+  const doc = isId(req.params.id) && (await Doc.findOne({_id: req.params.id, userId: req.owner}));
   if (!doc) throw notFound('No document of yours has this id');
   return doc;
 };
@@ -34,7 +34,7 @@ docRoutes.get('/docs/catalogue', async (_req, res) => {
 });
 
 docRoutes.get('/docs', async (req, res) => {
-  const docs = await Doc.find({userId: req.user.sub}, {file: 0}).sort({createdAt: -1}).limit(100).lean();
+  const docs = await Doc.find({userId: req.owner}, {file: 0}).sort({createdAt: -1}).limit(100).lean();
   res.json({data: docs.map(view)});
 });
 
@@ -42,7 +42,13 @@ docRoutes.post('/docs', validate(z.object({template: z.string().max(60)})), asyn
   const t = blackDoc(req.body.template);
   if (!t) throw badInput('Pick a document from the list');
   // shortcut: drafts are not capped per person; a daily cap (like AI messages) if people start hundreds.
-  const doc = await Doc.create({no: await nextSeq('black-doc'), userId: req.user.sub, template: t.id, title: t.title});
+  const doc = await Doc.create({
+    no: await nextSeq('black-doc'),
+    userId: req.owner,
+    ...(req.pro && {by: req.user.sub}),
+    template: t.id,
+    title: t.title,
+  });
   res.status(201).json({data: view(doc)});
 });
 
@@ -86,7 +92,7 @@ docRoutes.post(
     }),
   ),
   async (req, res) => {
-    res.json({data: view(await payDoc(await mine(req), req.body))});
+    res.json({data: view(await payDoc(await mine(req), req.body, req))});
   },
 );
 
@@ -103,8 +109,7 @@ docRoutes.get('/docs/:id/file', async (req, res) => {
 
 /** A draft not paid for may go. */
 docRoutes.delete('/docs/:id', async (req, res) => {
-  const gone =
-    isId(req.params.id) && (await Doc.deleteOne({_id: req.params.id, userId: req.user.sub, status: 'draft'}));
+  const gone = isId(req.params.id) && (await Doc.deleteOne({_id: req.params.id, userId: req.owner, status: 'draft'}));
   if (!gone?.deletedCount) throw notFound('Only a draft not paid for can be deleted');
   res.json({data: {deleted: true}});
 });

@@ -1,9 +1,24 @@
-// Admin → Pirento Black: each document's price and the e-stamps on offer (finance and superadmins, ACCESS.pricing),
-// and the documents made, for the team (ACCESS.black): numbers and status only, never the answers.
+// Admin → Pirento Black: each document's price, the e-stamps on offer and professionals' work prices (finance and
+// superadmins, ACCESS.pricing); the documents made (numbers and status only, never the answers), professionals to
+// check and their daily bills, for the team (ACCESS.black).
 import {Router} from 'express';
 import {z} from 'zod';
-import {BLACK_DOCS, STATE_NAMES} from '@pirento/shared';
-import {ACCESS, audit, badInput, requireRole, validate} from '@pirento/shared/server';
+import {BLACK_DOCS, PRICED_WORK, STATE_NAMES} from '@pirento/shared';
+import {
+  ACCESS,
+  audit,
+  badInput,
+  clearStaffNotices,
+  conflict,
+  notFound,
+  requireRole,
+  validate,
+} from '@pirento/shared/server';
+import {proNews} from '../lib/notices.js';
+import {Pro} from '../models/Pro.js';
+import {ProBill} from '../models/ProBill.js';
+import {ProClient} from '../models/ProClient.js';
+import {newCode} from './pro.routes.js';
 import {Doc} from '../models/Doc.js';
 import {readSettings, saveSettings} from '../models/Settings.js';
 
@@ -26,6 +41,8 @@ staffRoutes.put(
         .array(z.object({state: z.string().max(60), value: paise, tag: z.string().trim().min(1).max(80), price: paise}))
         .max(200)
         .optional(),
+      workPrices: z.record(z.string(), z.number().int().min(0).max(10_000_000).nullable()).optional(),
+      proLimit: z.number().int().min(0).max(100_000_000).nullable().optional(),
     }),
   ),
   async (req, res) => {
@@ -44,6 +61,12 @@ staffRoutes.put(
       if (req.body.stamps.some((s) => s.price < s.value)) throw badInput('A stamp’s price cannot be below its value');
       set.stamps = req.body.stamps;
     }
+    if (req.body.workPrices) {
+      const bad = Object.keys(req.body.workPrices).find((k) => !PRICED_WORK.includes(k));
+      if (bad) throw badInput(`No work called ${bad}`);
+      set.workPrices = Object.fromEntries(Object.entries(req.body.workPrices).filter(([, v]) => v));
+    }
+    if (req.body.proLimit !== undefined) set.proLimit = req.body.proLimit || null;
     const saved = await saveSettings(set);
     audit(req, 'black.settings', 'documents', Object.keys(set).join(', '));
     res.json({data: saved});
@@ -69,4 +92,76 @@ staffRoutes.get('/staff/docs', team, async (req, res) => {
     .lean();
   const counts = await Doc.aggregate([{$group: {_id: '$status', n: {$sum: 1}}}]);
   res.json({data: {docs, counts: Object.fromEntries(counts.map((c) => [c._id, c.n]))}});
+});
+
+staffRoutes.get('/staff/pros', team, async (req, res) => {
+  const status = ['requested', 'approved', 'rejected', 'paused'].includes(req.query.status) ? req.query.status : null;
+  const pros = await Pro.find(status ? {status} : {})
+    .sort({updatedAt: -1})
+    .limit(300)
+    .lean();
+  const counts = await ProClient.aggregate([
+    {$match: {proId: {$in: pros.map((p) => p._id)}, status: 'active'}},
+    {$group: {_id: '$proId', n: {$sum: 1}}},
+  ]);
+  const n = Object.fromEntries(counts.map((c) => [c._id, c.n]));
+  res.json({data: pros.map((p) => ({...p, clients: n[p._id] ?? 0}))});
+});
+
+// Which moves the team may make on a professional, from what it is now.
+const PRO_MOVES = {requested: ['approved', 'rejected'], approved: ['paused'], paused: ['approved']};
+
+staffRoutes.patch(
+  '/staff/pros/:id',
+  team,
+  validate(
+    z.object({status: z.enum(['approved', 'rejected', 'paused']), reason: z.string().trim().max(300).optional()}),
+  ),
+  async (req, res) => {
+    const {status, reason} = req.body;
+    const from = Object.keys(PRO_MOVES).filter((k) => PRO_MOVES[k].includes(status));
+    if (status !== 'approved' && !reason) throw badInput('Say why, for them to read');
+    const pro = await Pro.findOneAndUpdate(
+      {_id: req.params.id, status: {$in: from}},
+      {$set: {status, reason, decidedBy: req.user.email, decidedAt: new Date()}},
+      {new: true},
+    );
+    if (!pro) throw conflict('NOT_NOW', 'This professional cannot move to that now');
+    // A code is given once and kept, so people who gave access with it need not do it again.
+    if (status === 'approved' && !pro.code) {
+      for (let i = 0; i < 5 && !pro.code; i++) {
+        await Pro.updateOne({_id: pro._id, code: null}, {$set: {code: newCode()}}).catch(() => {});
+        pro.code = (await Pro.findById(pro._id, {code: 1}).lean()).code;
+      }
+    }
+    clearStaffNotices(`black-pro-${pro._id}`);
+    proNews(
+      pro,
+      {approved: 'Approved', rejected: 'Not approved', paused: 'Paused'}[status],
+      reason ?? 'You can work for clients now.',
+    );
+    audit(req, `black.pro.${status}`, pro._id, reason);
+    res.json({data: pro});
+  },
+);
+
+staffRoutes.get('/staff/pro-bills', team, async (req, res) => {
+  const status = ['open', 'collecting', 'paid', 'failed'].includes(req.query.status) ? req.query.status : null;
+  const bills = await ProBill.find(status ? {status} : {})
+    .sort({day: -1, no: -1})
+    .limit(300)
+    .lean();
+  const names = Object.fromEntries(
+    (await Pro.find({_id: {$in: [...new Set(bills.map((b) => b.proId))]}}, {name: 1}).lean()).map((p) => [
+      p._id,
+      p.name,
+    ]),
+  );
+  res.json({data: bills.map((b) => ({...b, pro: names[b.proId] ?? '—'}))});
+});
+
+staffRoutes.get('/staff/pros/:id/clients', team, async (req, res) => {
+  if (!(await Pro.exists({_id: req.params.id}))) throw notFound('No such professional');
+  const clients = await ProClient.find({proId: req.params.id}, {name: 1, via: 1, status: 1, createdAt: 1}).lean();
+  res.json({data: clients});
 });
