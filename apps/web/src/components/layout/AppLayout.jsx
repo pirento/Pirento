@@ -228,39 +228,46 @@ function useAppNav() {
       icon: SECTION_ICONS[s.icon],
     });
     const website = {label: `${product.short} website`, to: `/${product.slug}`, icon: Home};
-    // A long dashboard (Pirento Black) names a group on each section; the rest are one group.
-    if (sections[0].group) {
-      const groups = Object.entries(
-        Object.groupBy(
-          sections.map((s, i) => ({...item(s, i), g: s.group})),
-          (s) => s.g,
-        ),
-      );
-      return {
-        title: product.name,
-        groups: groups.map(([label, items], i) => ({
-          label,
-          items: i === groups.length - 1 ? [...items, website] : items,
-        })),
-      };
-    }
-    return {title: product.name, groups: [{label: product.short, items: [...sections.map(item), website]}]};
+    // Every dashboard names a group on each section (data/site.js), shown as headings like Pirento Black's.
+    const groups = Object.entries(
+      Object.groupBy(
+        sections.map((s, i) => ({...item(s, i), g: s.group})),
+        (s) => s.g,
+      ),
+    );
+    return {
+      title: product.name,
+      groups: groups.map(([label, items], i) => ({
+        label,
+        items: i === groups.length - 1 ? [...items, website] : items,
+      })),
+    };
   }
   // The Pirento dashboard is the account's own place: money, records, support and settings for every product.
   // It does not list the products; each one is reached from its own site and keeps its own dashboard.
   return {
     title: 'Pirento Ecosystem',
     groups: [
+      {label: 'Home', items: [{label: 'Overview', to: '/dashboard', icon: LayoutDashboard}]},
       {
-        label: 'Account',
+        label: 'Money',
         items: [
-          {label: 'Overview', to: '/dashboard', icon: LayoutDashboard},
+          {label: 'Wallet', to: '/wallet', icon: WalletIcon},
           {label: 'Payments', to: '/payments', icon: ArrowLeftRight},
           {label: 'Receipts', to: '/receipts', icon: Receipt},
-          {label: 'Orders', to: '/orders', icon: ShoppingBag},
           {label: 'Subscriptions', to: '/subscriptions', icon: RefreshCw},
-          {label: 'Wallet', to: '/wallet', icon: WalletIcon},
+        ],
+      },
+      {
+        label: 'Orders and help',
+        items: [
+          {label: 'Orders', to: '/orders', icon: ShoppingBag},
           {label: 'Support', to: '/support', icon: LifeBuoy},
+        ],
+      },
+      {
+        label: 'Settings',
+        items: [
           {label: 'Notifications', to: '/notifications', icon: Bell},
           {label: 'Account', to: '/account', icon: UserRound},
         ],

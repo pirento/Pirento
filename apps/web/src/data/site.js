@@ -320,31 +320,37 @@ export const terms = {
 
 // Each product's own dashboard: the sections in its sidebar, in order (the first is /<slug>/dashboard).
 // Every product shows the one Pirento wallet (same balance everywhere) and links to the one support desk.
+// Every dashboard's sidebar is grouped under headings, like Pirento Black's: the product's own work first, then
+// what it sells, then the account (receipts, the one wallet, the one support desk). `g` tags a run of sections.
+const g = (group, ...items) => items.map((x) => ({...x, group}));
 const SHARED_SECTIONS = [
   {id: 'wallet', label: 'Wallet', icon: 'wallet'},
   {id: 'support', label: 'Support', icon: 'help', support: true},
 ];
-const ORDER_SECTIONS = (orders, services, extra = []) => [
-  {id: 'overview', label: 'Overview', icon: 'overview'},
-  {id: 'orders', label: orders, icon: 'orders'},
-  ...extra,
-  {id: 'receipts', label: 'Receipts', icon: 'receipts'},
-  {id: 'services', label: services, icon: 'services'},
-  ...SHARED_SECTIONS,
-];
+const ACCOUNT = (...own) => g('Account', ...own, ...SHARED_SECTIONS);
+const OVERVIEW = {id: 'overview', label: 'Overview', icon: 'overview'};
+const RECEIPTS = {id: 'receipts', label: 'Receipts', icon: 'receipts'};
 /** Products with a single page of their own. */
-export const SINGLE_PAGE_SECTIONS = [{id: 'overview', label: 'Dashboard', icon: 'overview'}, ...SHARED_SECTIONS];
-const APP_SECTIONS = (...own) => [{id: 'overview', label: 'Overview', icon: 'overview'}, ...own, ...SHARED_SECTIONS];
+export const SINGLE_PAGE_SECTIONS = [
+  ...g('Home', {id: 'overview', label: 'Dashboard', icon: 'overview'}),
+  ...ACCOUNT(),
+];
 const DOCUMENTS = {id: 'documents', label: 'Documents', icon: 'documents'};
 export const productDashboards = {
-  legal: ORDER_SECTIONS('My requests', 'Areas of law', [
-    DOCUMENTS,
-    {id: 'consultations', label: 'Consultations', icon: 'consultations'},
-    {id: 'make', label: 'Make a document', icon: 'make'},
-    {id: 'cases', label: 'Court cases', icon: 'cases'},
-  ]),
-  // Pirento Black is for CAs, advocates and tax professionals: their practice first, then the client's books, returns
-  // and papers they open from a client's card (the ClientBar shows whose), then our team and their account.
+  legal: [
+    ...g('My matters', OVERVIEW, {id: 'orders', label: 'My requests', icon: 'orders'}, DOCUMENTS, {
+      id: 'consultations',
+      label: 'Consultations',
+      icon: 'consultations',
+    }),
+    ...g(
+      'Do it yourself',
+      {id: 'make', label: 'Make a document', icon: 'make'},
+      {id: 'cases', label: 'Court cases', icon: 'cases'},
+    ),
+    ...g('Book', {id: 'services', label: 'Areas of law', icon: 'services'}),
+    ...ACCOUNT(RECEIPTS),
+  ],
   black: [
     {id: 'overview', label: 'Overview', icon: 'overview', group: 'Practice'},
     {id: 'practice', label: 'Clients', icon: 'practice', group: 'Practice'},
@@ -360,80 +366,132 @@ export const productDashboards = {
     {id: 'services', label: 'Book our team', icon: 'services', group: 'Our team'},
     {id: 'orders', label: 'Team orders', icon: 'orders', group: 'Our team'},
     {...DOCUMENTS, label: 'Order files', group: 'Our team'},
-    {id: 'receipts', label: 'Receipts', icon: 'receipts', group: 'Account'},
-    ...SHARED_SECTIONS.map((x) => ({...x, group: 'Account'})),
+    ...ACCOUNT(RECEIPTS),
   ],
-  green: ORDER_SECTIONS('My sponsorships', 'Plantation drives', [
-    {id: 'portfolio', label: 'Portfolio', icon: 'portfolio'},
-    {id: 'market', label: 'Carbon market', icon: 'market'},
-    {id: 'trees', label: 'My trees', icon: 'trees'},
-    {id: 'certificates', label: 'Certificates', icon: 'certificates'},
-    {id: 'monthly', label: 'Monthly trees', icon: 'repeat'},
-    {id: 'events', label: 'Planting days', icon: 'calendar'},
-    {id: 'teams', label: 'Teams', icon: 'team'},
-  ]),
-  giftox: ORDER_SECTIONS('My gift orders', 'Gift boxes', [
-    {id: 'bulk', label: 'Send to many', icon: 'bulk'},
-    {id: 'build', label: 'Build a box', icon: 'build'},
-    {id: 'dates', label: 'Gift dates', icon: 'calendar'},
-    {id: 'business', label: 'For companies', icon: 'company'},
-  ]),
-  intern: APP_SECTIONS(
-    {id: 'programme', label: 'Programme', icon: 'programme'},
-    {id: 'tasks', label: 'Tasks', icon: 'tasks'},
-    {id: 'classes', label: 'Live classes', icon: 'classes'},
-    {id: 'work', label: 'Paid work', icon: 'work'},
-    {id: 'learn', label: 'Learn', icon: 'learn'},
-    {id: 'exams', label: 'Exams', icon: 'exams'},
-    {id: 'certificates', label: 'Certificates', icon: 'certificates'},
-    {id: 'openings', label: 'Openings', icon: 'openings'},
-    {id: 'internships', label: 'Internships', icon: 'internships'},
-    {id: 'progress', label: 'Progress', icon: 'progress'},
-    {id: 'profile', label: 'Profile', icon: 'profile'},
-    {id: 'company', label: 'Company', icon: 'company'},
-    {id: 'college', label: 'College', icon: 'college'},
-  ),
-  vault: APP_SECTIONS(
-    {id: 'records', label: 'Records', icon: 'records'},
-    {id: 'linked', label: 'Linked accounts', icon: 'linked'},
-    {id: 'files', label: 'Documents', icon: 'files'},
-    {id: 'passwords', label: 'Passwords', icon: 'passwords'},
-    {id: 'networth', label: 'Net worth', icon: 'networth'},
-    {id: 'will', label: 'Will', icon: 'will'},
-    {id: 'legacy', label: 'Nominee and legacy', icon: 'legacy'},
-    {id: 'calendar', label: 'Calendar', icon: 'calendar'},
-    {id: 'family', label: 'Family', icon: 'family'},
-    {id: 'plans', label: 'Plans', icon: 'plans'},
-    {id: 'security', label: 'Security', icon: 'security'},
-  ),
+  green: [
+    ...g(
+      'My impact',
+      OVERVIEW,
+      {id: 'portfolio', label: 'Portfolio', icon: 'portfolio'},
+      {id: 'market', label: 'Carbon market', icon: 'market'},
+    ),
+    ...g(
+      'Trees',
+      {id: 'trees', label: 'My trees', icon: 'trees'},
+      {id: 'certificates', label: 'Certificates', icon: 'certificates'},
+      {id: 'monthly', label: 'Monthly trees', icon: 'repeat'},
+      {id: 'events', label: 'Planting days', icon: 'calendar'},
+      {id: 'teams', label: 'Teams', icon: 'team'},
+    ),
+    ...g(
+      'Sponsor',
+      {id: 'orders', label: 'My sponsorships', icon: 'orders'},
+      {id: 'services', label: 'Plantation drives', icon: 'services'},
+    ),
+    ...ACCOUNT(RECEIPTS),
+  ],
+  giftox: [
+    ...g('My gifts', OVERVIEW, {id: 'orders', label: 'My gift orders', icon: 'orders'}),
+    ...g(
+      'Send',
+      {id: 'services', label: 'Gift boxes', icon: 'services'},
+      {id: 'build', label: 'Build a box', icon: 'build'},
+      {id: 'bulk', label: 'Send to many', icon: 'bulk'},
+      {id: 'dates', label: 'Gift dates', icon: 'calendar'},
+      {id: 'business', label: 'For companies', icon: 'company'},
+    ),
+    ...ACCOUNT(RECEIPTS),
+  ],
+  intern: [
+    ...g(
+      'Learn',
+      OVERVIEW,
+      {id: 'learn', label: 'Learn', icon: 'learn'},
+      {id: 'exams', label: 'Exams', icon: 'exams'},
+      {id: 'certificates', label: 'Certificates', icon: 'certificates'},
+      {id: 'progress', label: 'Progress', icon: 'progress'},
+    ),
+    ...g(
+      'Programme',
+      {id: 'programme', label: 'Programme', icon: 'programme'},
+      {id: 'tasks', label: 'Tasks', icon: 'tasks'},
+      {id: 'classes', label: 'Live classes', icon: 'classes'},
+      {id: 'work', label: 'Paid work', icon: 'work'},
+    ),
+    ...g(
+      'Jobs',
+      {id: 'openings', label: 'Openings', icon: 'openings'},
+      {id: 'internships', label: 'Internships', icon: 'internships'},
+      {id: 'profile', label: 'Profile', icon: 'profile'},
+    ),
+    ...g(
+      'Organisations',
+      {id: 'company', label: 'Company', icon: 'company'},
+      {id: 'college', label: 'College', icon: 'college'},
+    ),
+    ...ACCOUNT(),
+  ],
+  vault: [
+    ...g(
+      'My vault',
+      OVERVIEW,
+      {id: 'records', label: 'Records', icon: 'records'},
+      {id: 'files', label: 'Documents', icon: 'files'},
+      {id: 'passwords', label: 'Passwords', icon: 'passwords'},
+      {id: 'linked', label: 'Linked accounts', icon: 'linked'},
+    ),
+    ...g(
+      'Plan ahead',
+      {id: 'networth', label: 'Net worth', icon: 'networth'},
+      {id: 'calendar', label: 'Calendar', icon: 'calendar'},
+      {id: 'will', label: 'Will', icon: 'will'},
+      {id: 'legacy', label: 'Nominee and legacy', icon: 'legacy'},
+      {id: 'family', label: 'Family', icon: 'family'},
+    ),
+    ...ACCOUNT({id: 'security', label: 'Security', icon: 'security'}, {id: 'plans', label: 'Plans', icon: 'plans'}),
+  ],
   ai: [
-    {id: 'overview', label: 'Chat', icon: 'chat'},
-    {id: 'memory', label: 'Memory', icon: 'memory'},
-    {id: 'plans', label: 'Plans', icon: 'plans'},
-    ...SHARED_SECTIONS,
+    ...g('Pirento AI', {id: 'overview', label: 'Chat', icon: 'chat'}, {id: 'memory', label: 'Memory', icon: 'memory'}),
+    ...ACCOUNT({id: 'plans', label: 'Plans', icon: 'plans'}),
   ],
-  one: APP_SECTIONS(
-    {id: 'sell', label: 'Sell', icon: 'sell'},
-    {id: 'referrals', label: 'Referrals', icon: 'referrals'},
-    {id: 'earnings', label: 'Earnings', icon: 'earnings'},
-    {id: 'training', label: 'Training', icon: 'training'},
-    {id: 'plans', label: 'Plans', icon: 'plans'},
-  ),
-  capital: APP_SECTIONS(
-    {id: 'approvals', label: 'Approvals', icon: 'approvals'},
-    {id: 'bills', label: 'Bills', icon: 'bills'},
-    {id: 'p2p', label: 'P2P udhar', icon: 'p2p'},
-    {id: 'shops', label: 'My shops', icon: 'shops'},
-    {id: 'agreement', label: 'Agreement', icon: 'agreement'},
-    {id: 'insurance', label: 'Insurance', icon: 'insurance'},
-    {id: 'autopay', label: 'Bank auto-pay', icon: 'autopay'},
-  ),
-  'bharat-id': APP_SECTIONS(
-    {id: 'apply', label: 'Application', icon: 'apply'},
-    {id: 'sharing', label: 'Sharing', icon: 'sharing'},
-    {id: 'pin', label: 'PIN', icon: 'passwords'},
-    {id: 'safety', label: 'Safety', icon: 'security'},
-  ),
+  one: [
+    ...g(
+      'Sell',
+      OVERVIEW,
+      {id: 'sell', label: 'Sell', icon: 'sell'},
+      {id: 'referrals', label: 'Referrals', icon: 'referrals'},
+      {id: 'earnings', label: 'Earnings', icon: 'earnings'},
+    ),
+    ...g('Grow', {id: 'training', label: 'Training', icon: 'training'}, {id: 'plans', label: 'Plans', icon: 'plans'}),
+    ...ACCOUNT(),
+  ],
+  capital: [
+    ...g(
+      'Udhar',
+      OVERVIEW,
+      {id: 'approvals', label: 'Approvals', icon: 'approvals'},
+      {id: 'bills', label: 'Bills', icon: 'bills'},
+      {id: 'p2p', label: 'P2P udhar', icon: 'p2p'},
+      {id: 'shops', label: 'My shops', icon: 'shops'},
+    ),
+    ...g(
+      'Terms and cover',
+      {id: 'agreement', label: 'Agreement', icon: 'agreement'},
+      {id: 'insurance', label: 'Insurance', icon: 'insurance'},
+      {id: 'autopay', label: 'Bank auto-pay', icon: 'autopay'},
+    ),
+    ...ACCOUNT(),
+  ],
+  'bharat-id': [
+    ...g(
+      'My ID',
+      OVERVIEW,
+      {id: 'apply', label: 'Application', icon: 'apply'},
+      {id: 'sharing', label: 'Sharing', icon: 'sharing'},
+    ),
+    ...g('Security', {id: 'pin', label: 'PIN', icon: 'passwords'}, {id: 'safety', label: 'Safety', icon: 'security'}),
+    ...ACCOUNT(),
+  ],
 };
 
 // The app products' dashboards (Intern, Vault, One, Bharat ID): headings and the words on each section.
