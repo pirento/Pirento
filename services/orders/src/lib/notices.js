@@ -187,6 +187,21 @@ export const newOrder = (order) =>
     key: `order-${order._id}`,
   });
 
+/** Past its due date: the staffer on it hears, or every orders staffer while nobody has taken it. Told once. */
+export function orderOverdue(order) {
+  const msg = {
+    event: 'staff.order-overdue',
+    brand: 'Pirento admin',
+    label: label(order),
+    big: 'Past its due date',
+    note: `${order.serviceName} was due ${order.dueAt.toLocaleDateString('en-IN', {day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata'})}.`,
+    link: staffLink(order),
+  };
+  return order.assignee?.id
+    ? notify(order.assignee.id, msg)
+    : notifyStaff('orders', {...msg, product: order.product, once: `order-overdue-${order._id}`});
+}
+
 export const orderTaken = (order) => clearStaffNotices(`order-${order._id}`);
 
 export const orderAssigned = (order, assignee, by) =>
@@ -259,6 +274,17 @@ export const morningDigest = (day, d) =>
     note: `${d.tickets ?? '?'} tickets open, ${d.unassigned} orders not taken, ${d.refunds} refunds waiting, ${d.parcels} parcels need a look.`,
     link: '/admin',
     once: `digest-${day}`,
+  });
+
+/** Finance's morning report: yesterday's invoices, their GST, credit notes and refunds still to send. */
+export const financeDaily = (day, f) =>
+  notifyStaff('payments', {
+    event: 'staff.finance-daily',
+    label: `Invoiced ${day}`,
+    big: `${rupees(f.total)} · ${f.invoices} invoice${f.invoices === 1 ? '' : 's'}`,
+    note: `GST ${rupees(f.tax)}. ${f.credits} credit note${f.credits === 1 ? '' : 's'}, ${rupees(f.credited)}. ${f.refunds} refund${f.refunds === 1 ? '' : 's'} waiting.`,
+    link: '/admin/numbers',
+    once: `finance-${day}`,
   });
 
 /** Blue Dart or Razorpay is failing: once an hour to the superadmins. */

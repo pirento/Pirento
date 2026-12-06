@@ -228,6 +228,35 @@ function Flags({id}) {
   );
 }
 
+/** One PAN or mobile on more than one person's application, across every application past draft. */
+function Signals() {
+  const list = useApi('/identity/staff/signals');
+  if (list.error) return <p className="mt-8 body">⚠ {list.error.message}</p>;
+  if (!list.data) return null;
+  return (
+    <div className="mt-8 space-y-4">
+      <p className="text-sm text-muted">
+        Check before acting: a family can share a mobile. Search a Bharat ID to open it.
+      </p>
+      {list.data.length === 0 && <p className="body">No details shared between people.</p>}
+      <ul className="divide-y divide-rule rounded-[18px] border border-rule">
+        {list.data.map((g) => (
+          <li key={g.signal + g.key} className="px-4 py-4 text-sm">
+            <p className="font-medium">
+              {g.signal} {g.key}
+            </p>
+            <p className="mt-1 text-muted">
+              {g.applications
+                .map((a) => `${a.bharatId ?? `application ${String(a.id).slice(-6)}`} (${a.status})`)
+                .join(' · ')}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /** Basic Bharat IDs whose holder did the video KYC: check the files, then make it Full or send it back. */
 function Upgrades() {
   const list = useApi('/identity/staff/upgrades');
@@ -292,6 +321,7 @@ export function IdentityAdmin() {
           ['applications', 'Applications and IDs'],
           ['changes', 'Change requests'],
           ['upgrades', 'Upgrades to Full'],
+          ['signals', 'Shared details'],
         ].map(([id, label]) => (
           <button
             key={id}
@@ -304,7 +334,15 @@ export function IdentityAdmin() {
           </button>
         ))}
       </div>
-      {view === 'changes' ? <ChangeQueue /> : view === 'upgrades' ? <Upgrades /> : <IdentityQueue />}
+      {view === 'changes' ? (
+        <ChangeQueue />
+      ) : view === 'upgrades' ? (
+        <Upgrades />
+      ) : view === 'signals' ? (
+        <Signals />
+      ) : (
+        <IdentityQueue />
+      )}
     </>
   );
 }

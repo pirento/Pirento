@@ -8,6 +8,7 @@ import {Button} from '../../components/ui/Button';
 import {Section} from '../../components/ui/Heading';
 import {Tag} from '../../components/ui/Tag';
 import {TextArea} from '../../components/ui/TextArea';
+import {ReplyTemplates} from './ReplyTemplates';
 import {useSignedIn} from '../auth/useSignedIn';
 import {NotFound} from '../ecosystem/NotFoundPage';
 import {STATUS} from './status';
@@ -132,6 +133,7 @@ export function Ticket() {
             className="mt-10 max-w-3xl space-y-4"
           >
             <TextArea label="Reply" value={reply} onChange={(e) => setReply(e.target.value)} />
+            {staffView && <ReplyTemplates text={reply} onPick={setReply} />}
             {error && (
               <p role="alert" className="text-sm">
                 ⚠ {error}
@@ -159,7 +161,74 @@ export function Ticket() {
             </div>
           </form>
         )}
+        {t.status === 'closed' && <Rating ticket={t} staffView={staffView} onDone={ticket.reload} />}
       </Section>
     </div>
+  );
+}
+
+/** A closed request: its customer rates it once; the team sees what they said. */
+function Rating({ticket: t, staffView, onDone}) {
+  const words = copy.rating;
+  const [stars, setStars] = useState(0);
+  const [comment, setComment] = useState('');
+  const [error, setError] = useState('');
+  if (t.rating)
+    return (
+      <div className="mt-10 max-w-3xl rounded-[18px] border border-rule p-5 text-sm">
+        <p>{staffView ? words.team(t.rating.stars) : words.thanks(t.rating.stars)}</p>
+        {t.rating.comment && <p className="mt-2 whitespace-pre-wrap text-muted">{t.rating.comment}</p>}
+      </div>
+    );
+  if (staffView) return null;
+  return (
+    <form
+      className="mt-10 max-w-3xl space-y-4 rounded-[18px] border border-rule p-5"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setError('');
+        try {
+          await api(`/support/${t._id}/rating`, {method: 'POST', body: {stars, comment: comment || undefined}});
+          onDone();
+        } catch (err) {
+          setError(err.message);
+        }
+      }}
+    >
+      <fieldset>
+        <legend className="font-medium">{words.ask}</legend>
+        <p className="mt-1 text-sm text-muted">{words.note}</p>
+        <div className="mt-3 flex gap-2">
+          {[1, 2, 3, 4, 5].map((n) => (
+            <button
+              key={n}
+              type="button"
+              aria-pressed={stars === n}
+              aria-label={`${n} out of 5`}
+              onClick={() => setStars(n)}
+              className={`size-11 rounded-full border tabular-nums ${n <= stars ? 'border-ink bg-ink text-paper' : 'border-rule hover:border-ink'}`}
+            >
+              {n}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      <TextArea
+        label={words.comment}
+        required={false}
+        rows={2}
+        maxLength={500}
+        value={comment}
+        onChange={(e) => setComment(e.target.value)}
+      />
+      {error && (
+        <p role="alert" className="text-sm">
+          ⚠ {error}
+        </p>
+      )}
+      <Button type="submit" icon={null} disabled={!stars}>
+        {words.send}
+      </Button>
+    </form>
   );
 }

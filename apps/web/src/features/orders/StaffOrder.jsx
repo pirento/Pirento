@@ -1,6 +1,14 @@
 // One order in the staff queue, with its actions.
 import {useState} from 'react';
-import {ACCESS, HANDS_OUT_WORK, STAFF_TRANSITIONS, askedQuestions, needsDetails, statusLabel} from '@pirento/shared';
+import {
+  ACCESS,
+  HANDS_OUT_WORK,
+  STAFF_TRANSITIONS,
+  askedQuestions,
+  isOverdue,
+  needsDetails,
+  statusLabel,
+} from '@pirento/shared';
 import {Button} from '../../components/ui/Button';
 import {Field} from '../../components/ui/Field';
 import {Tag} from '../../components/ui/Tag';
@@ -21,6 +29,7 @@ const ACTION = {in_progress: 'Start work', completed: 'Mark completed', cancelle
 export const FILTERS = [
   {label: 'Open', value: ''},
   {label: 'Mine', value: 'mine=1'},
+  {label: 'Overdue', value: 'overdue=1'},
   {label: 'Paid', value: 'paid'},
   {label: 'In progress', value: 'in_progress'},
   {label: 'Unpaid', value: 'pending_payment'},
@@ -83,9 +92,14 @@ export function StaffOrder({order, onChange}) {
             {order.assignee && ` · with ${order.assignee.email}`}
             {order.coupon && ` · ${order.coupon}`}
             {needsDetails(order) && ' · waiting on the customer’s details'}
+            {order.dueAt &&
+              !isOverdue(order) &&
+              ['paid', 'in_progress'].includes(order.status) &&
+              ` · due ${formatDate(order.dueAt)}`}
           </span>
         </span>
         <span className="flex items-center gap-3">
+          {isOverdue(order) && <Tag tone="accent">Overdue since {formatDate(order.dueAt)}</Tag>}
           <Tag tone={order.status === 'paid' ? 'accent' : 'rule'}>{statusLabel(order.status)}</Tag>
           <span className="tabular-nums">{inr(order.amount / 100)}</span>
         </span>

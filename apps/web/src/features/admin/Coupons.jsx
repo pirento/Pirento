@@ -108,8 +108,9 @@ export function Coupons() {
         error={list.error}
         rows={list.data}
         empty="No codes yet."
+        csvName="pirento-codes.csv"
         columns={[
-          {label: 'Code', cell: (c) => <span className="font-medium">{c.code}</span>},
+          {label: 'Code', csv: (c) => c.code, cell: (c) => <span className="font-medium">{c.code}</span>},
           {label: 'Takes off', cell: (c) => (c.kind === 'percent' ? `${c.value}%` : `₹${c.value}`)},
           {label: 'On', cell: (c) => PRODUCTS.find((p) => p.slug === c.product)?.name ?? 'Every product'},
           {label: 'Used (paid orders)', right: true, cell: (c) => `${c.uses}${c.maxUses ? ` / ${c.maxUses}` : ''}`},

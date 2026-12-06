@@ -6,6 +6,7 @@ import {Button} from '../../components/ui/Button';
 import {Field} from '../../components/ui/Field';
 import {Tag} from '../../components/ui/Tag';
 import {api} from '../../lib/api/client';
+import {DataTable} from './DataTable';
 import {useApi} from '../../lib/api/useApi';
 import {useSession} from '../../lib/api/session';
 import {formatDate, formatDay, inr} from '../../lib/format';
@@ -344,7 +345,39 @@ function Grade({t, onDone}) {
   );
 }
 
-const TABS = {prices: 'Prices', enrolments: 'Enrolments', classes: 'Live classes', grading: 'Tasks to grade'};
+const TABS = {
+  prices: 'Prices',
+  enrolments: 'Enrolments',
+  mentors: 'Mentors',
+  classes: 'Live classes',
+  grading: 'Tasks to grade',
+};
+
+/** Each mentor's load, so the team spreads interns fairly; the last 30 days' check-ins. */
+function Mentors() {
+  const load = useApi('/learning/staff/intern/mentors');
+  if (load.error) return <p className="text-muted">⚠ {load.error.message}</p>;
+  if (!load.data) return null;
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-muted">
+        {load.data.unmentored} running intern{load.data.unmentored === 1 ? '' : 's'} without a mentor.
+      </p>
+      <DataTable
+        rows={load.data.mentors}
+        rowKey={(m) => m.email}
+        empty="No mentors yet."
+        columns={[
+          {label: 'Mentor', cell: (m) => m.email},
+          {label: 'Interns', right: true, cell: (m) => m.interns},
+          {label: 'Check-ins ahead', right: true, cell: (m) => m.ahead},
+          {label: 'Done, 30 days', right: true, cell: (m) => m.done},
+          {label: 'Missed, 30 days', right: true, cell: (m) => m.missed},
+        ]}
+      />
+    </div>
+  );
+}
 
 export function Programme() {
   const {user} = useSession();
@@ -385,6 +418,7 @@ export function Programme() {
           </div>
         </div>
       )}
+      {tab === 'mentors' && <Mentors />}
       {tab === 'classes' && <Classes tracks={tracks.data} />}
       {tab === 'grading' && (
         <div>

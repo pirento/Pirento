@@ -9,6 +9,7 @@ import {Button} from '../../components/ui/Button';
 import {Field} from '../../components/ui/Field';
 import {StatusTag, Tag} from '../../components/ui/Tag';
 import {TextArea} from '../../components/ui/TextArea';
+import {ReplyTemplates} from '../support/ReplyTemplates';
 import {api} from '../../lib/api/client';
 import {useApi} from '../../lib/api/useApi';
 import {formatDate} from '../../lib/format';
@@ -132,6 +133,7 @@ function Conversation({id, onChange}) {
           onChange={(e) => setText(e.target.value)}
           required={false}
         />
+        <ReplyTemplates text={text} onPick={setText} />
         <p className="text-xs text-muted">
           {c.windowOpen
             ? 'They wrote in the last 24 hours: this goes as a normal message.'

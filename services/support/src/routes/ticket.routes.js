@@ -92,6 +92,23 @@ ticketRoutes.post('/:id/close', async (req, res) => {
   res.json({data: forCaller(req, closed ?? ticket)});
 });
 
+/** The customer rates their closed ticket, once: 1–5 stars and an optional line for the team. */
+ticketRoutes.post(
+  '/:id/rating',
+  validate(z.object({stars: z.number().int().min(1).max(5), comment: z.string().trim().max(500).optional()})),
+  async (req, res) => {
+    const rated = isId(req.params.id)
+      ? await Ticket.findOneAndUpdate(
+          {_id: req.params.id, userId: req.user.sub, status: 'closed', rating: {$exists: false}},
+          {$set: {rating: {stars: req.body.stars, comment: req.body.comment || undefined, at: new Date()}}},
+          {new: true},
+        )
+      : null;
+    if (!rated) throw new ApiError(409, 'NOT_RATEABLE', 'Only your own closed ticket can be rated, once');
+    res.json({data: forCaller(req, rated)});
+  },
+);
+
 /** Staff only, on someone else's ticket. */
 async function staffTicket(req) {
   const ticket = await findTicket(req);

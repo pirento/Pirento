@@ -7,6 +7,7 @@ import {Certificates} from './Certificates';
 import {Partners} from './Partners';
 import {Services} from './Services';
 import {Audit} from './Audit';
+import {System} from './System';
 import {Withdrawals} from './Withdrawals';
 import {Coupons} from './Coupons';
 import {Team} from './Team';
@@ -36,6 +37,7 @@ import {EnrolQueue} from '../identity/EnrolQueue';
 import {Centres} from '../identity/Centres';
 import {FILTERS, StaffOrder} from '../orders/StaffOrder';
 import {TicketQueue} from '../support/TicketQueue';
+import {Numbers} from './Numbers';
 
 export const SECTIONS = {
   overview: Overview,
@@ -47,6 +49,7 @@ export const SECTIONS = {
       filters={FILTERS}
       byProduct={{}}
       search="Order number, email or service"
+      assign={{path: (id) => `/orders/staff/${id}/assign`, area: 'orders'}}
       render={(o, reload) => <StaffOrder key={o._id} order={o} onChange={reload} />}
     />
   ),
@@ -83,4 +86,6 @@ export const SECTIONS = {
   partners: Partners,
   services: Services,
   audit: Audit,
+  system: System,
+  numbers: Numbers,
 };

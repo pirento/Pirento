@@ -37,6 +37,8 @@ export const Ticket = mongoose.model(
       assignee: {_id: false, id: String, email: String},
       callbackAt: Date, // when the team will call the customer back (a callback request, or any ticket)
       notes: [{_id: false, by: String, body: String, at: {type: Date, default: Date.now}}],
+      // The customer's rating once it is closed, given once; the comment goes when the account is deleted.
+      rating: {_id: false, stars: Number, comment: String, at: Date},
     },
     {timestamps: true},
   ),

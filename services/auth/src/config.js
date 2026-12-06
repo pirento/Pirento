@@ -28,6 +28,10 @@ export const config = {
 
   accessTokenLife: '15m',
   refreshDays: 30,
+  // A staff sign-in lasts this long however often it refreshes; then the staffer signs in again.
+  staffSessionHours: Number(env('STAFF_SESSION_HOURS', 12)),
+  // The staff door asks for a code sent to the work email after the password (off only for a local demo).
+  staffTwoStep: env('STAFF_TWO_STEP', 'on') !== 'off',
   refreshCookie: 'pirento_rt',
 
   walletUrl: env('WALLET_URL', 'http://127.0.0.1:4002'),
@@ -43,6 +47,9 @@ export const config = {
   testUserPassword: env('TEST_USER_PASSWORD', ''),
   /** Services that keep personal data and forget it when an account is deleted. */
   forgetUrls: () => DATA_SERVICES.map(([, key, url]) => env(key, url)),
+  // Where admin's account page reads each product's short summary (/internal/assistant, as Pirento AI does).
+  overviewUrls: () =>
+    DATA_SERVICES.filter(([name]) => !['ai', 'black'].includes(name)).map(([name, key, url]) => [name, env(key, url)]),
   /** The same services by name, for a person's data download (Vault apart: it opens only with the PIN). */
   exportUrls: () => DATA_SERVICES.filter(([name]) => name !== 'vault').map(([name, key, url]) => [name, env(key, url)]),
 

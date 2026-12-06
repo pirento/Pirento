@@ -41,6 +41,45 @@ staff.put('/enrolments/:id/mentor', validate(z.object({mine: z.boolean()})), asy
   res.json({data: done});
 });
 
+/** Each mentor's load: running interns, check-ins ahead, and the last 30 days' done and missed; and who has none. */
+staff.get('/mentors', async (_req, res) => {
+  const since = new Date(Date.now() - 30 * 86_400_000);
+  const now = new Date();
+  const [interns, checks, unmentored] = await Promise.all([
+    Enrolment.aggregate([
+      {$match: {status: 'active', 'mentor.id': {$exists: true}}},
+      {$group: {_id: '$mentor.id', email: {$first: '$mentor.email'}, interns: {$sum: 1}}},
+    ]),
+    CheckIn.aggregate([
+      {$match: {$or: [{at: {$gte: since}}, {status: 'planned'}]}},
+      {
+        $group: {
+          _id: '$mentorId',
+          ahead: {$sum: {$cond: [{$and: [{$eq: ['$status', 'planned']}, {$gte: ['$at', now]}]}, 1, 0]}},
+          done: {$sum: {$cond: [{$eq: ['$status', 'done']}, 1, 0]}},
+          missed: {$sum: {$cond: [{$eq: ['$status', 'missed']}, 1, 0]}},
+        },
+      },
+    ]),
+    Enrolment.countDocuments({status: 'active', 'mentor.id': {$exists: false}}),
+  ]);
+  const of = Object.fromEntries(checks.map((c) => [c._id, c]));
+  res.json({
+    data: {
+      unmentored,
+      mentors: interns
+        .map((m) => ({
+          email: m.email,
+          interns: m.interns,
+          ahead: of[m._id]?.ahead ?? 0,
+          done: of[m._id]?.done ?? 0,
+          missed: of[m._id]?.missed ?? 0,
+        }))
+        .sort((a, b) => b.interns - a.interns),
+    },
+  });
+});
+
 staff.get('/enrolments/:id/checkins', async (req, res) => {
   const e = await enrolmentOf(req.params.id);
   if (req.user.role === 'mentor' && e.mentor?.id !== req.user.sub) throw notFound('Enrolment not found');

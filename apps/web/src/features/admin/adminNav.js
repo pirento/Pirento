@@ -2,10 +2,12 @@
 // The same list drives the admin sidebar and the admin router, and mirrors
 // the role checks each service makes on its own routes.
 import {
+  Activity,
   BadgeCheck,
   BookOpen,
   Building2,
   Banknote,
+  ChartColumn,
   Briefcase,
   ClipboardList,
   CreditCard,
@@ -56,6 +58,14 @@ export const ADMIN_SECTIONS = [
     icon: LayoutDashboard,
     roles: STAFF,
     intro: 'What needs doing now. Finance, superadmins and team leads also see the numbers for the whole ecosystem.',
+  },
+  {
+    id: 'numbers',
+    group: 'Home',
+    label: 'Numbers',
+    icon: ChartColumn,
+    roles: ACCESS.numbers,
+    intro: 'How far orders get, revenue by product from invoices, and each staffer’s work and ratings.',
   },
   {
     id: 'my-work',
@@ -355,6 +365,14 @@ export const ADMIN_SECTIONS = [
     icon: ScrollText,
     roles: ACCESS.audit,
     intro: 'Every staff action: roles, suspensions, money, orders, IDs, tickets, settings.',
+  },
+  {
+    id: 'system',
+    group: 'Settings',
+    label: 'System',
+    icon: Activity,
+    roles: ACCESS.system,
+    intro: 'Is every service up, how its timed jobs last ran, and switches that stop a money flow at once.',
   },
 ];
 

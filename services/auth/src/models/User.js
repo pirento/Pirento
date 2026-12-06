@@ -39,6 +39,10 @@ export const User = mongoose.model(
       devices: {type: [String], default: [], select: false},
       // The last 20 sign-ins (when and which browser), for Account → Security.
       signIns: {type: [{_id: false, at: Date, device: String}], default: [], select: false},
+      // The team's own notes and tags on the account (admin → users): never shown in the person's own views,
+      // but in their data download, and cleared when the account is deleted.
+      staffNotes: {type: [{text: String, by: String, at: Date}], default: [], select: false},
+      tags: {type: [String], default: [], select: false},
       termsAcceptedAt: Date,
       termsVersion: String,
     },

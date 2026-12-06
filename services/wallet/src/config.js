@@ -7,6 +7,8 @@ export const config = {
   databaseUrl: env('DATABASE_URL', 'postgres://pirento:pirento@127.0.0.1:5432/pirento_wallet'),
   databaseSsl: process.env.DATABASE_SSL === 'true',
   poolSize: Number(env('PG_POOL', 20)),
+  // A manual adjustment above this many rupees waits for a second finance person or superadmin.
+  adjustSoloRupees: Number(env('WALLET_ADJUST_SOLO', 5000)),
   ordersUrl: env('ORDERS_URL', 'http://127.0.0.1:4004'), // invoices for sales paid from the wallet
   // Test money is refused in production unless someone switches it on on purpose.
   testTopupAllowed: () => !isProduction() || process.env.ALLOW_TEST_TOPUP === 'true',

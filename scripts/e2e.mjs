@@ -21,6 +21,12 @@ async function call(path, {method = 'GET', body, token, headers = {}} = {}) {
   });
   return {status: r.status, ...(await r.json().catch(() => ({})))};
 }
+// The staff door has two steps: the password, then the code sent to the work email (shown off production).
+async function staffIn(body) {
+  const first = await call('/auth/staff/login', {method: 'POST', body});
+  if (!first.data?.twoStep) return first;
+  return call('/auth/staff/login/code', {method: 'POST', body: {ticket: first.data.ticket, code: first.data.devCode}});
+}
 async function login(email) {
   const {data} = await call('/auth/otp/request', {method: 'POST', body: {email}});
   // acceptTerms: a first email sign-in creates the account, which needs the terms accepted.
@@ -243,6 +249,27 @@ check(
   market0?.open && market0.price === 124550 && market0.history.length >= 1,
   market0,
 );
+{
+  // A superadmin's kill switch stops trading at once and starts it again; nobody else may flip it.
+  const flip = (stopped, token = boss) => call('/catalog/staff/switches', {method: 'PUT', token, body: {stopped}});
+  check('customers cannot flip a kill switch', (await flip(['green-trading'], user)).status === 403);
+  await flip(['green-trading']);
+  check(
+    'a stopped market reads closed and refuses a buy',
+    (await call('/green/market')).data?.open === false && (await trade('buy', 100)).status === 409,
+  );
+  await flip([]);
+  check('switched back on, it opens again', (await call('/green/market')).data?.open === true);
+  const sys = (await call('/system', {token: boss})).data;
+  check(
+    'admin → System shows every service up, with its timed jobs',
+    sys?.services?.length === 12 &&
+      sys.services.every((x) => x.ok && Array.isArray(x.jobs)) &&
+      sys.services.some((x) => x.jobs.length > 0),
+    sys?.services?.map((x) => [x.name, x.ok, x.jobs?.length]),
+  );
+  check('System is for superadmins only', (await call('/system', {token: user})).status === 403);
+}
 await call('/wallet/topup', {method: 'POST', token: user, body: {amount: 2000}});
 const greenWallet0 = (await call('/wallet', {token: user})).data.balance;
 const greenBought = await trade('buy', 150);
@@ -1643,6 +1670,12 @@ check('staff reply → answered', ans?.status === 'answered' && ans.messages.at(
 const back = (await call(`/support/${t._id}/messages`, {method: 'POST', token: user, body: {body: 'Thanks!'}})).data;
 check('customer reply → open', back?.status === 'open');
 check('close', (await call(`/support/${t._id}/close`, {method: 'POST', token: user})).data?.status === 'closed');
+const rated = await call(`/support/${t._id}/rating`, {method: 'POST', token: user, body: {stars: 2, comment: 'Slow'}});
+check('the customer rates a closed request', rated.data?.rating?.stars === 2, rated);
+check(
+  'once only',
+  (await call(`/support/${t._id}/rating`, {method: 'POST', token: user, body: {stars: 5}})).status === 409,
+);
 
 // ── Sessions: refresh rotation, logout ──────────────────────────────────
 async function loginWithCookie(email) {
@@ -1674,6 +1707,37 @@ const found = (await call(`/auth/admin/users?q=${encodeURIComponent('staff')}`, 
 const target = found.users.find((u) => u.email.startsWith('staff'));
 check('admin can search users', found.total > 0 && target);
 const bossId = (await call('/auth/admin/users?q=boss%40example.com', {token: boss})).data.users[0]._id;
+// Customer 360: each product's summary, the team's notes and tags, never shown to the person.
+{
+  const meId = (await call('/auth/me', {token: user})).data._id;
+  const view = (await call(`/auth/admin/users/${meId}/overview`, {token: boss})).data;
+  check('the account across Pirento', view && 'wallet' in view && 'orders' in view, view && Object.keys(view));
+  const noted = await call(`/auth/admin/users/${meId}/notes`, {
+    method: 'POST',
+    token: boss,
+    body: {text: 'Called, wants a callback'},
+  });
+  check('the team writes a note', noted.status === 201 && noted.data.at(-1).by === 'boss@example.com');
+  const tagged = await call(`/auth/admin/users/${meId}/tags`, {
+    method: 'PUT',
+    token: boss,
+    body: {tags: ['VIP', 'vip', 'business']},
+  });
+  check('tags are kept once, in small letters', tagged.data?.join() === 'vip,business', tagged.data);
+  check(
+    'a bad tag is refused',
+    (await call(`/auth/admin/users/${meId}/tags`, {method: 'PUT', token: boss, body: {tags: ['<b>']}})).status === 400,
+  );
+  const read = (await call(`/auth/admin/users/${meId}`, {token: boss})).data;
+  check('the user page shows them', read.staffNotes?.length >= 1 && read.tags?.includes('vip'));
+  const mine = (await call('/auth/me', {token: user})).data;
+  check('the person never sees them', !('staffNotes' in mine) && !('tags' in mine));
+  check(
+    'customers cannot write notes',
+    (await call(`/auth/admin/users/${meId}/notes`, {method: 'POST', token: user, body: {text: 'hello there'}}))
+      .status === 403,
+  );
+}
 check(
   'cannot change own role',
   (await call(`/auth/admin/users/${bossId}/role`, {method: 'PATCH', token: boss, body: {role: 'customer'}})).status ===
@@ -1877,8 +1941,29 @@ check(
 }
 await call(`/auth/admin/users/${supUser._id}/suspend`, {method: 'PATCH', token: boss, body: {suspended: false}});
 check('restored can sign in', Boolean((await loginWithCookie(supUser.email)).token));
-const trail = (await call('/auth/admin/audit', {token: boss})).data ?? [];
-const actions = new Set(trail.map((r) => r.action));
+// Each action asked for on its own: the trail shows 100 rows a page.
+const auditHas = async (actions) =>
+  new Set(
+    (
+      await Promise.all(
+        actions.map(async (a) =>
+          (await call(`/auth/admin/audit?action=${encodeURIComponent(a)}`, {token: boss})).data?.items?.some(
+            (r) => r.action === a,
+          )
+            ? a
+            : null,
+        ),
+      )
+    ).filter(Boolean),
+  );
+const actions = await auditHas([
+  'role.change',
+  'account.suspend',
+  'account.restore',
+  'order.completed',
+  'bharat-id.approve',
+  'ticket.reply',
+]);
 check(
   'audit trail records staff actions',
   ['role.change', 'account.suspend', 'account.restore', 'order.completed', 'bharat-id.approve', 'ticket.reply'].every(
@@ -1997,7 +2082,7 @@ const completeReferred = async () => {
   return {ro, fin};
 };
 {
-  const before = (await call('/wallet', {token: user})).data.balance;
+  let before = (await call('/wallet', {token: user})).data.balance;
   const {ro, fin} = await completeReferred();
   const due = Math.floor((ro.amount * 5) / 100);
   check(
@@ -2700,17 +2785,63 @@ check(
     await call('/wallet/staff/adjust', {
       method: 'POST',
       token: supAgain,
-      body: {userId: userMe._id, type: 'credit', amount: 5, reason: 'test'},
+      body: {key: crypto.randomUUID(), userId: userMe._id, type: 'credit', amount: 5, reason: 'test'},
     })
   ).status === 403,
 );
-const before = (await call('/wallet', {token: user})).data.balance;
+let before = (await call('/wallet', {token: user})).data.balance;
 await call('/wallet/staff/adjust', {
   method: 'POST',
   token: boss,
-  body: {userId: userMe._id, type: 'credit', amount: 250, reason: 'Goodwill'},
+  body: {key: crypto.randomUUID(), userId: userMe._id, type: 'credit', amount: 250, reason: 'Goodwill'},
 });
 check('adjust credits', (await call('/wallet', {token: user})).data.balance === before + 25000);
+{
+  // The same key twice moves money once; above the solo limit it waits for a second person.
+  const key = crypto.randomUUID();
+  const body = {userId: userMe._id, type: 'credit', amount: 1, reason: 'Twice', key};
+  const was = (await call('/wallet', {token: user})).data.balance;
+  await Promise.all([1, 2].map(() => call('/wallet/staff/adjust', {method: 'POST', token: boss, body})));
+  check('an adjustment sent twice moves money once', (await call('/wallet', {token: user})).data.balance === was + 100);
+  const big = await call('/wallet/staff/adjust', {
+    method: 'POST',
+    token: boss,
+    body: {userId: userMe._id, type: 'credit', amount: 6000, reason: 'Large goodwill', key: crypto.randomUUID()},
+  });
+  check('a large adjustment waits', big.status === 202 && big.data?.pending === true, big);
+  check('and moves nothing yet', (await call('/wallet', {token: user})).data.balance === was + 100);
+  const waiting = (await call('/wallet/staff/adjustments?status=pending', {token: boss})).data?.items?.find(
+    (a) => a.reason === 'Large goodwill',
+  );
+  const self = await call(`/wallet/staff/adjustments/${waiting?.id}`, {
+    method: 'PATCH',
+    token: boss,
+    body: {decision: 'approve'},
+  });
+  check('the one who asked cannot approve it', self.error?.code === 'SAME_PERSON', self);
+  const root0 = (await staffIn({staffId: 'root.admin', password: 'change-me-now-123'})).data.token;
+  const fid = `fin${Date.now().toString().slice(-6)}`;
+  await call('/auth/admin/staff', {
+    method: 'POST',
+    token: root0,
+    body: {staffId: fid, email: `${fid}@example.com`, role: 'finance', password: 'first-pass-123'},
+  });
+  const fin = (await staffIn({staffId: fid, password: 'first-pass-123'})).data.token;
+  const ok = await call(`/wallet/staff/adjustments/${waiting?.id}`, {
+    method: 'PATCH',
+    token: fin,
+    body: {decision: 'approve'},
+  });
+  check('a second finance person approves it', ok.status === 200, ok);
+  check('then the money moves', (await call('/wallet', {token: user})).data.balance === was + 100 + 600000);
+  const again = await call(`/wallet/staff/adjustments/${waiting?.id}`, {
+    method: 'PATCH',
+    token: fin,
+    body: {decision: 'approve'},
+  });
+  check('it is decided once', again.status === 404, again);
+  before += 100 + 600000; // what this block added, so the withdrawal checks below still add up
+}
 check(
   'withdrawal needs a UPI ID',
   (await call('/wallet/withdrawals', {method: 'POST', token: user, body: {amount: 100, upi: 'nope'}})).status === 400,
@@ -2939,7 +3070,7 @@ if (process.env.RAZORPAYX_WEBHOOK_SECRET) {
   await call('/wallet/staff/adjust', {
     method: 'POST',
     token: boss,
-    body: {userId: userMe._id, type: 'credit', amount: 1000, reason: 'Payout tests'},
+    body: {key: crypto.randomUUID(), userId: userMe._id, type: 'credit', amount: 1000, reason: 'Payout tests'},
   });
   const start = await balance();
   const p1 = await ask('asha@upi');
@@ -3631,6 +3762,7 @@ await call('/wallet/staff/adjust', {
   method: 'POST',
   token: boss,
   body: {
+    key: crypto.randomUUID(),
     userId: (await call('/auth/me', {token: user})).data._id,
     type: 'credit',
     amount: o3.amount / 100,
@@ -3639,6 +3771,26 @@ await call('/wallet/staff/adjust', {
 });
 await call(`/orders/${o3._id}/pay/wallet`, {method: 'POST', token: user});
 check('paying counts the code', (await usesOf()) === 1);
+{
+  // Paid: due 7 days on (GST registration takes 3-7 days); the due date lands a moment after payment.
+  const due = await (async () => {
+    for (let i = 0; i < 20; i++) {
+      const o = (await call(`/orders/${o3._id}`, {token: user})).data;
+      if (o?.dueAt) return o;
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    return null;
+  })();
+  check(
+    'a paid order gets its due date from the delivery time',
+    due && Math.round((new Date(due.dueAt) - new Date(due.paidAt)) / 86_400_000) === 7,
+    due && [due.paidAt, due.dueAt],
+  );
+  check(
+    'the overdue view lists only late work',
+    (await call('/orders/staff/queue?overdue=1', {token: boss})).data?.every((o) => new Date(o.dueAt) < new Date()),
+  );
+}
 check(
   'a used-up code is refused',
   (await call('/orders', {method: 'POST', token: user, body: {serviceSlug: 'gst-registration', coupon: code2, intake}}))
@@ -3662,6 +3814,7 @@ await call('/wallet/staff/adjust', {
   method: 'POST',
   token: boss,
   body: {
+    key: crypto.randomUUID(),
     userId: (await call('/auth/me', {token: user})).data._id,
     type: 'credit',
     amount: (oa.amount + ob.amount) / 100,
@@ -3721,9 +3874,7 @@ check(
     undefined,
 );
 
-const root = (
-  await call('/auth/staff/login', {method: 'POST', body: {staffId: 'root.admin', password: 'change-me-now-123'}})
-).data;
+const root = (await staffIn({staffId: 'root.admin', password: 'change-me-now-123'})).data;
 check('seeded superadmin signs in with staff ID', root?.user?.role === 'superadmin', root);
 const sid = `ops${Date.now().toString().slice(-6)}`;
 const made = await call('/auth/admin/staff', {
@@ -3737,8 +3888,7 @@ check(
   made,
 );
 // Operations staff see their own work and unassigned work, never someone else's.
-const other = (await call('/auth/staff/login', {method: 'POST', body: {staffId: sid, password: 'first-pass-123'}})).data
-  .token;
+const other = (await staffIn({staffId: sid, password: 'first-pass-123'})).data.token;
 check(
   "staff cannot pay or cancel a customer's order",
   (await call(`/orders/${disc._id}/pay/wallet`, {method: 'POST', token: root.token})).status === 404 &&
@@ -3765,21 +3915,32 @@ check(
     })
   ).status === 403,
 );
-const wrong = await call('/auth/staff/login', {method: 'POST', body: {staffId: sid, password: 'not-the-password'}});
+const wrong = await staffIn({staffId: sid, password: 'not-the-password'});
 check('wrong password', wrong.status === 401 && wrong.error.message === 'Wrong staff ID or password');
 const unknown = await call('/auth/staff/login', {
   method: 'POST',
   body: {staffId: `nobody.${Date.now()}`, password: 'whatever-123'}, // new each run: the backoff remembers a day
 });
 check('unknown staff ID answers the same', unknown.status === 401 && unknown.error.message === wrong.error.message);
-check(
-  'a wrong try slows the next',
-  (await call('/auth/staff/login', {method: 'POST', body: {staffId: sid, password: 'first-pass-123'}})).status === 429,
-);
+check('a wrong try slows the next', (await staffIn({staffId: sid, password: 'first-pass-123'})).status === 429);
 await new Promise((r) => setTimeout(r, 1100));
-const opsLogin = (await call('/auth/staff/login', {method: 'POST', body: {staffId: sid, password: 'first-pass-123'}}))
-  .data;
+const opsLogin = (await staffIn({staffId: sid, password: 'first-pass-123'})).data;
 check('new staff signs in', opsLogin?.user?.role === 'staff');
+const half = (await call('/auth/staff/login', {method: 'POST', body: {staffId: sid, password: 'first-pass-123'}})).data;
+check('a staff password alone opens no session', half?.twoStep === true && !half.token && Boolean(half.ticket), half);
+check(
+  'a wrong staff code is refused',
+  (
+    await call('/auth/staff/login/code', {
+      method: 'POST',
+      body: {ticket: half?.ticket, code: half?.devCode === '000000' ? '111111' : '000000'},
+    })
+  ).status === 400,
+);
+check(
+  'a forged staff ticket is refused',
+  (await call('/auth/staff/login/code', {method: 'POST', body: {ticket: 'x.y.z', code: '123456'}})).status === 401,
+);
 check(
   'change own password needs the current one',
   (
@@ -3795,32 +3956,21 @@ await call('/auth/me/password', {
   token: opsLogin.token,
   body: {current: 'first-pass-123', next: 'second-pass-123'},
 });
-check(
-  'changed password works',
-  Boolean(
-    (await call('/auth/staff/login', {method: 'POST', body: {staffId: sid, password: 'second-pass-123'}})).data?.token,
-  ),
-);
+check('changed password works', Boolean((await staffIn({staffId: sid, password: 'second-pass-123'})).data?.token));
 await call(`/auth/admin/users/${made.data._id}/password`, {
   method: 'PATCH',
   token: root.token,
   body: {password: 'reset-pass-123'},
 });
-check(
-  'superadmin reset works',
-  Boolean(
-    (await call('/auth/staff/login', {method: 'POST', body: {staffId: sid, password: 'reset-pass-123'}})).data?.token,
-  ),
-);
+check('superadmin reset works', Boolean((await staffIn({staffId: sid, password: 'reset-pass-123'})).data?.token));
 await call(`/auth/admin/users/${made.data._id}/role`, {method: 'PATCH', token: root.token, body: {role: 'customer'}});
 check(
   'a right password without a staff role is refused like a wrong one',
-  (await call('/auth/staff/login', {method: 'POST', body: {staffId: sid, password: 'reset-pass-123'}})).error
-    ?.message === 'Wrong staff ID or password',
+  (await staffIn({staffId: sid, password: 'reset-pass-123'})).error?.message === 'Wrong staff ID or password',
 );
 check(
   'failed staff sign-ins are audited',
-  ((await call('/auth/admin/audit?action=auth.staff_login_failed', {token: boss})).data ?? []).some(
+  ((await call('/auth/admin/audit?action=auth.staff_login_failed', {token: boss})).data?.items ?? []).some(
     (r) => r.target === sid,
   ),
 );
@@ -4003,7 +4153,7 @@ const dreq = (await call('/auth/admin/deletions', {token: boss})).data.find((d) 
 await call('/wallet/staff/adjust', {
   method: 'POST',
   token: boss,
-  body: {userId: leaverMe._id, type: 'credit', amount: 10, reason: 'Test'},
+  body: {key: crypto.randomUUID(), userId: leaverMe._id, type: 'credit', amount: 10, reason: 'Test'},
 });
 check(
   'cannot delete while money is held',
@@ -4013,7 +4163,7 @@ check(
 await call('/wallet/staff/adjust', {
   method: 'POST',
   token: boss,
-  body: {userId: leaverMe._id, type: 'debit', amount: 10, reason: 'Test'},
+  body: {key: crypto.randomUUID(), userId: leaverMe._id, type: 'debit', amount: 10, reason: 'Test'},
 });
 const gone = (
   await call(`/auth/admin/deletions/${dreq._id}`, {method: 'PATCH', token: boss, body: {decision: 'approve'}})
@@ -4044,23 +4194,24 @@ check(
   (await fetch(B + '/auth/refresh', {method: 'POST', headers: {cookie: laptop.cookie}})).status === 401 &&
     (await fetch(B + '/auth/refresh', {method: 'POST', headers: {cookie: phone.cookie}})).status === 401,
 );
-const audit2 = new Set(((await call('/auth/admin/audit', {token: boss})).data ?? []).map((r) => r.action));
+const wanted2 = [
+  'coupon.create',
+  'order.assign',
+  'order.message',
+  'ticket.note',
+  'wallet.credit',
+  'withdrawal.paid',
+  'withdrawal.rejected',
+  'settings.update',
+  'opening.create',
+  'account.delete.approve',
+  'role.products',
+];
+const audit2 = await auditHas(wanted2);
 check(
   'new actions are audited',
-  [
-    'coupon.create',
-    'order.assign',
-    'order.message',
-    'ticket.note',
-    'wallet.credit',
-    'withdrawal.paid',
-    'withdrawal.rejected',
-    'settings.update',
-    'opening.create',
-    'account.delete.approve',
-    'role.products',
-  ].every((a) => audit2.has(a)),
-  [...audit2],
+  wanted2.every((a) => audit2.has(a)),
+  wanted2.filter((a) => !audit2.has(a)),
 );
 
 // ── Admin: a new Legal package, its questions beforeQs and afterQs payment ──
@@ -5021,6 +5172,23 @@ check('AI needs sign-in', (await call('/ai/status')).status === 401);
     Boolean(await until(async () => (await bellOf(first, 'order.message')).some((n) => /draft is ready/.test(n.note)))),
   );
 
+  // Saved replies: the team saves one, lists it, removes it; customers get none.
+  const tpl = await call('/support/staff/templates', {
+    method: 'POST',
+    token: boss,
+    body: {title: 'Refund timing', body: 'Refunds reach your bank in 5-7 working days.'},
+  });
+  check(
+    'the team saves a reply template',
+    tpl.status === 201 &&
+      (await call('/support/staff/templates', {token: boss})).data?.some((t) => t._id === tpl.data._id),
+  );
+  check('customers see no saved replies', (await call('/support/staff/templates', {token: first})).status === 403);
+  check(
+    'a saved reply is removed',
+    (await call(`/support/staff/templates/${tpl.data?._id}`, {method: 'DELETE', token: boss})).status === 200,
+  );
+
   // Tickets: the queue, the answer, a callback, closing.
   const t = (
     await call('/support', {
@@ -5413,7 +5581,7 @@ let caHolder; // a CA with an issued Bharat ID, for Pirento Black's professional
   await call('/wallet/staff/adjust', {
     method: 'POST',
     token: boss,
-    body: {userId: cust.id, type: 'credit', amount: 1000, reason: 'Capital test'},
+    body: {key: crypto.randomUUID(), userId: cust.id, type: 'credit', amount: 1000, reason: 'Capital test'},
   });
   check(
     'capital: the agreement needs insurance first',
@@ -5638,7 +5806,7 @@ let caHolder; // a CA with an issued Bharat ID, for Pirento Black's professional
   await call('/wallet/staff/adjust', {
     method: 'POST',
     token: boss,
-    body: {userId: cust.id, type: 'credit', amount: 2000, reason: 'Capital test'},
+    body: {key: crypto.randomUUID(), userId: cust.id, type: 'credit', amount: 2000, reason: 'Capital test'},
   });
   const shopBefore = (await call('/wallet', {token: shop.token})).data.balance;
   const custBeforePay = (await call('/wallet', {token: cust.token})).data.balance;
@@ -6020,9 +6188,7 @@ let caHolder; // a CA with an issued Bharat ID, for Pirento Black's professional
 
 // ── The other staff roles: each sees its own desk, the auditor only reads ──
 {
-  const boss2 = (
-    await call('/auth/staff/login', {method: 'POST', body: {staffId: 'root.admin', password: 'change-me-now-123'}})
-  ).data.token;
+  const boss2 = (await staffIn({staffId: 'root.admin', password: 'change-me-now-123'})).data.token;
   const tag = Date.now().toString().slice(-6);
   const as = {};
   for (const role of ['lead', 'kyc', 'warehouse', 'collections', 'expert', 'editor', 'mentor', 'auditor']) {
@@ -6032,8 +6198,7 @@ let caHolder; // a CA with an issued Bharat ID, for Pirento Black's professional
       token: boss2,
       body: {staffId, email: `${staffId}@example.com`, role, password: 'first-pass-123'},
     });
-    const signed = (await call('/auth/staff/login', {method: 'POST', body: {staffId, password: 'first-pass-123'}}))
-      .data;
+    const signed = (await staffIn({staffId, password: 'first-pass-123'})).data;
     as[role] = {token: signed?.token, id: made.data?._id};
   }
   check(
@@ -6047,6 +6212,77 @@ let caHolder; // a CA with an issued Bharat ID, for Pirento Black's professional
     'the auditor reads invoices and the audit trail',
     (await code('auditor', '/orders/staff/invoices')) === 200 && (await code('auditor', '/auth/admin/audit')) === 200,
   );
+  // Daily work: the sidebar's numbers, the palette's Bharat ID lookup, older ledger pages.
+  const counts = await Promise.all(
+    ['/orders/staff/queue', '/support/staff/queue', '/support/staff/enquiries', '/identity/staff/queue'].map(
+      async (path) => (await call(`${path}?count=1`, {token: boss2})).data?.count,
+    ),
+  );
+  check(
+    'each queue answers with just its count',
+    counts.every((n) => Number.isInteger(n)),
+    counts,
+  );
+  check(
+    'a Bharat ID that is not one finds nothing',
+    (await call('/identity/staff/find?bharatId=nope', {token: boss2})).data === null,
+  );
+  const page1 = (await call('/wallet/staff/transactions', {token: boss2})).data?.transactions ?? [];
+  const page2 = (await call(`/wallet/staff/transactions?before=${page1.at(-1)?._id}`, {token: boss2})).data
+    ?.transactions;
+  check(
+    'the ledger pages back from a row',
+    Array.isArray(page2) && page2.every((t) => Number(t._id) < Number(page1.at(-1)._id)),
+  );
+  // Numbers: the funnel and team work for leads; money only for finance, superadmins and auditors.
+  const nums = (await call('/orders/staff/numbers?days=365', {token: boss2})).data;
+  check('the order funnel', nums?.funnel.placed >= nums?.funnel.paid && nums.funnel.paid > 0, nums?.funnel);
+  check(
+    'revenue comes from invoices',
+    nums?.revenue?.byProduct.some((r) => r.total > 0),
+    nums?.revenue,
+  );
+  const leadNums = (await call('/orders/staff/numbers', {token: as.lead.token})).data;
+  check(
+    'a team lead sees the work, not the money',
+    leadNums && leadNums.revenue === null && Array.isArray(leadNums.team),
+  );
+  check('the auditor reads the numbers', (await code('auditor', '/support/staff/numbers')) === 200);
+  check('other staff do not', (await code('kyc', '/orders/staff/numbers')) === 403);
+  const tix = (await call('/support/staff/numbers?days=365', {token: boss2})).data;
+  check('ticket ratings count', tix?.team.some((r) => r.rated > 0) && tix.low.some((r) => r.comment === 'Slow'), tix);
+  // Per product: Capital's days past due, Bharat ID's shared details, Black dues, Green's large trades, mentors.
+  const buckets = (await call('/capital/staff/collections/buckets', {token: boss2})).data;
+  check(
+    'bills past due, in four buckets',
+    buckets?.length === 4 && buckets.every((b) => Number.isInteger(b.bills)),
+    buckets,
+  );
+  check(
+    'shared details across applications',
+    Array.isArray((await call('/identity/staff/signals', {token: boss2})).data),
+  );
+  const pros = (await call('/black/staff/pros', {token: boss2})).data;
+  check(
+    'what each professional owes',
+    pros?.every((p) => Number.isInteger(p.owed)),
+    pros?.[0],
+  );
+  check('large trades are listed', Array.isArray((await call('/green/staff/market', {token: boss2})).data?.big));
+  const mentors = (await call('/learning/staff/intern/mentors', {token: boss2})).data;
+  check('each mentor’s load', Array.isArray(mentors?.mentors) && Number.isInteger(mentors.unmentored), mentors);
+  const chain = await call('/auth/admin/audit/check', {token: as.auditor.token});
+  check('the audit chain holds', chain.data?.brokenAt === null && chain.data?.checked > 0, chain);
+  const staffMade = await call('/auth/admin/audit?action=staff.', {token: as.auditor.token});
+  check(
+    'the audit trail filters by action',
+    staffMade.data?.items?.length > 0 && staffMade.data.items.every((r) => r.action.startsWith('staff.')),
+    staffMade.data?.items?.slice(0, 3),
+  );
+  const csvRes = await fetch(`${B}/auth/admin/audit.csv?action=staff.`, {
+    headers: {authorization: `Bearer ${as.auditor.token}`},
+  });
+  check('the audit trail downloads as CSV', csvRes.ok && (await csvRes.text()).startsWith('No,When,Who'));
   const wrote = await call('/orders/staff/invoices/settings', {method: 'PUT', token: as.auditor.token, body: {}});
   check('the auditor changes nothing', wrote.status === 403 && wrote.error?.code === 'READ_ONLY', wrote);
   check(

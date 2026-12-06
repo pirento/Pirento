@@ -43,6 +43,8 @@ export const ACCESS = {
   learning: [...OPS, 'editor'], // Intern courses and lessons
   partners: [...MONEY, 'auditor'],
   audit: ['superadmin', 'auditor'],
+  system: ['superadmin'], // service health, timed jobs and the kill switches
+  numbers: ['superadmin', 'finance', 'lead', 'auditor'], // the funnel, the team's work and ticket ratings (money: payments)
   coupons: MONEY,
   pricing: MONEY,
   catalog: ['superadmin'], // new services and packages, and the questions services ask

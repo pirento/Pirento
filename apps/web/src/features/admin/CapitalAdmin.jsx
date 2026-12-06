@@ -168,10 +168,19 @@ function Chase({b, onChange}) {
 /** Bills to chase: due within 3 days, overdue or defaulted, oldest first. */
 function Collections() {
   const list = useApi('/capital/staff/collections');
+  const buckets = useApi('/capital/staff/collections/buckets');
   if (list.error) return <p className="body">⚠ {list.error.message}</p>;
   if (!list.data) return null;
   return (
     <div className="space-y-4">
+      {buckets.data && (
+        <StatsRow
+          stats={buckets.data.map((b) => ({
+            value: `${inr(b.total / 100)} · ${b.bills}`,
+            label: `${b.days} days past due`,
+          }))}
+        />
+      )}
       <p className="text-sm text-muted">
         Call politely, never threaten, and only the customer. Note what was said and any date they promise.
       </p>

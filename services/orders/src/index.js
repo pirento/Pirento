@@ -6,6 +6,7 @@ import {publicRoutes} from './routes/public.routes.js';
 import {partnerRoutes} from './routes/partner.routes.js';
 import {oneRoutes} from './routes/one.routes.js';
 import {staffRoutes} from './routes/staff.routes.js';
+import {numbersRoutes} from './routes/numbers.routes.js';
 import {paymentRoutes} from './routes/payment.routes.js';
 import {customerRoutes} from './routes/customer.routes.js';
 import {couponRoutes} from './routes/coupon.routes.js';
@@ -37,6 +38,7 @@ app.use(
   partnerRoutes,
   oneRoutes, // /staff/one/…, before /staff/:id
   couponRoutes,
+  numbersRoutes, // /staff/numbers, also for auditors, who are not in ACCESS.orders
   staffRoutes,
   fileRoutes,
   paymentRoutes,

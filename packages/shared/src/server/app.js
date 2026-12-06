@@ -4,6 +4,8 @@ import helmet from 'helmet';
 import mongoose from 'mongoose';
 import {ApiError} from './errors.js';
 import {usesMongo} from './db.js';
+import {requireInternal} from './internal.js';
+import {jobRuns} from './jobs.js';
 
 /**
  * A new Express app with the defaults every Pirento service shares:
@@ -33,6 +35,8 @@ export function createApp(name, {json = true, jsonLimit = '100kb', csp, ready} =
         )));
     res.status(ok ? 200 : 503).json({data: {service: name, ok}});
   });
+  // How this copy's timed jobs last went, for admin → System.
+  app.post('/internal/jobs', requireInternal, (_req, res) => res.json({data: jobRuns()}));
   return app;
 }
 

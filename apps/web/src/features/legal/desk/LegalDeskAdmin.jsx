@@ -21,6 +21,32 @@ function Problem({text}) {
   ) : null;
 }
 
+const india = (d, opts) => new Date(d).toLocaleString('en-IN', {timeZone: 'Asia/Kolkata', ...opts});
+
+/** The next seven days at a glance, India time: each day's slots, booked ones marked with their order. */
+function Week({slots}) {
+  if (!slots) return null;
+  const days = Array.from({length: 7}, (_, i) => india(Date.now() + i * 86_400_000, {dateStyle: 'medium'}));
+  const on = (day) => slots.filter((s) => india(s.start, {dateStyle: 'medium'}) === day);
+  return (
+    <ol className="grid gap-2 sm:grid-cols-4 lg:grid-cols-7">
+      {days.map((day) => (
+        <li key={day} className="rounded-[14px] border border-rule p-3 text-sm">
+          <p className="font-medium">{day}</p>
+          <ul className="mt-2 space-y-1">
+            {on(day).length === 0 && <li className="text-muted">—</li>}
+            {on(day).map((s) => (
+              <li key={s._id} className={s.orderId ? '' : 'text-muted'}>
+                {india(s.start, {timeStyle: 'short'})} · {s.orderId ? copy.booked(s.orderNo) : copy.free}
+              </li>
+            ))}
+          </ul>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 function Slots() {
   const slots = useApi('/orders/staff/legal/slots');
   const [f, setF] = useState({date: '', times: '', minutes: '30', link: ''});
@@ -63,6 +89,7 @@ function Slots() {
           <Problem text={error} />
         </div>
       </form>
+      <Week slots={slots.data} />
       <DataTable
         error={slots.error}
         rows={slots.data}

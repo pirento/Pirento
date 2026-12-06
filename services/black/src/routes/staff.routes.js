@@ -108,11 +108,17 @@ staffRoutes.get('/staff/pros', team, async (req, res) => {
     {$group: {_id: '$proId', n: {$sum: 1}}},
   ]);
   const n = Object.fromEntries(counts.map((c) => [c._id, c.n]));
+  // What each one owes: daily bills not yet paid (open, being collected, or refused).
+  const dues = await ProBill.aggregate([
+    {$match: {proId: {$in: pros.map((p) => p._id)}, status: {$ne: 'paid'}}},
+    {$group: {_id: '$proId', owed: {$sum: '$total'}, bills: {$sum: 1}}},
+  ]);
+  const owed = Object.fromEntries(dues.map((d) => [d._id, d.owed]));
   // Whether each one waiting still holds an issued Bharat ID (approving needs it); null when identity does not answer.
   const ids = await Promise.all(
     pros.map((p) => (p.status === 'requested' ? hasBharatId(p._id).catch(() => null) : undefined)),
   );
-  res.json({data: pros.map((p, i) => ({...p, clients: n[p._id] ?? 0, bharatId: ids[i]}))});
+  res.json({data: pros.map((p, i) => ({...p, clients: n[p._id] ?? 0, owed: owed[p._id] ?? 0, bharatId: ids[i]}))});
 });
 
 // Which moves the team may make on a professional, from what it is now.

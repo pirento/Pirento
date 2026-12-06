@@ -80,6 +80,8 @@ import {AskAi} from '../../features/ai/AskAi';
 import {useSession} from '../../lib/api/session';
 import {siteName, useProductSite} from '../../lib/site';
 import {isStaffRole, roleLabel, sectionsFor} from '../../features/admin/adminNav';
+import {useCounts} from '../../features/admin/useCounts';
+import {useIdleSignOut} from '../../lib/idle';
 import {ThemeToggle} from './ThemeToggle';
 import {NoticeBell} from './NoticeBell';
 import {SINGLE_PAGE_SECTIONS, bharatIdBusiness, capitalBusiness, productDashboards} from '../../data/site';
@@ -182,6 +184,7 @@ export const useInApp = () => useContext(InApp);
 function useAppNav() {
   const {pathname} = useLocation();
   const {user} = useSession();
+  const counts = useCounts(isStaffRole(user?.role) ? user.role : null);
   const product = useProductSite();
 
   // Staff always get the admin sidebar, also on pages both sides use (a ticket, an order).
@@ -193,7 +196,7 @@ function useAppNav() {
       // One sidebar group per section group (Home, Orders and help … Settings), in adminNav's order.
       groups: Object.entries(Object.groupBy(sectionsFor(user?.role), (s) => s.group)).map(([label, items]) => ({
         label,
-        items: items.map((s) => ({...s, to: `/admin/${s.id}`})),
+        items: items.map((s) => ({...s, to: `/admin/${s.id}`, count: counts[s.id]})),
       })),
     };
   }
@@ -364,6 +367,12 @@ function Sidebar({onNavigate}) {
                   >
                     {item.icon && <item.icon aria-hidden className="size-4 shrink-0" />}
                     <span className="truncate">{item.label}</span>
+                    {item.count > 0 && (
+                      <span className="ml-auto rounded-full bg-stone px-2 text-xs text-ink tabular-nums">
+                        <span className="sr-only">, waiting: </span>
+                        {item.count > 99 ? '99+' : item.count}
+                      </span>
+                    )}
                   </NavLink>
                 </li>
               ))}
@@ -413,8 +422,9 @@ export function AppLayout({children}) {
   const {pathname} = useLocation();
   const product = useProductSite();
   const business = isBusiness(pathname);
-  const {user} = useSession();
+  const {user, signOut} = useSession();
   useEffect(() => setOpen(false), [pathname]);
+  useIdleSignOut(isStaffRole(user?.role), signOut);
 
   return (
     <InApp.Provider value={true}>

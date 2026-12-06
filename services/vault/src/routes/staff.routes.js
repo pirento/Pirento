@@ -42,7 +42,16 @@ staffRoutes.get('/staff/cases', async (req, res) => {
   const stage = LEGACY.stages.includes(req.query.stage) ? req.query.stage : undefined;
   const filter = stage ? {stage} : {stage: {$ne: 'active'}}; // the queue: every case that needs the team
   const [items, counts] = await Promise.all([
-    Legacy.find(filter, {userId: 1, stage: 1, lastSeenAt: 1, reminders: 1, remindedAt: 1, consentAt: 1, calls: 1})
+    Legacy.find(filter, {
+      userId: 1,
+      stage: 1,
+      lastSeenAt: 1,
+      reminders: 1,
+      remindedAt: 1,
+      consentAt: 1,
+      calls: 1,
+      updatedAt: 1,
+    })
       .sort({lastSeenAt: 1})
       .limit(200)
       .lean(),

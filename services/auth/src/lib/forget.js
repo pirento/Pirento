@@ -28,6 +28,8 @@ export async function forgetUser(user) {
   user.noticePrefs = undefined;
   user.devices = [];
   user.signIns = [];
+  user.staffNotes = [];
+  user.tags = [];
   user.role = 'customer';
   user.products = [];
   // No way back in: no staff door, no Google link.

@@ -3316,6 +3316,15 @@ export const hub = {
 /** The one support desk. `?product=<slug>` (and `&order=<no>`) say where someone came from. */
 export const support = {
   title: 'Support',
+  // Asked once a request is closed; only the team reads the answer.
+  rating: {
+    ask: 'How did we do?',
+    note: 'Only our team reads this. It helps us answer better.',
+    comment: 'Anything to add',
+    send: 'Send rating',
+    thanks: (stars) => `You rated this ${stars} out of 5. Thank you.`,
+    team: (stars) => `Customer rated ${stars} out of 5`,
+  },
   heading: 'How can / we help?',
   intro: 'One desk for every Pirento product, your account and your wallet. A person on our team replies.',
   about: 'Related product',

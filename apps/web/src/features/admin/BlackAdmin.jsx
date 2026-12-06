@@ -100,6 +100,7 @@ function Pro({p, onDone}) {
           <span className="block text-muted">
             {PRO_STATUS[p.status]} · {p.clients} client{p.clients === 1 ? '' : 's'}
             {p.held && ' · held: bill unpaid'}
+            {p.owed > 0 && ` · owes ${inr(p.owed / 100)}`}
             {p.bharatId === false && ' · no issued Bharat ID yet: cannot be approved'}
             {p.bharatId === true && ' · Bharat ID issued'}
             {!p.certificate && ' · no certificate yet: cannot be approved'}

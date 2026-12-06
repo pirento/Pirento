@@ -199,7 +199,7 @@ meRoutes.put(
 meRoutes.get('/me/export', async (req, res) => {
   const userId = req.user.sub;
   const [user, notices] = await Promise.all([
-    User.findById(userId).select('+signIns'),
+    User.findById(userId).select('+signIns +staffNotes +tags'),
     Notice.find({userId}).sort({createdAt: -1}).limit(500).lean(),
   ]);
   if (!user) throw notFound('Account not found');

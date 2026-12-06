@@ -42,7 +42,7 @@ tradeRoutes.post(
     const userId = req.user.sub;
     const {side, units} = req.body;
     const m = await market();
-    mustBeOpen(tradingOpen(m));
+    mustBeOpen(await tradingOpen(m));
     res.status(201).json({data: await trade(userId, side, units, m)});
   },
 );

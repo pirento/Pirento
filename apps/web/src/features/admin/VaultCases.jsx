@@ -17,6 +17,8 @@ import {chip} from '../../components/ui/chip';
 
 const STAGES = vaultCopy.legacy.staffStages;
 const QUEUE = LEGACY.stages.filter((s) => s !== 'active');
+// How old a case is: whole days since the owner was last seen, and since the case last moved.
+const daysSince = (at) => Math.max(0, Math.floor((Date.now() - new Date(at)) / 86_400_000));
 const CLAIM = {'not-started': 'Not started', filed: 'Filed', paid: 'Paid', refused: 'Refused'};
 
 function Contact({label, c, relation}) {
@@ -422,7 +424,8 @@ export function VaultCases() {
               <span className="min-w-0">
                 <span className="block font-medium">Plan from {formatDate(c.consentAt)}</span>
                 <span className="block text-sm text-muted">
-                  Last seen {formatDate(c.lastSeenAt)} · {c.reminders} reminders · {c.calls} calls
+                  Quiet {daysSince(c.lastSeenAt)} days · last change {daysSince(c.updatedAt)} days ago · {c.reminders}{' '}
+                  reminders · {c.calls} calls
                 </span>
               </span>
               <Tag tone={['call-nominee', 'verified'].includes(c.stage) ? 'accent' : 'rule'}>{STAGES[c.stage]}</Tag>

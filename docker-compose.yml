@@ -8,6 +8,7 @@ x-service: &service
     SUPERADMIN_EMAILS: ${SUPERADMIN_EMAILS:-}
     AUTH_URL: http://auth:4001 # staff actions are written to its audit trail
     IDENTITY_URL: http://identity:4005 # Pirento One and Vault check for an issued Bharat ID
+    CATALOG_URL: http://catalog:4003 # kill switches (isStopped) and paused checkouts
     REDIS_URL: redis://redis:6379 # shared cache and rate limits
 
 services:

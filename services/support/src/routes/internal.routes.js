@@ -37,6 +37,7 @@ internalRoutes.post(
           email: `deleted-${userId}@deleted.invalid`,
           'messages.$[mine].body': '[removed when the account was deleted]',
         },
+        $unset: {'rating.comment': 1},
       },
       {arrayFilters: [{'mine.from': 'customer'}]},
     );

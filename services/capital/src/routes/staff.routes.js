@@ -210,6 +210,32 @@ staffRoutes.get('/staff/collections', async (_req, res) => {
   res.json({data: bills.map((b) => ({...b, customer: people[b.customerId]}))});
 });
 
+/** Days past due of every unpaid bill in four buckets (1–30, 31–60, 61–90, over 90): how many and how much. */
+staffRoutes.get('/staff/collections/buckets', async (_req, res) => {
+  const now = new Date();
+  const rows = await Bill.aggregate([
+    {$match: {status: {$in: ['open', 'signed', 'collecting', 'defaulted']}, dueAt: {$lt: now}}},
+    {$project: {total: 1, dpd: {$ceil: {$divide: [{$subtract: [now, '$dueAt']}, DAY]}}}},
+    {
+      $bucket: {
+        groupBy: '$dpd',
+        boundaries: [0, 31, 61, 91],
+        default: 91,
+        output: {bills: {$sum: 1}, total: {$sum: '$total'}},
+      },
+    },
+  ]);
+  const of = Object.fromEntries(rows.map((r) => [r._id, r]));
+  res.json({
+    data: [
+      ['1–30', 0],
+      ['31–60', 31],
+      ['61–90', 61],
+      ['over 90', 91],
+    ].map(([days, key]) => ({days, bills: of[key]?.bills ?? 0, total: of[key]?.total ?? 0})),
+  });
+});
+
 /** Pirento AI's call script for one bill: what to say, how they can pay, what to write down. Never sent to them. */
 staffRoutes.post('/staff/bills/:id/ai-script', async (req, res) => {
   const bill = isId(req.params.id) && (await Bill.findById(req.params.id).lean());

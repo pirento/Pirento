@@ -24,7 +24,7 @@ p2pRoutes.post(
   '/p2p/lookup',
   validate(z.object({by: z.enum(['mobile', 'email', 'bharatId']), value: z.string().trim().min(3).max(120)})),
   async (req, res) => {
-    lendingOpen();
+    await lendingOpen();
     res.json({data: await startCheck(req.user.sub, 'p2p', req.body.by, req.body.value)});
   },
 );
@@ -50,7 +50,7 @@ p2pRoutes.post(
     }),
   ),
   async (req, res) => {
-    lendingOpen();
+    await lendingOpen();
     const check = await verifiedCheck(req.user.sub, req.body.checkId, 'p2p');
     const lender = await callService(config.identityUrl, '/internal/capital-profile', {userId: req.user.sub});
     if (lender.level !== 'full')
@@ -142,7 +142,7 @@ p2pRoutes.post(
       loanDecided({...loan.toObject(), status: 'declined'});
       return res.json({data: {status: 'declined'}});
     }
-    lendingOpen();
+    await lendingOpen();
     const s = await settings();
     if (loan.amount > s.esignAbove)
       throw new ApiError(400, 'NEEDS_ESIGN', 'Udhar this big is accepted with Aadhaar eSign');
@@ -166,7 +166,7 @@ const draftOf = (loan) => ({
 });
 
 p2pRoutes.post('/p2p/:id/esign', async (req, res) => {
-  lendingOpen();
+  await lendingOpen();
   const loan = await offeredToMe(req);
   const r = await startEsign(draftOf(loan.toObject()));
   if (r.sign) await Loan.updateOne({_id: loan._id}, {$set: {sign: r.sign}});

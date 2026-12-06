@@ -62,6 +62,7 @@ staffEnquiryRoutes.get('/staff/enquiries', async (req, res) => {
   if (scope) filter.product = {$in: scope};
   const product = req.query.product;
   if (PRODUCTS.some((p) => p.slug === product) && (!scope || scope.includes(product))) filter.product = product;
+  if (req.query.count === '1') return res.json({data: {count: await Enquiry.countDocuments(filter)}}); // the sidebar's number
   res.json({data: await Enquiry.find(filter).sort({createdAt: -1}).limit(200)});
 });
 

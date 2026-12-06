@@ -47,6 +47,8 @@ export {
   serviceQuestions,
   askedQuestions,
   needsDetails,
+  dueDays,
+  isOverdue,
   FIXED_QUESTION_IDS,
   checkAnswers,
   validateIntake,
@@ -205,3 +207,4 @@ export * from './data/blackAudit.js';
 export * from './data/blackPro.js';
 export * from './data/blackLedger.js';
 export * from './data/blackDue.js';
+export {KILL_SWITCHES, SWITCH_IDS} from './data/switches.js';

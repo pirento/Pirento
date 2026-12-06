@@ -2,7 +2,7 @@
 // bank auto-pay, credit insurance bought through Pirento, and the yearly credit agreement.
 import {Router} from 'express';
 import {z} from 'zod';
-import {ApiError, badInput, callService, conflict, notFound, validate} from '@pirento/shared/server';
+import {ApiError, badInput, callService, conflict, isStopped, notFound, validate} from '@pirento/shared/server';
 import {config, insurerOn, mandateOn} from '../config.js';
 import {checkEsign, documentOf, signWithPin, startEsign} from '../lib/bills.js';
 import {collectOne} from '../lib/collect.js';
@@ -27,8 +27,10 @@ const pin = z.string().regex(/^\d{6}$/, 'Enter your 6-digit Bharat ID PIN');
 const dob = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter your date of birth');
 // Proof of the Bharat ID: the PIN and birth date, or (for big amounts) an Aadhaar OTP check opened before.
 const proof = {pin: pin.optional(), dob: dob.optional()};
-export const lendingOpen = () => {
+export const lendingOpen = async () => {
   if (!config.lendingOn) throw new ApiError(503, 'CAPITAL_OFF', 'Pirento Capital is not open for udhar yet');
+  if (await isStopped('capital-lending'))
+    throw new ApiError(503, 'CAPITAL_OFF', 'Pirento Capital udhar is paused for now. Please try again later.');
 };
 
 /** The person's whole Capital page in one call. */
@@ -109,7 +111,7 @@ meRoutes.post(
   '/entries/:id/decide',
   validate(z.object({decision: z.enum(['approve', 'decline']), ...proof})),
   async (req, res) => {
-    lendingOpen();
+    await lendingOpen();
     const userId = req.user.sub;
     const entry = await Entry.findOne({_id: req.params.id, customerId: userId, status: 'pending'}).catch(() => null);
     if (!entry) throw notFound('No entry of yours waits for this');
@@ -183,7 +185,7 @@ meRoutes.post(
   '/mandate',
   validate(z.object({maxRupees: z.number().int().min(1000).max(1_000_000)})),
   async (req, res) => {
-    lendingOpen();
+    await lendingOpen();
     const userId = req.user.sub;
     const id = await callService(config.identityUrl, '/internal/capital-profile', {userId});
     if (id.status !== 'approved') throw conflict('NEEDS_BHARAT_ID', 'Get your Bharat ID first');
@@ -248,7 +250,7 @@ meRoutes.get('/agreement', async (req, res) => {
 });
 
 meRoutes.post('/agreement', async (req, res) => {
-  lendingOpen();
+  await lendingOpen();
   res.json({data: await startAgreement(req.user.sub)});
 });
 

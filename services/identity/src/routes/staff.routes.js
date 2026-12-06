@@ -1,7 +1,7 @@
 // The team's side: review applications with their Digio KYC and signed declaration, decide.
 import {Router} from 'express';
 import {z} from 'zod';
-import {bharatIdFromSeq} from '@pirento/shared';
+import {bharatIdFromSeq, isBharatId} from '@pirento/shared';
 import {
   ACCESS,
   audit,
@@ -34,6 +34,7 @@ staffRoutes.get('/staff/queue', async (req, res) => {
   const status = QUEUES.includes(req.query.status) ? req.query.status : 'submitted';
   // ?mine=1: the ones this reviewer took; the oldest first either way, so nothing waits too long.
   const mine = req.query.mine === '1' ? {'reviewer.id': req.user.sub} : {};
+  if (req.query.count === '1') return res.json({data: {count: await Identity.countDocuments({status, ...mine})}});
   res.json({
     data: await Identity.find({status, ...mine})
       .sort({submittedAt: 1})
@@ -100,6 +101,38 @@ staffRoutes.get('/staff/:id/flags', async (req, res) => {
     ? await Identity.find(filter, {userId: 1, status: 1, bharatId: 1, sections: 1}).limit(20).lean()
     : [];
   res.json({data: flagsFor(doc, others)});
+});
+
+/**
+ * Fraud signals across every application past draft: one PAN or one mobile on more than one person's application.
+ * The key itself is masked; reviewers open the applications to see the rest.
+ */
+staffRoutes.get('/staff/signals', async (_req, res) => {
+  const shared = (field, label) =>
+    Identity.aggregate([
+      {$match: {status: {$ne: 'draft'}, [field]: {$nin: [null, '']}}},
+      {
+        $group: {
+          _id: '$' + field,
+          people: {$addToSet: '$userId'},
+          apps: {$push: {id: '$_id', status: '$status', bharatId: '$bharatId'}},
+        },
+      },
+      {$match: {'people.1': {$exists: true}}},
+      {$limit: 50},
+    ]).then((rows) => rows.map((r) => ({signal: label, key: `•••• ${String(r._id).slice(-4)}`, applications: r.apps})));
+  const [pan, mobile] = await Promise.all([
+    shared('sections.documents.pan', 'Same PAN'),
+    shared('sections.contact.mobile', 'Same mobile'),
+  ]);
+  res.json({data: [...pan, ...mobile]});
+});
+
+/** A Bharat ID typed into the staff search: whose it is, and its state (no form answers). */
+staffRoutes.get('/staff/find', async (req, res) => {
+  const bid = String(req.query.bharatId ?? '').replace(/\s/g, '');
+  if (!isBharatId(bid)) return res.json({data: null});
+  res.json({data: await Identity.findOne({bharatId: bid}, {userId: 1, status: 1, bharatId: 1}).lean()});
 });
 
 staffRoutes.get('/staff/user/:userId', async (req, res) => {

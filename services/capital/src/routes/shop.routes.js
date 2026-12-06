@@ -67,7 +67,7 @@ const find = z.object({by: z.enum(['mobile', 'email', 'bharatId']), value: z.str
 
 /** Step 1: find the customer and send them a code. */
 shopRoutes.post('/shop/lookup', validate(find), async (req, res) => {
-  lendingOpen();
+  await lendingOpen();
   await myShop(req);
   res.json({data: await startCheck(req.user.sub, 'shop', req.body.by, req.body.value)});
 });
@@ -113,7 +113,7 @@ shopRoutes.post(
   '/shop/customers/:linkId/entries',
   validate(z.object({amountRupees: z.number().min(1).max(10_000_000), note: z.string().trim().max(140).default('')})),
   async (req, res) => {
-    lendingOpen();
+    await lendingOpen();
     const shop = await myShop(req);
     const link = await ownLink(req, shop);
     const amount = Math.round(req.body.amountRupees * 100);
