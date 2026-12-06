@@ -1,7 +1,17 @@
 // A Pirento Black document from first answer to finished paper: Pirento AI's next questions and draft, the cut
 // preview, paying (the document, and the e-stamp apart), Digio signing with the stamp, and the signed PDF kept.
 import crypto from 'node:crypto';
-import {answerProblem, blackCode, blackDoc, cutWords, signersOf} from '@pirento/shared';
+import {
+  FORMATS,
+  answerProblem,
+  blackCode,
+  blackDoc,
+  cutWords,
+  fieldsOf,
+  fixedBody,
+  layoutDoc,
+  signersOf,
+} from '@pirento/shared';
 import {ApiError, badInput, conflict, openFile, sealFile} from '@pirento/shared/server';
 import {config, digioOn} from '../config.js';
 import {Doc} from '../models/Doc.js';
@@ -16,8 +26,11 @@ export const DOC_AI_CALLS = 25; // AI rounds one document may use
 
 const rupees = (paise) => `₹${(paise / 100).toLocaleString('en-IN')}`;
 
-/** Every question the document asks now: the template's own, then Pirento AI's. */
-export const questionsOf = (doc) => [...blackDoc(doc.template).fields, ...(doc.extra ?? [])];
+/** Every question the document asks now: the template's own, its format's (date, place, witnesses …), then Pirento AI's. */
+export const questionsOf = (doc) => [...fieldsOf(blackDoc(doc.template)), ...(doc.extra ?? [])];
+
+/** The page in its fixed format: the format's own lines around the body paragraphs given. */
+export const blocksOf = (doc, paragraphs, paidAt) => layoutDoc(blackDoc(doc.template), doc.answers, paragraphs, paidAt);
 
 /** What the browser sees: the preview is cut until paid; the full text never leaves before that. */
 export function view(doc) {
@@ -44,6 +57,7 @@ export function view(doc) {
     reason: doc.reason ?? null,
     hasFile: Boolean(doc.sha256),
     sha256: doc.sha256 ?? null,
+    paidAt: doc.paidAt ?? null,
     createdAt: doc.createdAt,
     readyAt: doc.readyAt ?? null,
   };
@@ -73,15 +87,34 @@ export function mergeAnswers(doc, input) {
  * questions). The round is taken first by a conditional update, so the cap holds however fast someone clicks.
  */
 export async function draftRound(doc) {
+  const t = blackDoc(doc.template);
+  const fixed = fixedBody(t, doc.answers);
+  if (fixed) {
+    // Rent receipts are worked out from the answers, so they take no AI round.
+    const missing = fieldsOf(t)
+      .filter((f) => !f.optional && !doc.answers?.[f.id])
+      .map((f) => f.label);
+    return Doc.findOneAndUpdate(
+      {_id: doc._id, status: 'draft'},
+      {$set: {draft: {title: t.title, paragraphs: fixed, missing}}},
+      {new: true},
+    );
+  }
   const took = await Doc.findOneAndUpdate(
     {_id: doc._id, status: 'draft', aiCalls: {$lt: DOC_AI_CALLS}},
     {$inc: {aiCalls: 1}},
     {new: true},
   );
   if (!took) throw conflict('AI_USED', 'This document has used its Pirento AI rounds. Pay for it or start again.');
-  const t = blackDoc(doc.template);
+  const f = FORMATS[t.format];
   const out = await askAi('blackDoc', {
-    document: {title: t.title, category: t.category, stampPaper: t.stamp, parties: t.parties.map((p) => p.role)},
+    document: {
+      title: t.title,
+      category: t.category,
+      format: f.name,
+      write: f.write,
+      parties: t.parties.map((p) => p.role),
+    },
     questions: questionsOf(took).map(({id, label}) => ({id, label})),
     answers: took.answers,
   });
@@ -96,7 +129,7 @@ export async function draftRound(doc) {
       $push: {extra: {$each: extra}},
       $set: {
         draft: {
-          title: String(out.title || t.title).slice(0, 120),
+          title: t.title,
           paragraphs: (out.paragraphs ?? []).map((p) => String(p).slice(0, 3000)).slice(0, 80),
           missing: (out.missing ?? []).map(String).slice(0, 10),
         },
@@ -109,8 +142,11 @@ export async function draftRound(doc) {
 /** The preview PDF: cut words and the red watermark, never the document. */
 export const previewPdf = (doc) =>
   docPdf({
-    title: doc.draft.title,
-    paragraphs: doc.draft.paragraphs.map((p) => cutWords(p)),
+    blocks: blocksOf(
+      doc,
+      doc.draft.paragraphs.map((p) => cutWords(p)),
+      null,
+    ),
     preview: true,
   });
 
@@ -125,7 +161,7 @@ const stampOf = (stamps, pick) =>
 export async function payDoc(doc, {stamp: pick, sign}) {
   const t = blackDoc(doc.template);
   if (!doc.draft?.paragraphs?.length) throw badInput('Let Pirento AI write the draft first');
-  const missing = t.fields.find((f) => !doc.answers[f.id]);
+  const missing = fieldsOf(t).find((f) => !f.optional && !doc.answers[f.id]);
   if (missing) throw badInput(`${missing.label} is needed`);
   const settings = await readSettings();
   const price = settings.docPrices?.[doc.template] ?? null;
@@ -165,7 +201,7 @@ export async function payDoc(doc, {stamp: pick, sign}) {
       return back(err);
     });
   }
-  const pdf = docPdf({title: claimed.draft.title, paragraphs: claimed.draft.paragraphs, code});
+  const pdf = docPdf({blocks: blocksOf(claimed, claimed.draft.paragraphs, new Date()), code});
   if (!signing) return finish(claimed, pdf, 'Ready to download');
   try {
     const {id} = await signRequest({

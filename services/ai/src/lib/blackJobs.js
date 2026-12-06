@@ -12,12 +12,13 @@ const job = (system, schema) => ({system: `${BLACK}\n\n${system}`, schema});
 
 export const BLACK_JOBS = {
   blackDoc: job(
-    `Job: draft the document named in the input in the format commonly used in India for it (a heading, the parties
-with their details, numbered clauses, the place and date line, and signature blocks for each party), using the answers
-given. Then list what is still needed: "ask" holds up to 3 short questions for facts the document needs and the answers
-lack (an id in camelCase, a label the person reads, "long" for a paragraph answer), never a question already in
-"questions"; "missing" names the blanks left. Paragraphs are plain text, one clause each, numbered in the text. When the
-document goes on stamp paper ("stampPaper"), leave the first lines for the stamp and do not write a stamp value.`,
+    `Job: write the body of the document named in the input, from the answers given. Pirento lays out the page
+itself in the fixed Indian format for "document.format" (the heading, the parties with their details, the place and
+date, the signature blocks, any verification or notary space), so never write those; write only what "document.write"
+asks for, as plain-text paragraphs, one clause each, numbered in the text where clauses are numbered. Never write a
+stamp duty or stamp value. Then list what is still needed: "ask" holds up to 3 short questions for facts the body
+needs and the answers lack (an id in camelCase, a label the person reads, "long" for a paragraph answer), never a
+question already in "questions"; "missing" names the blanks left.`,
     z.object({
       title: z.string(),
       paragraphs: z.array(z.string()),

@@ -8,12 +8,27 @@ test('wraps at spaces', () => {
 });
 
 test('a long document runs to more pages, each with the code; a preview is marked', () => {
-  const paragraphs = Array.from({length: 80}, (_, i) => `Clause ${i + 1}. The parties agree to this.`);
-  const pdf = docPdf({title: 'Rent agreement', paragraphs, code: 'PB-AAAA-BBBB'}).toString('latin1');
-  assert.match(pdf, /\/Count 3/);
-  assert.equal(pdf.match(/PB-AAAA-BBBB/g).length, 3);
+  const blocks = [
+    {k: 'title', t: 'RENT AGREEMENT'},
+    ...Array.from({length: 80}, (_, i) => ({k: 'p', t: `${i + 1}. The parties agree to this.\nA second line.`})),
+    {
+      k: 'sign',
+      who: [
+        {label: 'Owner', name: 'A'},
+        {label: 'Tenant', name: 'B'},
+        {label: 'Witness 1', name: ''},
+      ],
+    },
+    {k: 'box', t: 'Notary'},
+  ];
+  const pdf = docPdf({blocks, code: 'PB-AAAA-BBBB'}).toString('latin1');
+  const pages = Number(pdf.match(/\/Count (\d+)/)[1]);
+  assert.ok(pages >= 3);
+  assert.equal(pdf.match(/PB-AAAA-BBBB/g).length, pages);
+  assert.match(pdf, /\(Witness 1\) Tj/);
+  assert.match(pdf, / re S/);
   assert.doesNotMatch(pdf, /PREVIEW/);
-  const preview = docPdf({title: 'Rent agreement', paragraphs, preview: true}).toString('latin1');
+  const preview = docPdf({blocks, preview: true}).toString('latin1');
   assert.match(preview, /PREVIEW/);
   assert.match(preview, /startxref\n\d+\n%%EOF/);
 });

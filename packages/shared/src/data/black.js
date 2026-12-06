@@ -1,6 +1,8 @@
 // Pirento Black's self-serve tools, shared by the browser and the black service: the documents a person makes with
-// Pirento AI (each a government or common Indian format), the preview's cut words, the verification code every
+// Pirento AI (each laid out in a fixed format, blackFormats.js), the preview's cut words, the verification code every
 // finished paper carries, and the small checks the books, GST and ITR parts share.
+
+import {witnessSigners} from './blackFormats.js';
 
 // ── Documents ──
 // `fields` are the questions always asked first; Pirento AI asks the rest from what the person says. `parties` are
@@ -10,12 +12,13 @@ const who = (p, label) => [
   {id: `${p}Name`, label: `${label}’s full name (as on PAN)`},
   {id: `${p}Mobile`, label: `${label}’s mobile (for Aadhaar eSign)`, mobile: true},
 ];
-const ADDRESS = {id: 'address', label: 'Full address', long: true};
+const ADDRESS = {id: 'address', label: 'Address of the property or premises', long: true};
 const STATE = {id: 'state', label: 'State', state: true};
 
 export const BLACK_DOCS = [
   {
     id: 'rent-agreement',
+    format: 'agreement',
     title: 'Rent agreement (11 months)',
     category: 'Property',
     keywords: 'rent lease tenant owner house flat kirayanama',
@@ -34,6 +37,7 @@ export const BLACK_DOCS = [
   },
   {
     id: 'commercial-lease',
+    format: 'agreement',
     title: 'Shop or office lease',
     category: 'Property',
     keywords: 'commercial lease shop office godown rent',
@@ -46,6 +50,7 @@ export const BLACK_DOCS = [
   },
   {
     id: 'affidavit',
+    format: 'affidavit',
     title: 'General affidavit',
     category: 'Affidavits',
     keywords: 'affidavit declaration sworn statement halafnama',
@@ -55,6 +60,7 @@ export const BLACK_DOCS = [
   },
   {
     id: 'name-change-affidavit',
+    format: 'affidavit',
     title: 'Name change affidavit',
     category: 'Affidavits',
     keywords: 'name change correction spelling marriage surname gazette',
@@ -69,15 +75,17 @@ export const BLACK_DOCS = [
   },
   {
     id: 'address-affidavit',
+    format: 'affidavit',
     title: 'Address proof affidavit',
     category: 'Affidavits',
     keywords: 'address proof residence declaration',
     stamp: true,
     parties: [{role: 'Deponent', p: 'deponent'}],
-    fields: [...who('deponent', 'Deponent'), ADDRESS, STATE],
+    fields: [...who('deponent', 'Deponent'), STATE],
   },
   {
     id: 'gap-affidavit',
+    format: 'affidavit',
     title: 'Education gap affidavit',
     category: 'Affidavits',
     keywords: 'gap year study education college admission',
@@ -87,6 +95,7 @@ export const BLACK_DOCS = [
   },
   {
     id: 'indemnity-bond',
+    format: 'bond',
     title: 'Indemnity bond',
     category: 'Affidavits',
     keywords: 'indemnity bond lost document duplicate',
@@ -96,6 +105,7 @@ export const BLACK_DOCS = [
   },
   {
     id: 'partnership-deed',
+    format: 'agreement',
     title: 'Partnership deed',
     category: 'Business',
     keywords: 'partnership firm deed partners business',
@@ -114,6 +124,7 @@ export const BLACK_DOCS = [
   },
   {
     id: 'nda',
+    format: 'agreement',
     title: 'Non-disclosure agreement',
     category: 'Business',
     keywords: 'nda confidentiality secret agreement',
@@ -126,6 +137,7 @@ export const BLACK_DOCS = [
   },
   {
     id: 'service-agreement',
+    format: 'agreement',
     title: 'Service or freelance agreement',
     category: 'Business',
     keywords: 'service freelance contractor consultant agreement work',
@@ -138,6 +150,7 @@ export const BLACK_DOCS = [
   },
   {
     id: 'loan-agreement',
+    format: 'agreement',
     title: 'Loan agreement between two people',
     category: 'Money',
     keywords: 'loan udhar borrow lend friend family',
@@ -155,6 +168,7 @@ export const BLACK_DOCS = [
   },
   {
     id: 'vehicle-sale',
+    format: 'agreement',
     title: 'Vehicle sale agreement',
     category: 'Money',
     keywords: 'vehicle car bike scooter sale purchase second hand',
@@ -172,6 +186,7 @@ export const BLACK_DOCS = [
   },
   {
     id: 'special-poa',
+    format: 'poa',
     title: 'Special power of attorney',
     category: 'Property',
     keywords: 'power of attorney poa authorise represent',
@@ -189,6 +204,12 @@ export const BLACK_DOCS = [
   },
   {
     id: 'gst-authorisation',
+    format: 'letter',
+    letter: {
+      from: 'business',
+      to: 'The Proper Officer,\nGoods and Services Tax Department',
+      subject: 'Authorisation of authorised signatory',
+    },
     title: 'GST authorised signatory letter',
     category: 'GST',
     keywords: 'gst authorised signatory authorisation letter registration',
@@ -202,6 +223,8 @@ export const BLACK_DOCS = [
   },
   {
     id: 'gst-noc',
+    format: 'letter',
+    letter: {to: 'Whomsoever it may concern', subject: 'No objection certificate for use of premises'},
     title: 'NOC from property owner for GST',
     category: 'GST',
     keywords: 'noc no objection gst registration premises owner consent',
@@ -211,6 +234,7 @@ export const BLACK_DOCS = [
   },
   {
     id: 'board-resolution',
+    format: 'resolution',
     title: 'Board resolution',
     category: 'Business',
     keywords: 'board resolution company director bank account signatory',
@@ -224,6 +248,8 @@ export const BLACK_DOCS = [
   },
   {
     id: 'offer-letter',
+    format: 'letter',
+    letter: {from: 'company', to: {field: 'employee'}, subject: 'Offer of employment'},
     title: 'Employment offer letter',
     category: 'Work',
     keywords: 'offer letter job employment hire appointment',
@@ -238,6 +264,8 @@ export const BLACK_DOCS = [
   },
   {
     id: 'experience-letter',
+    format: 'letter',
+    letter: {from: 'company', to: 'Whomsoever it may concern', subject: 'Experience certificate'},
     title: 'Experience or relieving letter',
     category: 'Work',
     keywords: 'experience relieving letter employee service certificate',
@@ -251,6 +279,8 @@ export const BLACK_DOCS = [
   },
   {
     id: 'salary-certificate',
+    format: 'letter',
+    letter: {from: 'company', to: 'Whomsoever it may concern', subject: 'Salary certificate'},
     title: 'Salary certificate',
     category: 'Work',
     keywords: 'salary certificate income proof loan visa',
@@ -264,6 +294,7 @@ export const BLACK_DOCS = [
   },
   {
     id: 'rent-receipt',
+    format: 'receipt',
     title: 'Rent receipts for HRA',
     category: 'Tax',
     keywords: 'rent receipt hra house rent allowance tax',
@@ -278,6 +309,7 @@ export const BLACK_DOCS = [
   },
   {
     id: 'income-declaration',
+    format: 'declaration',
     title: 'Self-declaration of income',
     category: 'Tax',
     keywords: 'income declaration self certificate annual income',
@@ -312,16 +344,23 @@ export function suggestDocs(q, list = BLACK_DOCS) {
 /** One answer checked against its field, or why not. */
 export function answerProblem(field, raw) {
   const v = String(raw ?? '').trim();
-  if (!v) return `${field.label} is needed`;
+  if (!v) return field.optional ? null : `${field.label} is needed`;
+  if (field.choice && !field.choice.includes(v)) return `${field.label}: pick one of the choices`;
+  if (field.date && !/^\d{4}-\d{2}-\d{2}$/.test(v)) return `${field.label}: a date`;
+  if (field.month && !/^\d{4}-(0[1-9]|1[0-2])$/.test(v)) return `${field.label}: a month`;
+  if (field.pan && !/^[A-Z]{5}\d{4}[A-Z]$/.test(v)) return `${field.label}: a PAN like ABCDE1234F`;
+  if (field.din && !/^\d{8}$/.test(v)) return `${field.label}: 8 digits`;
   if (v.length > (field.long ? 1000 : 160)) return `${field.label} is too long`;
   if (field.mobile && !/^[6-9]\d{9}$/.test(v)) return `${field.label}: a 10-digit mobile`;
   if (field.number && !(Number(v.replace(/,/g, '')) >= 0)) return `${field.label}: a number`;
   return null;
 }
 
-/** The signers of a document from its answers: [{role, name, mobile}]. */
-export const signersOf = (doc, answers) =>
-  doc.parties.map((p) => ({role: p.role, name: answers[`${p.p}Name`] ?? '', mobile: answers[`${p.p}Mobile`] ?? ''}));
+/** The signers of a document from its answers: [{role, name, mobile}], with any witness who gave a mobile. */
+export const signersOf = (doc, answers) => [
+  ...doc.parties.map((p) => ({role: p.role, name: answers[`${p.p}Name`] ?? '', mobile: answers[`${p.p}Mobile`] ?? ''})),
+  ...witnessSigners(answers),
+];
 
 // ── The preview ──
 

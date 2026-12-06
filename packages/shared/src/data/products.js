@@ -395,13 +395,21 @@ export const PRODUCTS = [
     name: 'Pirento Black',
     short: 'Black',
     quote: 'Document and filing workflows.',
-    overview: 'GST, ITR, TDS, accounting and business documents, done by our team at a fixed price.',
+    overview:
+      'Make documents in their Indian format with Pirento AI, keep GST invoices and bank statements in one place, and have our team file GST, ITR and TDS at a fixed price.',
     highlights: [
-      {title: 'Tax filing', body: 'GST, ITR and TDS filing with the price shown before you start.'},
-      {title: 'Books and documents', body: 'Accounting, bookkeeping and business document drafting.'},
-      {title: 'Completion code', body: 'Finished work gets a BLK- code anyone can check.'},
+      {
+        title: 'Make a document',
+        body: 'Rent agreements, affidavits, letters and more, laid out in the usual Indian format, with e-stamp and Aadhaar eSign through Digio and a PB- code anyone can check.',
+      },
+      {
+        title: 'Invoices and books',
+        body: 'GST invoices to your clients, purchase bills and bank statements read for you, and receipts matched to invoices.',
+      },
+      {title: 'Tax filing', body: 'GST, ITR and TDS filed by our team, with the price shown before you start.'},
     ],
-    caveat: 'Drafts need qualified review. There is no automatic GSTN filing. Stamps and e-Sign are not available yet.',
+    caveat:
+      'Pirento AI writes from your answers; no lawyer or CA checks a document unless you book our team. Filing on the GST and income tax portals is done by our team, not automatically.',
     status: 'now',
   },
   {

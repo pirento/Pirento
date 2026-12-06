@@ -1,10 +1,11 @@
-// One document being made: the questions on the left (the template's, then Pirento AI's), the live preview beside
-// them (marked, words cut: the server never sends the full text before payment), then paying with an e-stamp and
-// Aadhaar eSign, and the finished PDF with its code.
-import {useEffect, useState} from 'react';
+// One document being made: the questions on the left (the template's, its format's, then Pirento AI's), the page
+// beside them in its fixed format, redrawn as the person types (marked, Pirento AI's words cut: the server never sends
+// the full text before payment), full screen on demand, then paying with an e-stamp and Aadhaar eSign, and the PDF.
+import {useEffect, useRef, useState} from 'react';
+import {createPortal} from 'react-dom';
 import {Link} from 'react-router-dom';
-import {ArrowLeft, Download} from 'lucide-react';
-import {PREVIEW_MARK} from '@pirento/shared';
+import {ArrowLeft, Download, Expand, X} from 'lucide-react';
+import {FORMATS, blackDoc, cutWords, fixedBody, layoutDoc} from '@pirento/shared';
 import {Button} from '../../components/ui/Button';
 import {Field} from '../../components/ui/Field';
 import {TextArea} from '../../components/ui/TextArea';
@@ -13,41 +14,56 @@ import {api} from '../../lib/api/client';
 import {saveFile} from '../../lib/api/binary';
 import {useApi} from '../../lib/api/useApi';
 import {inr} from '../../lib/format';
+import {Paper} from './Paper';
 
-function Preview({doc}) {
-  const d = doc.draft;
+/** The page as it will print: the format's own lines from the answers being typed, around the body. */
+function blocksFor(doc, answers) {
+  const t = blackDoc(doc.template);
+  if (!t) return [];
   const paid = !['draft', 'paying'].includes(doc.status);
-  return (
-    <div className="relative overflow-hidden rounded-[18px] border border-rule bg-paper p-6 md:p-8">
-      {!paid && (
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 flex flex-col items-center justify-around select-none"
+  const fixed = fixedBody(t, answers);
+  const body = fixed ? (paid ? fixed : fixed.map((p) => cutWords(p))) : (doc.draft?.paragraphs ?? []);
+  return layoutDoc(t, answers, body.length ? body : [copy.previewBody], doc.paidAt);
+}
+
+function Question({q, value, onChange}) {
+  const label = q.label;
+  if (q.long)
+    return (
+      <TextArea
+        label={label}
+        required={false}
+        rows={3}
+        maxLength={1000}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    );
+  if (q.choice)
+    return (
+      <label className="block">
+        <span className="text-sm font-medium">{label}</span>
+        <select
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className="mt-2 block w-full rounded-[14px] border border-rule bg-paper px-4 py-3"
         >
-          {[0, 1, 2].map((i) => (
-            <span
-              key={i}
-              className="-rotate-30 text-2xl font-bold tracking-widest whitespace-nowrap text-mark opacity-40 md:text-3xl"
-            >
-              {PREVIEW_MARK}
-            </span>
+          <option value="">{copy.pick}</option>
+          {q.choice.map((c) => (
+            <option key={c}>{c}</option>
           ))}
-        </div>
-      )}
-      {!paid && <p className="mb-4 text-sm font-medium text-mark">{copy.previewNote}</p>}
-      {d ? (
-        <article className={`space-y-3 text-sm leading-relaxed ${paid ? '' : 'select-none'}`}>
-          <h3 className="text-lg font-medium">{d.title}</h3>
-          {d.paragraphs.map((p, i) => (
-            <p key={i} className="break-words">
-              {p}
-            </p>
-          ))}
-        </article>
-      ) : (
-        <p className="text-muted">{copy.previewEmpty}</p>
-      )}
-    </div>
+        </select>
+      </label>
+    );
+  return (
+    <Field
+      label={label}
+      type={q.date ? 'date' : q.month ? 'month' : 'text'}
+      inputMode={q.mobile || q.number ? 'numeric' : undefined}
+      maxLength={160}
+      value={value}
+      onChange={(e) => onChange(q.pan ? e.target.value.toUpperCase() : e.target.value)}
+    />
   );
 }
 
@@ -196,12 +212,17 @@ export function DocEditor({id, catalogue, onBack}) {
   const [answers, setAnswers] = useState({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const full = useRef(null);
   useEffect(() => {
     if (d) setAnswers(d.answers ?? {});
   }, [d?._id]);
   if (doc.error) return <p className="text-muted">⚠ {doc.error.message}</p>;
   if (!d) return null;
   const draft = d.status === 'draft';
+  const paid = !['draft', 'paying'].includes(d.status);
+  const blocks = blocksFor(d, draft ? answers : d.answers);
+  const notes = FORMATS[blackDoc(d.template)?.format]?.notes ?? [];
+  const openFull = () => full.current?.showModal();
   const write = async (e) => {
     e.preventDefault();
     setError('');
@@ -216,7 +237,7 @@ export function DocEditor({id, catalogue, onBack}) {
   };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 pb-16 lg:pb-0">
       <button onClick={onBack} className="inline-flex items-center gap-2 text-sm text-muted hover:text-ink">
         <ArrowLeft aria-hidden className="size-4" /> {copy.back}
       </button>
@@ -224,32 +245,18 @@ export function DocEditor({id, catalogue, onBack}) {
         {d.title} · #{d.no}
       </h2>
       <div className="grid gap-10 lg:grid-cols-12">
-        <div className="space-y-8 lg:col-span-5">
+        <div className="space-y-8 lg:col-span-5 xl:col-span-4">
           {draft ? (
             <form onSubmit={write} className="space-y-5">
               <p className="eyebrow">{copy.questions}</p>
-              {d.questions.map((q) =>
-                q.long ? (
-                  <TextArea
-                    key={q.id}
-                    label={q.label}
-                    required={false}
-                    rows={3}
-                    maxLength={1000}
-                    value={answers[q.id] ?? ''}
-                    onChange={(e) => setAnswers({...answers, [q.id]: e.target.value})}
-                  />
-                ) : (
-                  <Field
-                    key={q.id}
-                    label={q.label}
-                    inputMode={q.mobile || q.number ? 'numeric' : undefined}
-                    maxLength={160}
-                    value={answers[q.id] ?? ''}
-                    onChange={(e) => setAnswers({...answers, [q.id]: e.target.value})}
-                  />
-                ),
-              )}
+              {d.questions.map((q) => (
+                <Question
+                  key={q.id}
+                  q={q}
+                  value={answers[q.id] ?? ''}
+                  onChange={(v) => setAnswers((a) => ({...a, [q.id]: v}))}
+                />
+              ))}
               {error && (
                 <p role="alert" className="text-sm">
                   ⚠ {error}
@@ -266,21 +273,29 @@ export function DocEditor({id, catalogue, onBack}) {
           {draft && d.draft && <PayPanel doc={d} catalogue={catalogue} onDone={doc.reload} />}
           <p className="text-sm text-muted">{copy.caveat}</p>
         </div>
-        <div className="min-w-0 space-y-4 lg:sticky lg:top-24 lg:col-span-7 lg:self-start">
+        <div className="min-w-0 space-y-4 lg:sticky lg:top-24 lg:col-span-7 lg:self-start xl:col-span-8">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="eyebrow">{copy.preview}</p>
-            {draft && d.draft && (
-              <button
-                onClick={() =>
-                  saveFile(`/black/docs/${id}/preview.pdf`, `preview-${d.no}.pdf`).catch((e) => setError(e.message))
-                }
-                className="text-sm underline underline-offset-4"
-              >
-                {copy.previewPdf}
+            <div className="flex flex-wrap items-center gap-4 text-sm">
+              {draft && d.draft && (
+                <button
+                  onClick={() =>
+                    saveFile(`/black/docs/${id}/preview.pdf`, `preview-${d.no}.pdf`).catch((e) => setError(e.message))
+                  }
+                  className="underline underline-offset-4"
+                >
+                  {copy.previewPdf}
+                </button>
+              )}
+              <button onClick={openFull} className="inline-flex items-center gap-1.5 underline underline-offset-4">
+                <Expand aria-hidden className="size-4" /> {copy.fullScreen}
               </button>
-            )}
+            </div>
           </div>
-          <Preview doc={d} />
+          {!paid && <p className="text-sm font-medium text-mark">{copy.previewNote}</p>}
+          <div className="max-h-[80vh] overflow-y-auto rounded-[18px] bg-stone p-3 md:p-6">
+            <Paper blocks={blocks} marked={!paid} />
+          </div>
           {draft && d.draft?.missing?.length > 0 && (
             <div className="text-sm">
               <p className="font-medium">{copy.missing}</p>
@@ -291,8 +306,50 @@ export function DocEditor({id, catalogue, onBack}) {
               </ul>
             </div>
           )}
+          {notes.length > 0 && (
+            <div className="text-sm">
+              <p className="font-medium">{copy.notes}</p>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-muted">
+                {notes.map((n) => (
+                  <li key={n}>{n}</li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       </div>
+      <dialog
+        ref={full}
+        aria-label={copy.preview}
+        onClick={(e) => e.target === full.current && full.current.close()}
+        className="m-0 h-dvh max-h-dvh w-full max-w-none bg-stone p-0 text-ink backdrop:bg-inverse/40"
+      >
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-rule bg-paper px-4 py-3">
+          <p className="truncate font-medium">{d.title}</p>
+          <button
+            onClick={() => full.current?.close()}
+            aria-label={copy.close}
+            className="inline-flex size-10 items-center justify-center rounded-full border border-rule"
+          >
+            <X aria-hidden className="size-5" />
+          </button>
+        </div>
+        <div className="px-3 py-6 md:px-8 md:py-10">
+          {!paid && <p className="mx-auto mb-4 max-w-[52rem] text-sm font-medium text-mark">{copy.previewNote}</p>}
+          <Paper blocks={blocks} marked={!paid} large />
+        </div>
+      </dialog>
+      {draft &&
+        createPortal(
+          // On a phone the page sits below the questions, so a bar keeps it one tap away while typing.
+          <button
+            onClick={openFull}
+            className="fixed bottom-4 left-4 z-40 inline-flex items-center justify-center gap-2 rounded-full bg-inverse px-5 py-3 text-sm font-medium text-on-inverse shadow-lg lg:hidden"
+          >
+            <Expand aria-hidden className="size-4" /> {copy.seePage}
+          </button>,
+          document.body,
+        )}
     </div>
   );
 }
