@@ -9,6 +9,8 @@ import {
   CLIENT_SERVICES,
   CLIENT_TYPES,
   GST_FREQUENCY,
+  dueStatus,
+  returnsDue,
   proClientProblem,
   maskPan,
   proProblem,
@@ -35,6 +37,9 @@ import {Pro} from '../models/Pro.js';
 import {ProBill} from '../models/ProBill.js';
 import {ProClient} from '../models/ProClient.js';
 import {ProMandate} from '../models/ProMandate.js';
+import {Filing} from '../models/Filing.js';
+import {Txn} from '../models/Txn.js';
+import {Upload} from '../models/Upload.js';
 import {readSettings} from '../models/Settings.js';
 import {Usage} from '../models/Usage.js';
 
@@ -103,6 +108,48 @@ proRoutes.get('/pro/me', async (req, res) => {
   res.json({data});
 });
 
+/**
+ * Every client at a glance: the returns due now from each card (GST and income tax, with where each stands in that
+ * client's books) and what waits in the books (files not read, bank lines neither matched nor headed).
+ */
+proRoutes.get('/pro/overview', async (req, res) => {
+  const pro = await approved(req);
+  const clients = await ProClient.find({proId: pro._id, status: 'active'}).sort({name: 1}).limit(MAX_CLIENTS).lean();
+  const owners = clients.map((c) => c.owner);
+  const [filings, unread, loose] = await Promise.all([
+    Filing.find({owner: {$in: owners}, status: {$ne: 'failed'}}, {owner: 1, kind: 1, period: 1, status: 1, ack: 1})
+      .sort({createdAt: -1})
+      .limit(20_000)
+      .lean(),
+    Upload.aggregate([
+      {$match: {userId: {$in: owners}, status: {$ne: 'read'}}},
+      {$group: {_id: '$userId', n: {$sum: 1}}},
+    ]),
+    Txn.aggregate([
+      {$match: {userId: {$in: owners}, 'match.id': {$exists: false}, head: {$exists: false}}},
+      {$group: {_id: '$userId', n: {$sum: 1}}},
+    ]),
+  ]);
+  const count = (rows) => Object.fromEntries(rows.map((r) => [r._id, r.n]));
+  const [u, l] = [count(unread), count(loose)];
+  res.json({
+    data: clients.map((c) => ({
+      _id: c._id,
+      name: c.name,
+      via: c.via,
+      services: c.services ?? [],
+      due: returnsDue(c).map((d) =>
+        dueStatus(
+          d,
+          filings.filter((f) => f.owner === c.owner),
+        ),
+      ),
+      unread: u[c.owner] ?? 0,
+      loose: l[c.owner] ?? 0,
+    })),
+  });
+});
+
 const proBody = z.object({
   kind: z.enum(['ca', 'advocate', 'tax']),
   name: z.string().trim().min(1).max(120),
@@ -144,6 +191,7 @@ const clientBody = z.object({
   email: text(160),
   mobile: text(10),
   gstFrequency: z.enum(Object.keys(GST_FREQUENCY)).optional(),
+  audit: z.boolean().optional(),
   services: z
     .array(z.enum(Object.keys(CLIENT_SERVICES)))
     .max(5)

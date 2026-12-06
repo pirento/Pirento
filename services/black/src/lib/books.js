@@ -119,7 +119,8 @@ export async function openItems(userId) {
 export async function matchTxn(userId, txnId, item, by) {
   return Txn.findOneAndUpdate(
     {_id: txnId, userId, 'match.id': {$exists: false}},
-    {$set: {match: {kind: item.kind, id: item.id, by}}},
+    // A line paid against a bill is that bill's payment, so a head put on it before goes.
+    {$set: {match: {kind: item.kind, id: item.id, by}}, $unset: {head: 1}},
     {new: true},
   ).lean();
 }
@@ -127,7 +128,7 @@ export async function matchTxn(userId, txnId, item, by) {
 /** Matches every unmatched line that has exactly one sensible item (see `suggestMatches`). */
 export async function autoMatch(userId) {
   const [txns, items] = await Promise.all([
-    Txn.find({userId, 'match.id': {$exists: false}})
+    Txn.find({userId, 'match.id': {$exists: false}, head: {$exists: false}})
       .sort({date: 1})
       .limit(5000)
       .lean(),

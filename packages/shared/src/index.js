@@ -192,3 +192,5 @@ export * from './data/blackItr.js';
 export * from './data/blackTax.js';
 export * from './data/blackAudit.js';
 export * from './data/blackPro.js';
+export * from './data/blackLedger.js';
+export * from './data/blackDue.js';

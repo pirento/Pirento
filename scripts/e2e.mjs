@@ -5786,6 +5786,18 @@ let caHolder; // a CA with an issued Bharat ID, for Pirento Black's professional
     })
   ).data;
   check('black: a client card with its services', client?.services?.length === 3, client);
+  const itrDue = (await call('/black/pro/overview', {token: pro})).data?.[0]?.due.find((d) => d.kind === 'itr');
+  check('black: the tracker shows the client’s income tax return', itrDue?.state === 'todo', itrDue);
+  await call('/black/filings/outside', {
+    method: 'POST',
+    token: pro,
+    headers: {'x-black-client': client?._id},
+    body: {kind: 'itr', period: itrDue?.period, ack: '123456789012345'},
+  });
+  check(
+    'black: a return filed elsewhere counts on the tracker',
+    (await call('/black/pro/overview', {token: pro})).data?.[0]?.due.find((d) => d.kind === 'itr')?.state === 'filed',
+  );
   check(
     'black: a company’s PAN is checked',
     (

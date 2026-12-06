@@ -3,13 +3,13 @@
 // card per client (details and the services they give) and opens any client's books to work on them (workOn), charged
 // to their daily bill.
 import {useState} from 'react';
-import {Link} from 'react-router-dom';
-import {CLIENT_SERVICES, CLIENT_TYPES, GST_FREQUENCY, PRO_KINDS, STATE_NAMES} from '@pirento/shared';
+import {Link, useNavigate} from 'react-router-dom';
+import {CLIENT_SERVICES, CLIENT_TYPES, DUE_CHECKED, GST_FREQUENCY, PRO_KINDS, STATE_NAMES} from '@pirento/shared';
 import {Button} from '../../../components/ui/Button';
 import {chip} from '../../../components/ui/chip';
 import {Field} from '../../../components/ui/Field';
 import {TextArea} from '../../../components/ui/TextArea';
-import {blackPro} from '../../../data/site';
+import {blackBooks, blackPro} from '../../../data/site';
 import {api} from '../../../lib/api/client';
 import {useApi} from '../../../lib/api/useApi';
 import {Note, Select} from '../books/ui';
@@ -155,6 +155,7 @@ const emptyClient = {
   email: '',
   mobile: '',
   gstFrequency: 'none',
+  audit: false,
   services: [],
   notes: '',
 };
@@ -211,6 +212,15 @@ function ClientForm({client, onDone, onCancel}) {
                 ))}
               </Select>
             </div>
+            <label className="flex items-center gap-3 text-sm">
+              <input
+                type="checkbox"
+                checked={c.audit}
+                onChange={(e) => setC({...c, audit: e.target.checked})}
+                className="size-4"
+              />
+              {t.audit}
+            </label>
           </fieldset>
           <fieldset className="space-y-4">
             <legend className="eyebrow mb-3">{t.groups.reach}</legend>
@@ -382,6 +392,129 @@ function ClientList({clients, onDone}) {
   );
 }
 
+const monthName = (ym) =>
+  new Date(`${ym}-01T00:00:00Z`).toLocaleDateString('en-IN', {month: 'short', year: 'numeric', timeZone: 'UTC'});
+const dayName = (d) =>
+  new Date(`${d}T00:00:00Z`).toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+
+/** Every client's returns due now (late first, filed last), opened in that client's books or marked filed elsewhere. */
+function DueTracker() {
+  const t = copy.due;
+  const r = useApi('/black/pro/overview');
+  const navigate = useNavigate();
+  const [note, setNote] = useState('');
+  if (r.error) return <p className="text-muted">⚠ {r.error.message}</p>;
+  if (!r.data) return null;
+  const rank = (d) => (d.state === 'filed' ? 2 : d.late ? 0 : 1);
+  const rows = r.data
+    .flatMap((c) => c.due.map((d) => ({...d, c})))
+    .sort((a, b) => rank(a) - rank(b) || a.due.localeCompare(b.due));
+  const books = r.data.filter((c) => c.unread || c.loose);
+  const elsewhere = async (row) => {
+    const ack = window.prompt(t.ackAsk);
+    if (ack === null) return;
+    setNote('');
+    try {
+      await api('/black/filings/outside', {
+        method: 'POST',
+        headers: {'x-black-client': row.c._id},
+        body: {kind: row.kind, period: row.period, ...(ack.trim() && {ack: ack.trim()})},
+      });
+      r.reload();
+    } catch (err) {
+      setNote(`⚠ ${err.message}`);
+    }
+  };
+  return (
+    <section className="space-y-4">
+      <p className="eyebrow">{t.title}</p>
+      <p className="text-sm text-muted">{t.body}</p>
+      {rows.length === 0 ? (
+        <p className="text-sm text-muted">{t.none}</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[44rem] text-sm">
+            <thead>
+              <tr className="border-b border-rule text-left text-muted">
+                {t.cols.map((h) => (
+                  <th key={h} scope="col" className="py-2 pr-3 font-normal">
+                    {h}
+                  </th>
+                ))}
+                <th scope="col" className="py-2 font-normal" />
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((d) => (
+                <tr key={`${d.c._id}-${d.kind}`} className="border-b border-rule align-top">
+                  <th scope="row" className="py-3 pr-3 text-left font-medium break-words">
+                    {d.c.name}
+                  </th>
+                  <td className="py-3 pr-3">{t.kinds[d.kind]}</td>
+                  <td className="py-3 pr-3 tabular-nums">
+                    {d.kind === 'itr' ? blackBooks.itr.fy(d.period) : monthName(d.period)}
+                  </td>
+                  <td className="py-3 pr-3 tabular-nums">
+                    {dayName(d.due)}
+                    {d.note && <span className="block text-xs text-muted">{d.note}</span>}
+                  </td>
+                  <td className={`py-3 pr-3 ${d.late ? 'font-medium' : ''}`}>
+                    {t.state[d.state]}
+                    {d.late && ` · ${t.late}`}
+                    {d.ack && <span className="block text-xs break-all text-muted">{d.ack}</span>}
+                  </td>
+                  <td className="py-3">
+                    {d.state !== 'filed' && (
+                      <span className="flex flex-wrap gap-3">
+                        <button
+                          type="button"
+                          className="underline underline-offset-4"
+                          onClick={() => {
+                            workOn(d.c);
+                            navigate(`/black/dashboard/${d.kind === 'itr' ? 'itr' : 'gst'}`);
+                          }}
+                        >
+                          {t.file}
+                        </button>
+                        <button type="button" className="underline underline-offset-4" onClick={() => elsewhere(d)}>
+                          {t.elsewhere}
+                        </button>
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {books.length > 0 && (
+        <ul className="border-t border-rule text-sm">
+          {books.map((c) => (
+            <li key={c._id} className="flex flex-wrap justify-between gap-3 border-b border-rule py-2">
+              <span className="min-w-0 font-medium break-words">{c.name}</span>
+              <Link
+                to="/black/dashboard/bank"
+                onClick={() => workOn(c)}
+                className="text-muted underline underline-offset-4"
+              >
+                {t.books(c.unread, c.loose)}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Note note={note} />
+      <p className="text-xs text-muted">{t.checked(dayName(DUE_CHECKED))}</p>
+    </section>
+  );
+}
+
 export function Practice() {
   const r = useApi('/black/pro/me');
   const d = r.data;
@@ -396,6 +529,7 @@ export function Practice() {
             <p className="text-lg font-medium tabular-nums">{copy.clients.code(pro.code)}</p>
             <p className="text-sm text-muted">{copy.clients.codeNote}</p>
           </section>
+          <DueTracker key={d.clients.map((c) => c.updatedAt).join()} />
           <ClientList clients={d.clients} onDone={r.reload} />
           <ClientForm onDone={r.reload} />
         </>

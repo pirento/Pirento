@@ -9,7 +9,7 @@ import {chip} from '../../../components/ui/chip';
 import {blackBooks} from '../../../data/site';
 import {api} from '../../../lib/api/client';
 import {useApi} from '../../../lib/api/useApi';
-import {Note, rs} from './ui';
+import {Note, Select, rs} from './ui';
 
 const copy = blackBooks.filing;
 
@@ -188,7 +188,59 @@ export function FileReturn({kind, period, gstin, figures, onPrefill}) {
   );
 }
 
-/** Black → Filings: every return filed from these books. */
+/** Marks a return filed outside Pirento (the portal, the team, someone else), so these books count it. */
+function MarkOutside({onDone}) {
+  const t = copy.outside;
+  const [f, setF] = useState({kind: 'gstr1', period: '', ack: ''});
+  const [note, setNote] = useState('');
+  return (
+    <form
+      className="space-y-4 rounded-[18px] border border-rule p-5"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setNote('');
+        try {
+          await api('/black/filings/outside', {
+            method: 'POST',
+            body: {kind: f.kind, period: f.period.trim(), ...(f.ack.trim() && {ack: f.ack.trim()})},
+          });
+          setF({...f, period: '', ack: ''});
+          onDone();
+        } catch (err) {
+          setNote(`⚠ ${err.message}`);
+        }
+      }}
+    >
+      <p className="font-medium">{t.title}</p>
+      <p className="text-sm text-muted">{t.body}</p>
+      <div className="grid items-end gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <Select label={t.kind} value={f.kind} onChange={(e) => setF({...f, kind: e.target.value})}>
+          {Object.entries(copy.names).map(([k, label]) => (
+            <option key={k} value={k}>
+              {label}
+            </option>
+          ))}
+        </Select>
+        <Field
+          label={t.period(f.kind === 'itr')}
+          required
+          maxLength={7}
+          value={f.period}
+          onChange={(e) => setF({...f, period: e.target.value})}
+        />
+        <Field label={t.ack} maxLength={40} value={f.ack} onChange={(e) => setF({...f, ack: e.target.value})} />
+        <div>
+          <Button type="submit" variant="outline" icon={null}>
+            {t.save}
+          </Button>
+        </div>
+      </div>
+      <Note note={note} />
+    </form>
+  );
+}
+
+/** Black → Filings: every return filed from these books, and those marked as filed elsewhere. */
 export function Filings() {
   const r = useApi('/black/filings');
   if (r.error) return <p className="text-muted">⚠ {r.error.message}</p>;
@@ -205,19 +257,31 @@ export function Filings() {
                 {copy.names[f.kind]} · {f.kind === 'itr' ? blackBooks.itr.fy(f.period) : f.period}
               </span>
               <span className="block break-words text-muted">
-                {f.idNo} · {copy.status[f.status]}
+                {f.outside ? copy.outside.tag : f.idNo} · {copy.status[f.status]}
                 {f.form && ` · ${f.form}`}
                 {f.summary?.tax != null && ` · tax ${rs(f.summary.tax)}`}
               </span>
             </span>
-            {f.ack && (
-              <span className="tabular-nums break-all">
-                {copy.ack[f.kind]} {f.ack}
-              </span>
-            )}
+            <span className="flex flex-wrap items-center gap-4">
+              {f.ack && (
+                <span className="tabular-nums break-all">
+                  {copy.ack[f.kind]} {f.ack}
+                </span>
+              )}
+              {f.outside && (
+                <button
+                  type="button"
+                  className="underline underline-offset-4"
+                  onClick={() => api(`/black/filings/${f._id}`, {method: 'DELETE'}).then(r.reload, () => {})}
+                >
+                  {copy.outside.undo}
+                </button>
+              )}
+            </span>
           </li>
         ))}
       </ul>
+      <MarkOutside onDone={r.reload} />
     </div>
   );
 }

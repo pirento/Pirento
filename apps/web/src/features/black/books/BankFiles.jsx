@@ -2,7 +2,7 @@
 // CSV is read in the service) and the person checks the figures. Statement lines are matched to invoices and bills,
 // by amount for all at once or one by one.
 import {useState} from 'react';
-import {REGISTER_SOURCES, UPLOAD_KINDS} from '@pirento/shared';
+import {REGISTER_SOURCES, UPLOAD_KINDS, headsFor} from '@pirento/shared';
 import {Button} from '../../../components/ui/Button';
 import {Field} from '../../../components/ui/Field';
 import {chip} from '../../../components/ui/chip';
@@ -321,6 +321,7 @@ function Lines({onChange}) {
           </button>
         </div>
       </div>
+      <p className="text-sm text-muted">{copy.headNote}</p>
       <Note note={note} />
       <ul className="border-t border-rule">
         {data?.txns.length === 0 && <li className="py-4 text-muted">{copy.noLines}</li>}
@@ -353,22 +354,43 @@ function Lines({onChange}) {
                   </button>
                 </span>
               ) : (
-                <select
-                  aria-label={`${copy.matchTo} ${t.narration}`}
-                  value=""
-                  onChange={(e) =>
-                    e.target.value &&
-                    act(() => api('/black/books/match', {method: 'POST', body: {txnId: t._id, itemId: e.target.value}}))
-                  }
-                  className="w-full rounded-[14px] border border-rule bg-paper px-3 py-2"
-                >
-                  <option value="">{copy.matchTo}</option>
-                  {fits.map((i) => (
-                    <option key={i.id} value={i.id}>
-                      {i.number ?? 'Bill'} · {i.party ?? ''} · {rs(i.open)}
-                    </option>
-                  ))}
-                </select>
+                <span className="grid gap-2">
+                  <select
+                    aria-label={`${copy.matchTo} ${t.narration}`}
+                    value=""
+                    onChange={(e) =>
+                      e.target.value &&
+                      act(() =>
+                        api('/black/books/match', {method: 'POST', body: {txnId: t._id, itemId: e.target.value}}),
+                      )
+                    }
+                    className="w-full rounded-[14px] border border-rule bg-paper px-3 py-2"
+                  >
+                    <option value="">{copy.matchTo}</option>
+                    {fits.map((i) => (
+                      <option key={i.id} value={i.id}>
+                        {i.number ?? 'Bill'} · {i.party ?? ''} · {rs(i.open)}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label={`${copy.headOf} ${t.narration}`}
+                    value={t.head ?? ''}
+                    onChange={(e) =>
+                      act(() =>
+                        api(`/black/books/txns/${t._id}/head`, {method: 'POST', body: {head: e.target.value || null}}),
+                      )
+                    }
+                    className="w-full rounded-[14px] border border-rule bg-paper px-3 py-2"
+                  >
+                    <option value="">{copy.headOf}</option>
+                    {headsFor(t.amount).map(([id, h]) => (
+                      <option key={id} value={id}>
+                        {h.label}
+                      </option>
+                    ))}
+                  </select>
+                </span>
               )}
             </li>
           );

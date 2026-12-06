@@ -51,20 +51,21 @@ export function bookCheck({invoices, uploads, txns, unread = 0}) {
     );
 
   if (unread) add('unread', 'look', `${unread} file${unread === 1 ? ' is' : 's are'} not read yet, so not counted.`);
-  const loose = (sign) => txns.filter((t) => Math.sign(t.amount) === sign && !t.match?.id);
+  // A line under an accounting head (rent, the owner's money …) is explained; only lines with neither are asked about.
+  const loose = (sign) => txns.filter((t) => Math.sign(t.amount) === sign && !t.match?.id && !t.head);
   const inLoose = loose(1);
   const outLoose = loose(-1);
   if (inLoose.length)
     add(
       'bankIn',
       'look',
-      `${inLoose.length} bank receipt${inLoose.length === 1 ? '' : 's'} match no invoice: unrecorded sales, loans or your own money?`,
+      `${inLoose.length} bank receipt${inLoose.length === 1 ? '' : 's'} match no invoice and have no head: unrecorded sales, loans or your own money?`,
     );
   if (outLoose.length)
     add(
       'bankOut',
       'look',
-      `${outLoose.length} bank payment${outLoose.length === 1 ? '' : 's'} match no bill: missing purchase bills or expenses?`,
+      `${outLoose.length} bank payment${outLoose.length === 1 ? '' : 's'} match no bill and have no head: missing purchase bills or expenses?`,
     );
   return out;
 }

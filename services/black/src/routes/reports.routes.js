@@ -13,6 +13,7 @@ import {
   gstr1,
   gstr3b,
   parseRegisterCsv,
+  profitAndLoss,
   yearReport,
 } from '@pirento/shared';
 import {badInput, indiaDay, validate} from '@pirento/shared/server';
@@ -36,7 +37,7 @@ async function report(userId, fy) {
       {userId, kind: {$in: ['sale', 'purchase']}, status: 'read', 'bill.date': {$gte: from, $lte: to}},
       {kind: 1, bill: 1},
     ).lean(),
-    Txn.find({userId, date: {$gte: from, $lte: to}}, {date: 1, amount: 1, match: 1}).lean(),
+    Txn.find({userId, date: {$gte: from, $lte: to}}, {date: 1, amount: 1, match: 1, head: 1}).lean(),
     openItems(userId),
     Upload.countDocuments({userId, status: {$ne: 'read'}}),
   ]);
@@ -44,8 +45,13 @@ async function report(userId, fy) {
     ...invoices.map((i) => ({side: 'out', date: i.date, ...i.totals})),
     ...uploads.map((u) => ({side: u.kind === 'sale' ? 'out' : 'in', ...u.bill})),
   ];
+  const year = yearReport(fy, items, bank);
   return {
-    ...yearReport(fy, items, bank),
+    ...year,
+    pl: profitAndLoss(
+      year.total,
+      bank.filter((t) => !t.match?.id),
+    ),
     owed: ageing(
       open.filter((i) => i.side === 'in'),
       indiaDay(),
@@ -99,7 +105,21 @@ reportRoutes.get('/books/reports.csv', async (req, res) => {
     rupees(m.bankIn),
     rupees(m.bankOut),
   ];
-  const lines = [head, ...r.months.map((m) => row(m.month, m)), row('Total', r.total)];
+  const pl = r.pl;
+  const lines = [
+    head,
+    ...r.months.map((m) => row(m.month, m)),
+    row('Total', r.total),
+    [],
+    ['Profit and loss (figures to check)'],
+    ['Sales before GST', rupees(pl.sales)],
+    ['Purchases before GST', rupees(pl.purchases)],
+    ['Gross profit', rupees(pl.gross)],
+    ...pl.income.map((x) => [x.label, rupees(x.amount)]),
+    ...pl.expenses.map((x) => [x.label, rupees(-x.amount)]),
+    ['Net profit', rupees(pl.net)],
+    ['Bank lines without a head', pl.loose.count],
+  ];
   res.set({
     'content-type': 'text/csv; charset=utf-8',
     'content-disposition': `attachment; filename="pirento-black-${fy}.csv"`,

@@ -2541,6 +2541,7 @@ export const blackPro = {
     add: 'Add a client',
     addNote: 'For a client without a Pirento account: their card here, their books kept by you.',
     editTitle: (n) => `Edit ${n}`,
+    audit: 'Accounts are audited (the income tax return is due 31 October)',
     groups: {who: 'Who they are', reach: 'Where and how to reach them', work: 'What you do for them'},
     name: 'Client name (as on PAN)',
     type: 'Kind of client',
@@ -2567,6 +2568,26 @@ export const blackPro = {
     endAsk: (n) => `Stop working for ${n}? Their books stay.`,
     via: {made: 'Kept by you', granted: 'Their own account'},
     search: 'Find a client',
+  },
+  due: {
+    title: 'Returns due',
+    body: 'From each client card: the latest GSTR-1 and GSTR-3B (the quarter under QRMP) and last year’s income tax return, with where each stands in that client’s books.',
+    none: 'Nothing due. Choose GST filing or ITR filing on a client’s card to track it here.',
+    cols: ['Client', 'Return', 'Period', 'Due', 'Where it stands'],
+    kinds: {gstr1: 'GSTR-1', gstr3b: 'GSTR-3B', itr: 'Income tax return'},
+    state: {filed: 'Filed', started: 'Started', todo: 'To do'},
+    late: 'late',
+    file: 'Open',
+    elsewhere: 'Filed elsewhere',
+    ackAsk: 'Acknowledgement or ARN (leave empty if you do not have it)',
+    books: (unread, loose) =>
+      [
+        unread && `${unread} file${unread === 1 ? '' : 's'} to read`,
+        loose && `${loose} bank line${loose === 1 ? '' : 's'} to explain`,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    checked: (d) => `Due dates as notified, last checked ${d}. The GST portal and the department may extend them.`,
   },
   bar: {
     working: (n) => `Working on ${n}’s books`,
@@ -2665,6 +2686,9 @@ export const blackBooks = {
     autoDone: (n) => `${n} line${n === 1 ? '' : 's'} matched.`,
     matchTo: 'Match to…',
     unmatch: 'Unmatch',
+    headOf: 'Or put under…',
+    headNote:
+      'A line no invoice or bill explains (rent, salaries, your own money) goes under a head; the profit and loss counts it.',
     noLines: 'No statement lines yet.',
     bill: {
       party: 'Party',
@@ -2713,7 +2737,7 @@ export const blackBooks = {
     purchases: 'Purchases',
     beforeGst: 'Before GST',
     margin: 'Sales less purchases',
-    marginNote: 'Not profit: wages, rent and other costs are not in it',
+    marginNote: 'Not profit: see the profit and loss below',
     gstOut: 'GST on sales',
     gstIn: 'GST on purchases',
     gstNet: 'GST out less in',
@@ -2732,7 +2756,21 @@ export const blackBooks = {
       'Bank out',
     ],
     total: 'Total',
-    owed: 'What clients still owe, by age',
+    owed: 'What customers still owe, by age',
+    pl: {
+      title: 'Profit and loss',
+      sales: 'Sales (before GST)',
+      purchases: 'Purchases (before GST)',
+      gross: 'Gross profit',
+      income: 'Other income',
+      expenses: 'Expenses',
+      net: 'Net profit',
+      loss: 'Net loss',
+      apart: 'Not in profit and loss (capital, loans, tax, assets, transfers)',
+      loose: (n, inn, out) =>
+        `${n} bank line${n === 1 ? '' : 's'} (in ${inn}, out ${out}) match no invoice or bill and have no head, so are not counted. Put them under a head in Bank and bills.`,
+      note: 'Figures to check, not audited accounts: opening and closing stock, depreciation and dues at the year end are not in the books.',
+    },
     counted: (c) =>
       `From ${c.invoices} invoice${c.invoices === 1 ? '' : 's'}, ${c.sales} sales cop${c.sales === 1 ? 'y' : 'ies'}, ${c.purchases} purchase bill${c.purchases === 1 ? '' : 's'} and ${c.bankLines} bank line${c.bankLines === 1 ? '' : 's'}.`,
     caveat:
@@ -2881,8 +2919,19 @@ export const blackBooks = {
   filing: {
     label: 'Filings',
     title: 'Returns filed. / With the proof.',
-    intro: 'Every return filed from Pirento Black on these books, with its acknowledgement number or ARN.',
+    intro:
+      'Every return filed from Pirento Black on these books, with its acknowledgement number or ARN, and those you filed elsewhere and marked here.',
     none: 'Nothing filed from here yet.',
+    outside: {
+      title: 'Filed on the portal or elsewhere?',
+      body: 'Mark it here so these books and your CA’s tracker count it. No money moves.',
+      kind: 'Return',
+      period: (itr) => (itr ? 'Financial year (25-26)' : 'Month (YYYY-MM; the quarter’s last month under QRMP)'),
+      ack: 'Acknowledgement or ARN',
+      save: 'Mark filed',
+      tag: 'filed elsewhere',
+      undo: 'Take back',
+    },
     names: {itr: 'Income tax return', gstr1: 'GSTR-1', gstr3b: 'GSTR-3B'},
     status: {
       consent: 'Waiting for the OTP',

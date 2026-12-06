@@ -9,7 +9,7 @@ export const OFFICE = {
 };
 
 /** When the facts on the Legal home page were last checked; change it whenever LEGAL_ENTITY_TYPES or DUE_DATES change. */
-export const LEGAL_HOME_CHECKED = '2026-12-05';
+export const LEGAL_HOME_CHECKED = '2026-12-06';
 
 /**
  * Business types for "Which registration is right for you?". Price and time come from the catalogue by slug;
@@ -68,12 +68,8 @@ export const DUE_DATES = [
   {day: 15, what: 'PF and ESI for last month’s salaries', slug: 'pf'},
   {day: 20, what: 'GSTR-3B and GST paid for monthly filers', slug: 'gst-filing'},
   {month: 6, day: 15, what: 'First instalment of advance tax', slug: 'itr-filing'},
-  {
-    month: 7,
-    day: 31,
-    what: 'Income tax returns not needing an audit; TDS return for April to June',
-    slug: 'itr-filing',
-  },
+  {month: 7, day: 31, what: 'Income tax returns on ITR-1 and ITR-2; TDS return for April to June', slug: 'itr-filing'},
+  {month: 8, day: 31, what: 'Income tax returns of business and profession without an audit', slug: 'itr-filing'},
   {month: 5, day: 30, what: 'LLP annual return (Form 11)', slug: 'llp-filing'},
   {month: 9, day: 30, what: 'Company AGM held; tax audit report', slug: 'annual-compliance'},
   {month: 10, day: 30, what: 'LLP accounts and solvency (Form 8)', slug: 'llp-filing'},

@@ -21,6 +21,7 @@ export const ProClient = mongoose.model(
       email: String,
       mobile: String,
       gstFrequency: String, // GST_FREQUENCY
+      audit: Boolean, // accounts audited: the income tax return is due 31 October
       services: [String], // CLIENT_SERVICES the professional gives this client
       notes: String, // the professional's own
       status: {type: String, enum: ['active', 'ended'], default: 'active'},

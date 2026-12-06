@@ -32,6 +32,40 @@ function Figure({label, value, note}) {
   );
 }
 
+/** The profit and loss account: sales less purchases, other income and expenses by head, then the net. */
+function ProfitLoss({pl}) {
+  const t = copy.pl;
+  const row = (label, value, strong) => (
+    <li key={label} className={`flex justify-between gap-3 border-b border-rule py-2 ${strong ? 'font-medium' : ''}`}>
+      <span className="min-w-0 break-words">{label}</span>
+      <span className="tabular-nums">{value}</span>
+    </li>
+  );
+  return (
+    <section className="space-y-4">
+      <p className="eyebrow">{t.title}</p>
+      <ul className="max-w-2xl border-t border-rule text-sm">
+        {row(t.sales, rs(pl.sales))}
+        {row(t.purchases, `− ${rs(pl.purchases)}`)}
+        {row(t.gross, rs(pl.gross), true)}
+        {pl.income.map((x) => row(`${t.income}: ${x.label}`, rs(x.amount)))}
+        {pl.expenses.map((x) => row(x.label, `− ${rs(x.amount)}`))}
+        {row(pl.net < 0 ? t.loss : t.net, rs(Math.abs(pl.net)), true)}
+      </ul>
+      {pl.apart.length > 0 && (
+        <div className="max-w-2xl space-y-2 text-sm">
+          <p className="text-muted">{t.apart}</p>
+          <ul className="border-t border-rule">
+            {pl.apart.map((x) => row(x.label, `${x.amount < 0 ? '− ' : ''}${rs(Math.abs(x.amount))}`))}
+          </ul>
+        </div>
+      )}
+      {pl.loose.count > 0 && <p className="text-sm">{t.loose(pl.loose.count, rs(pl.loose.in), rs(pl.loose.out))}</p>}
+      <p className="text-xs text-muted">{t.note}</p>
+    </section>
+  );
+}
+
 export function Reports() {
   const [fy, setFy] = useState(financialYear(new Date()));
   const r = useApi(`/black/books/reports?fy=${fy}`);
@@ -114,6 +148,8 @@ export function Reports() {
               </table>
             </div>
           </section>
+
+          <ProfitLoss pl={d.pl} />
 
           <section className="space-y-4">
             <p className="eyebrow">{copy.owed}</p>

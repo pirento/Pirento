@@ -30,7 +30,8 @@ const ayOf = (fy) => `20${Number(fy.slice(0, 2)) + 1}-${Number(fy.slice(3)) + 1}
 const periodOf = (month) => `${month.slice(5)}${month.slice(0, 4)}`;
 const view = (f) => {
   const {token, txnId, returnToken, dob, ...rest} = f.toObject?.() ?? f;
-  return {...rest, idNo: rest.kind === 'itr' ? `${rest.idNo.slice(0, 2)}XXXXX${rest.idNo.slice(-3)}` : rest.idNo};
+  const masked = rest.kind === 'itr' && !rest.outside;
+  return {...rest, idNo: masked ? `${rest.idNo.slice(0, 2)}XXXXX${rest.idNo.slice(-3)}` : rest.idNo};
 };
 const NAMES = {itr: 'Income tax return', gstr1: 'GSTR-1', gstr3b: 'GSTR-3B'};
 
@@ -52,6 +53,28 @@ async function open(req, fields) {
     throw err;
   }
 }
+
+/**
+ * A return filed outside Pirento (on the portal, by the team, by someone else) marked filed here, so the books and a
+ * professional's tracker count it. No money moves; it may be taken back while it is the only record of that period.
+ */
+filingRoutes.post(
+  '/filings/outside',
+  validate(
+    z.object({
+      kind: z.enum(['itr', 'gstr1', 'gstr3b']),
+      period: z.string().regex(/^(\d{2}-\d{2}|\d{4}-(0[1-9]|1[0-2]))$/),
+      ack: z.string().trim().max(40).optional(),
+    }),
+  ),
+  async (req, res) => {
+    const {kind, period, ack} = req.body;
+    if ((kind === 'itr') !== /^\d{2}-\d{2}$/.test(period))
+      throw badInput(kind === 'itr' ? 'Give the financial year as 25-26' : 'Give the month as 2026-11');
+    const f = await open(req, {kind, period, idNo: '—', outside: true, status: 'filed', ack, filedAt: new Date()});
+    res.status(201).json({data: view(f)});
+  },
+);
 
 /** Income tax: asks the department to text the taxpayer the OTP that adds Pirento's ERI. */
 filingRoutes.post(
@@ -300,7 +323,7 @@ filingRoutes.post('/filings/:id/submit', async (req, res) => {
 filingRoutes.delete('/filings/:id', async (req, res) => {
   const f = await mine(req);
   const r = await Filing.updateOne(
-    {_id: f._id, status: {$in: ['consent', 'ready']}},
+    {_id: f._id, $or: [{status: {$in: ['consent', 'ready']}}, {outside: true}]},
     {$set: {status: 'failed', open: false, reason: 'Stopped'}, $unset: {token: 1, prefill: 1, dob: 1}},
   );
   if (!r.modifiedCount) throw conflict('NOT_NOW', 'A submitted return cannot be stopped from here');

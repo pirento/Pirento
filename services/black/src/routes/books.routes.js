@@ -9,6 +9,7 @@ import {
   clientState,
   financialYear,
   gstState,
+  headProblem,
   invoiceTotals,
   isGstin,
   lineProblem,
@@ -353,6 +354,22 @@ bookRoutes.post('/books/match', validate(z.object({txnId: z.string(), itemId: z.
   if (Math.abs(txn.amount) > item.open) throw badInput('This is more than is still open on it');
   const done = await matchTxn(req.owner, txn._id, item, 'hand');
   if (!done) throw conflict('MATCHED', 'This line is already matched');
+  res.json({data: done});
+});
+
+/** Puts a line no invoice or bill explains under an accounting head (rent, salaries …), or takes it off (null). */
+bookRoutes.post('/books/txns/:id/head', validate(z.object({head: z.string().max(30).nullable()})), async (req, res) => {
+  const txn = isId(req.params.id) && (await Txn.findOne({_id: req.params.id, userId: req.owner}).lean());
+  if (!txn) throw notFound('No statement line of yours has this id');
+  const {head} = req.body;
+  const problem = head && headProblem(head, txn.amount);
+  if (problem) throw badInput(problem);
+  const done = await Txn.findOneAndUpdate(
+    {_id: txn._id, userId: req.owner, 'match.id': {$exists: false}},
+    head ? {$set: {head}} : {$unset: {head: 1}},
+    {new: true},
+  ).lean();
+  if (!done) throw conflict('MATCHED', 'This line pays an invoice or bill; unmatch it first');
   res.json({data: done});
 });
 
