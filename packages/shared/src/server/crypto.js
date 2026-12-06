@@ -11,10 +11,13 @@ export function encrypt(key, plain) {
   return {iv, tag: cipher.getAuthTag(), data};
 }
 
+// A lean Mongo read gives BSON Binary, not a Buffer.
+const bytes = (x) => (x?._bsontype === 'Binary' ? Buffer.from(x.buffer.subarray(0, x.position)) : Buffer.from(x));
+
 export function decrypt(key, {iv, tag, data}) {
-  const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(iv));
-  decipher.setAuthTag(Buffer.from(tag));
-  return Buffer.concat([decipher.update(Buffer.from(data)), decipher.final()]);
+  const decipher = crypto.createDecipheriv('aes-256-gcm', key, bytes(iv));
+  decipher.setAuthTag(bytes(tag));
+  return Buffer.concat([decipher.update(bytes(data)), decipher.final()]);
 }
 
 /** A short hash of a browser's user agent: enough to tell a new browser from a known one, nothing to track with. */

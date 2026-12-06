@@ -54,6 +54,9 @@ internalRoutes.post('/internal/forget', validate(z.object({userId: z.string().mi
   if (await ProBill.exists({proId: userId, status: {$ne: 'paid'}}))
     throw conflict('PRO_BILL_UNPAID', 'A Pirento Black daily bill is unpaid. Pay it under Billing first.');
   await dropBooks(userId);
+  // A professional's certificate is in the bucket or on the record: both go.
+  const pro = await Pro.findById(userId).select('+certificate.file').lean();
+  if (pro?.certificate?.file) await dropFiles([pro.certificate.file]);
   // The client accounts a professional made hold their clients' details: they go with the professional.
   const made = await ProClient.find({proId: userId, via: 'made'}, {owner: 1}).lean();
   for (const c of made) await dropBooks(c.owner);

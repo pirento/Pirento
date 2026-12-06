@@ -1,7 +1,6 @@
 // Pirento Black's professionals: a CA, advocate or tax professional with an issued Bharat ID asks to join (our team
 // checks the registration), then keeps a card per client and works on that client's books, documents and returns.
 // Charged work becomes one bill a day, paid from the wallet or the bank (eNACH).
-import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import {Router} from 'express';
 import {z} from 'zod';
@@ -21,11 +20,13 @@ import {
   badInput,
   callService,
   conflict,
+  dropFiles,
   env,
   indiaDay,
   isId,
   notFound,
   requireBharatId,
+  sealFile,
   validate,
 } from '@pirento/shared/server';
 import {config, mandateOn} from '../config.js';
@@ -143,6 +144,9 @@ proRoutes.get('/pro/overview', async (req, res) => {
   });
 });
 
+// The first bytes of each certificate type we take.
+const CERT_START = {'application/pdf': '%PDF', 'image/jpeg': '\xff\xd8\xff', 'image/png': '\x89PNG'};
+
 const proBody = z.object({
   kind: z.enum(['ca', 'advocate', 'tax']),
   name: z.string().trim().min(1).max(120),
@@ -154,22 +158,56 @@ const proBody = z.object({
     .trim()
     .transform((s) => s.toUpperCase()),
   mobile: text(10),
+  // The registration or membership certificate (ICAI, Bar Council, GST practitioner): needed once, may be replaced.
+  certificate: z
+    .object({
+      name: z.string().trim().min(1).max(120),
+      type: z.enum(Object.keys(CERT_START)),
+      data: z.string().max(7_000_000), // base64, about 5 MB
+    })
+    .optional(),
 });
 
-/** Asks to work for clients, with the person's own issued Bharat ID; a request turned down may be sent again. */
+/** Asks to work for clients, with the person's own issued Bharat ID and certificate; one turned down may ask again. */
 proRoutes.post('/pro/apply', requireBharatId, validate(proBody), async (req, res) => {
-  const problem = proProblem(req.body);
+  const {certificate, ...details} = req.body;
+  const problem = proProblem(details);
   if (problem) throw badInput(problem);
-  const pro = await Pro.findOneAndUpdate(
-    {_id: req.user.sub, status: {$in: ['requested', 'rejected']}},
-    {$set: {...req.body, status: 'requested'}, $unset: {reason: 1}},
-    {new: true},
-  );
-  if (pro) return (proRequest(pro), res.json({data: pro}));
-  if (await Pro.exists({_id: req.user.sub})) throw conflict('PRO_DECIDED', 'Your account is already checked');
-  const made = await Pro.create({_id: req.user.sub, ...req.body});
-  proRequest(made);
-  res.status(201).json({data: made});
+  const before = await Pro.findById(req.user.sub).select('+certificate.file').lean();
+  if (before && !['requested', 'rejected'].includes(before.status))
+    throw conflict('PRO_DECIDED', 'Your account is already checked');
+  if (!certificate && !before?.certificate?.at)
+    throw badInput('Add your registration certificate (PDF, JPG or PNG, up to 5 MB)');
+  const set = {...details, status: 'requested'};
+  if (certificate) {
+    const bytes = Buffer.from(certificate.data, 'base64');
+    // Checked by its first bytes, since the team opens it: a PDF or a photo, nothing else.
+    if (!bytes.subarray(0, 4).toString('latin1').startsWith(CERT_START[certificate.type]))
+      throw badInput('The certificate must be a PDF, JPG or PNG file');
+    const {name, type} = certificate;
+    set.certificate = {
+      name,
+      type,
+      size: bytes.length,
+      at: new Date(),
+      file: await sealFile(config.fileKey, bytes, 'black-pros'),
+    };
+  }
+  const pro = before
+    ? await Pro.findOneAndUpdate(
+        {_id: req.user.sub, status: {$in: ['requested', 'rejected']}},
+        {$set: set, $unset: {reason: 1}},
+        {new: true},
+      )
+    : await Pro.create({_id: req.user.sub, ...set}).catch((err) => (err.code === 11000 ? null : Promise.reject(err)));
+  if (!pro) {
+    if (set.certificate) await dropFiles([set.certificate.file]);
+    throw conflict('PRO_DECIDED', 'Your account is already checked');
+  }
+  // A replaced certificate's old bytes go.
+  if (set.certificate && before?.certificate?.file) await dropFiles([before.certificate.file]);
+  proRequest(pro);
+  res.status(before ? 200 : 201).json({data: pro});
 });
 
 const clientBody = z.object({
@@ -289,7 +327,3 @@ proRoutes.post('/pro/mandate/check', async (req, res) => {
   await ProMandate.updateOne({_id: m._id}, {$set: {status: r.status, ...(r.umrn && {umrn: r.umrn})}});
   res.json({data: {status: r.status}});
 });
-
-/** A fresh code for people to give access with: 8 letters and digits without ones easily misread. */
-export const newCode = () =>
-  Array.from(crypto.randomBytes(8), (b) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join('');

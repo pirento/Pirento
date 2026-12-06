@@ -20,3 +20,10 @@ test('tampered bytes or wrong key are refused', () => {
   assert.throws(() => decrypt(key, tampered));
   assert.throws(() => decrypt(keyFrom('other'), box));
 });
+
+test('opens what a lean Mongo read gives back (BSON Binary)', async () => {
+  const {Binary} = await import('mongodb');
+  const box = encrypt(key, Buffer.from('secret file'));
+  const lean = {iv: new Binary(box.iv), tag: new Binary(box.tag), data: new Binary(box.data)};
+  assert.equal(decrypt(key, lean).toString(), 'secret file');
+});

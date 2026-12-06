@@ -16,6 +16,7 @@ import {
 import {Button} from '../../components/ui/Button';
 import {Field} from '../../components/ui/Field';
 import {chip} from '../../components/ui/chip';
+import {DeclarationLink} from '../identity/DeclarationLink';
 import {blackBooks, blackPro, blackStudio} from '../../data/site';
 import {api} from '../../lib/api/client';
 import {useApi} from '../../lib/api/useApi';
@@ -97,13 +98,20 @@ function Pro({p, onDone}) {
             {p.mobile && ` · ${p.mobile}`}
           </span>
           <span className="block text-muted">
-            {PRO_STATUS[p.status]}
-            {p.code && ` · code ${p.code}`} · {p.clients} client{p.clients === 1 ? '' : 's'}
+            {PRO_STATUS[p.status]} · {p.clients} client{p.clients === 1 ? '' : 's'}
             {p.held && ' · held: bill unpaid'}
             {p.bharatId === false && ' · no issued Bharat ID yet: cannot be approved'}
             {p.bharatId === true && ' · Bharat ID issued'}
+            {!p.certificate && ' · no certificate yet: cannot be approved'}
             {p.reason && ` · ${p.reason}`}
           </span>
+          {p.certificate && (
+            <DeclarationLink
+              path={`/api/black/staff/pros/${p._id}/certificate`}
+              label={`Certificate: ${p.certificate.name}`}
+              file={p.certificate.name}
+            />
+          )}
         </span>
         <button
           type="button"

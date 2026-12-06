@@ -10,7 +10,7 @@ export const Upload = mongoose.model(
       kind: {type: String, enum: ['sale', 'purchase', 'statement'], required: true},
       name: String,
       type: String,
-      file: {_id: false, iv: String, tag: String, data: Buffer, blobKey: String},
+      file: {_id: false, iv: Buffer, tag: Buffer, data: Buffer, blobKey: String},
       status: {type: String, enum: ['reading', 'read', 'failed'], default: 'reading'},
       reason: String,
       clientId: String, // a sales copy, once tied to a client
