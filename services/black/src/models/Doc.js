@@ -33,6 +33,7 @@ export const Doc = mongoose.model(
       sha256: String,
       reason: String, // why it failed
       paidAt: Date,
+      tries: {type: Number, default: 0}, // tries to pay; each one moves money under its own refs
       readyAt: Date,
       checkAt: {type: Date, index: true}, // when the hourly job asks Digio next
     },

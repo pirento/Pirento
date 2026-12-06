@@ -265,11 +265,12 @@ filingRoutes.post('/filings/:id/submit', async (req, res) => {
   const price = await workPrice(f.kind === 'itr' ? 'itrFile' : 'gstFile');
   const claimed = await Filing.findOneAndUpdate(
     {_id: f._id, status: 'ready'},
-    {$set: {status: 'paying', summary, price, form: summary.form, regime: summary.regime}},
+    {$set: {status: 'paying', summary, price, form: summary.form, regime: summary.regime}, $inc: {tries: 1}},
     {new: true},
   );
   if (!claimed) throw conflict('NOT_READY', 'This filing is not ready to submit');
-  const ref = `black-file-${f._id}`;
+  // A try the provider refused was given back under its own refs; the next try pays under new ones.
+  const ref = `black-file-${f._id}${claimed.tries > 1 ? `-${claimed.tries}` : ''}`;
   const back = async (err) => {
     if (price && req.pro) await uncharge(ref).catch(() => {});
     else if (price && !req.pro)

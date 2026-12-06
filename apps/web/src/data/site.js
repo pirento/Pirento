@@ -2611,7 +2611,7 @@ export const blackPro = {
     lines: 'Work on this bill',
     held: 'A bill is unpaid. Add money to your wallet and pay it to go on working for clients.',
     wallet: 'Add money to your wallet',
-    notPro: 'Billing is for professionals working for clients. Your own work is paid as you go.',
+    notPro: 'Billing opens once our team approves your registration.',
   },
   autopay: {
     title: 'Bank auto-pay',
