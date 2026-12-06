@@ -1,6 +1,7 @@
 // Black → Reports: a financial year counted from the person's own books (their invoices, sales copies, purchase
 // bills and bank lines): the year's totals, each month's GST out and in, sales less purchases, the bank, and what
-// clients still owe by age, with a CSV for their accountant. Figures to check, never a filed return.
+// clients still owe by age, with a CSV for their accountant, and the books check (blackAudit.js) with a CA's review
+// as our team's service. Figures to check, never a filed return or an audit.
 import {useState} from 'react';
 import {AGE_BUCKETS, financialYear} from '@pirento/shared';
 import {Button} from '../../../components/ui/Button';
@@ -133,8 +134,34 @@ export function Reports() {
             )}
           </section>
           <p className="text-sm text-muted">{copy.counted(d.counts)}</p>
+
+          <section className="space-y-4">
+            <p className="eyebrow">{copy.check.title}</p>
+            {d.check.length === 0 && <p className="text-sm">{copy.check.clean}</p>}
+            <ul className="space-y-3">
+              {d.check.map((f) => (
+                <li key={f.id} className="border-b border-rule pb-3 text-sm">
+                  <p>
+                    <span className="font-medium">{copy.check[f.level]}</span> {f.text}
+                  </p>
+                  {f.items.length > 0 && <p className="mt-1 break-words text-muted">{f.items.join(', ')}</p>}
+                </li>
+              ))}
+            </ul>
+          </section>
         </>
       )}
+
+      <section className="space-y-3 rounded-[18px] border border-rule p-5">
+        <p className="font-medium">{copy.check.ca.title}</p>
+        <p className="text-sm text-muted">{copy.check.ca.body}</p>
+        <div className="flex flex-wrap gap-3">
+          <Button to="/checkout/black-ai-audit">{copy.check.ca.book}</Button>
+          <Button to="/checkout/talk-to-ca" variant="outline">
+            {copy.check.ca.talk}
+          </Button>
+        </div>
+      </section>
       <p className="text-xs text-muted">{copy.caveat}</p>
     </div>
   );

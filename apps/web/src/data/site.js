@@ -2620,6 +2620,18 @@ export const blackBooks = {
       `From ${c.invoices} invoice${c.invoices === 1 ? '' : 's'}, ${c.sales} sales cop${c.sales === 1 ? 'y' : 'ies'}, ${c.purchases} purchase bill${c.purchases === 1 ? '' : 's'} and ${c.bankLines} bank line${c.bankLines === 1 ? '' : 's'}.`,
     caveat:
       'These are figures to check, not a filed return. An invoice made here and also uploaded as a sales copy counts twice: keep each sale in one place.',
+    check: {
+      title: 'Books check',
+      clean: 'Nothing to fix found in this year’s books.',
+      fix: 'Fix:',
+      look: 'Look:',
+      ca: {
+        title: 'Have a CA look',
+        body: 'This check runs plain rules over your books; it is not an audit. Book our team’s tax review of your books and returns, or talk to a CA about what to correct.',
+        book: 'Book a tax review',
+        talk: 'Talk to a CA',
+      },
+    },
   },
   gst: {
     label: 'GST returns',

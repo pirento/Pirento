@@ -6,6 +6,7 @@ import {z} from 'zod';
 import {
   REGISTER_SOURCES,
   ageing,
+  bookCheck,
   financialYear,
   fyMonths,
   gstDue,
@@ -29,14 +30,15 @@ async function report(userId, fy) {
   const months = fyMonths(fy);
   const from = `${months[0]}-01`;
   const to = `${months[11]}-31`;
-  const [invoices, uploads, bank, open] = await Promise.all([
-    Invoice.find({userId, status: 'issued', date: {$gte: from, $lte: to}}, {date: 1, totals: 1}).lean(),
+  const [invoices, uploads, bank, open, unread] = await Promise.all([
+    Invoice.find({userId, status: 'issued', date: {$gte: from, $lte: to}}, {date: 1, totals: 1, number: 1}).lean(),
     Upload.find(
       {userId, kind: {$in: ['sale', 'purchase']}, status: 'read', 'bill.date': {$gte: from, $lte: to}},
       {kind: 1, bill: 1},
     ).lean(),
-    Txn.find({userId, date: {$gte: from, $lte: to}}, {date: 1, amount: 1}).lean(),
+    Txn.find({userId, date: {$gte: from, $lte: to}}, {date: 1, amount: 1, match: 1}).lean(),
     openItems(userId),
+    Upload.countDocuments({userId, status: {$ne: 'read'}}),
   ]);
   const items = [
     ...invoices.map((i) => ({side: 'out', date: i.date, ...i.totals})),
@@ -48,6 +50,7 @@ async function report(userId, fy) {
       open.filter((i) => i.side === 'in'),
       indiaDay(),
     ),
+    check: bookCheck({invoices, uploads, txns: bank, unread}),
     counts: {
       invoices: invoices.length,
       sales: uploads.filter((u) => u.kind === 'sale').length,
