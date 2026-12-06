@@ -79,7 +79,7 @@ import {CommandPalette, openCommandPalette} from './CommandPalette';
 import {AskAi} from '../../features/ai/AskAi';
 import {useSession} from '../../lib/api/session';
 import {siteName, useProductSite} from '../../lib/site';
-import {isStaffRole, sectionsFor} from '../../features/admin/adminNav';
+import {isStaffRole, roleLabel, sectionsFor} from '../../features/admin/adminNav';
 import {ThemeToggle} from './ThemeToggle';
 import {NoticeBell} from './NoticeBell';
 import {SINGLE_PAGE_SECTIONS, bharatIdBusiness, capitalBusiness, productDashboards} from '../../data/site';
@@ -188,6 +188,8 @@ function useAppNav() {
   if (pathname.startsWith('/admin') || isStaffRole(user?.role)) {
     return {
       title: 'Pirento Admin',
+      // Shown under the logo, so every staffer sees which admin they are signed in as.
+      role: isStaffRole(user?.role) ? roleLabel(user.role) : null,
       // One sidebar group per section group (Home, Orders and help … Settings), in adminNav's order.
       groups: Object.entries(Object.groupBy(sectionsFor(user?.role), (s) => s.group)).map(([label, items]) => ({
         label,
@@ -280,7 +282,7 @@ function Sidebar({onNavigate}) {
   const {user, signOut} = useSession();
   const staff = isStaffRole(user?.role);
   const inAdmin = useLocation().pathname.startsWith('/admin');
-  const {title, groups} = useAppNav();
+  const {title, groups, role} = useAppNav();
   const product = useProductSite();
   const {pathname} = useLocation();
   const navRef = useRef(null);
@@ -322,6 +324,13 @@ function Sidebar({onNavigate}) {
           </>
         )}
       </Link>
+      {role && (
+        <p className="mt-4 px-3">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-ink px-3 py-1 text-xs font-medium">
+            <ShieldCheck aria-hidden className="size-3.5" /> {role}
+          </span>
+        </p>
+      )}
 
       <button
         onClick={() => {

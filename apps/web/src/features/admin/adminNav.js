@@ -368,5 +368,5 @@ export const sectionsFor = (role) =>
 
 export const ROLES = ['customer', 'support', 'finance', 'staff', 'superadmin'];
 export const roleLabel = (role) =>
-  ({superadmin: 'Superadmin', staff: 'Operations', finance: 'Finance', support: 'Support'})[role] ?? 'Customer';
+  ({superadmin: 'Super admin', staff: 'Operations staff', finance: 'Finance', support: 'Support'})[role] ?? 'Customer';
 export const ACCESS_OF = (id) => ADMIN_SECTIONS.find((s) => s.id === id)?.roles ?? [];
