@@ -14,7 +14,7 @@ test('reads only the signed-in person, from the area asked', async () => {
 
 test('unknown tools and areas, and failures, come back as errors', async () => {
   assert.equal((await runTool('rm', {}, 'me')).is_error, true);
-  assert.equal((await runTool('my_account', {area: 'vault'}, 'me')).is_error, true);
+  assert.equal((await runTool('my_account', {area: 'nowhere'}, 'me')).is_error, true);
   const down = async () => {
     throw new Error('down');
   };
