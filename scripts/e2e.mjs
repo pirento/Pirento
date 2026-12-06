@@ -5769,14 +5769,53 @@ let caHolder; // a CA with an issued Bharat ID, for Pirento Black's professional
     (await call('/black/pro/apply', {method: 'POST', token: noId, body: caBody})).error?.code === 'NEEDS_BHARAT_ID',
   );
   const pro = caHolder.token;
-  const applied = await call('/black/pro/apply', {method: 'POST', token: pro, body: caBody});
-  check('black: a CA asks to work for clients', applied.data?.status === 'requested', applied);
+  check(
+    'black: no certificate, no application',
+    (await call('/black/pro/apply', {method: 'POST', token: pro, body: caBody})).status === 400,
+  );
+  const certPdf = Buffer.from('%PDF-1.4 ICAI certificate of practice');
+  const notPdf = {name: 'c.pdf', type: 'application/pdf', data: Buffer.from('MZ not a pdf').toString('base64')};
+  check(
+    'black: a certificate must really be a PDF or photo',
+    (await call('/black/pro/apply', {method: 'POST', token: pro, body: {...caBody, certificate: notPdf}})).status ===
+      400,
+  );
+  const cert = {name: 'icai.pdf', type: 'application/pdf', data: certPdf.toString('base64')};
+  const applied = await call('/black/pro/apply', {method: 'POST', token: pro, body: {...caBody, certificate: cert}});
+  check(
+    'black: a CA asks to work for clients, with the certificate',
+    applied.data?.status === 'requested' &&
+      applied.data.certificate?.name === 'icai.pdf' &&
+      !applied.data.certificate.file,
+    applied,
+  );
+  const listed = (await call('/black/staff/pros?status=requested', {token: boss})).data?.find(
+    (p) => p._id === applied.data?._id,
+  );
+  check(
+    'black: the team sees the certificate, never its bytes in the list',
+    listed?.certificate && !listed.certificate.file,
+    listed,
+  );
+  const opened = await fetch(`${B}/black/staff/pros/${applied.data?._id}/certificate`, {
+    headers: {authorization: `Bearer ${boss}`},
+  });
+  check(
+    'black: the team opens the certificate',
+    opened.ok && Buffer.from(await opened.arrayBuffer()).equals(certPdf),
+    opened.status,
+  );
+  check(
+    'black: the certificate is the team’s alone',
+    (await fetch(`${B}/black/staff/pros/${applied.data?._id}/certificate`, {headers: {authorization: `Bearer ${pro}`}}))
+      .status === 403,
+  );
   const ok1 = await call(`/black/staff/pros/${applied.data?._id}`, {
     method: 'PATCH',
     token: boss,
     body: {status: 'approved'},
   });
-  check('black: the team approves with a code', ok1.data?.code?.length === 8, ok1);
+  check('black: the team approves', ok1.data?.status === 'approved', ok1);
   await call('/black/staff/settings', {method: 'PUT', token: boss, body: {workPrices: {invoice: 1000, gstFile: 2000}}});
   const client = (
     await call('/black/pro/clients', {

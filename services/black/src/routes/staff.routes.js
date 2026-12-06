@@ -11,15 +11,17 @@ import {
   clearStaffNotices,
   conflict,
   notFound,
+  openFile,
   requireRole,
   validate,
 } from '@pirento/shared/server';
+import {config} from '../config.js';
 import {proNews} from '../lib/notices.js';
 import {Pro} from '../models/Pro.js';
 import {Filing} from '../models/Filing.js';
 import {ProBill} from '../models/ProBill.js';
 import {ProClient} from '../models/ProClient.js';
-import {hasBharatId, newCode} from './pro.routes.js';
+import {hasBharatId} from './pro.routes.js';
 import {Doc} from '../models/Doc.js';
 import {readSettings, saveSettings} from '../models/Settings.js';
 
@@ -126,6 +128,8 @@ staffRoutes.patch(
     const {status, reason} = req.body;
     const from = Object.keys(PRO_MOVES).filter((k) => PRO_MOVES[k].includes(status));
     if (status !== 'approved' && !reason) throw badInput('Say why, for them to read');
+    if (status === 'approved' && !(await Pro.exists({_id: req.params.id, 'certificate.at': {$exists: true}})))
+      throw conflict('NEEDS_CERTIFICATE', 'This professional has not given a registration certificate yet');
     if (status === 'approved' && !(await hasBharatId(req.params.id)))
       throw conflict('NEEDS_BHARAT_ID', 'This professional has no issued Bharat ID; it must be issued before approval');
     const pro = await Pro.findOneAndUpdate(
@@ -134,13 +138,6 @@ staffRoutes.patch(
       {new: true},
     );
     if (!pro) throw conflict('NOT_NOW', 'This professional cannot move to that now');
-    // A code is given once and kept, so people who gave access with it need not do it again.
-    if (status === 'approved' && !pro.code) {
-      for (let i = 0; i < 5 && !pro.code; i++) {
-        await Pro.updateOne({_id: pro._id, code: null}, {$set: {code: newCode()}}).catch(() => {});
-        pro.code = (await Pro.findById(pro._id, {code: 1}).lean()).code;
-      }
-    }
     clearStaffNotices(`black-pro-${pro._id}`);
     proNews(
       pro,
@@ -151,6 +148,16 @@ staffRoutes.patch(
     res.json({data: pro});
   },
 );
+
+/** The certificate a professional gave, for the team to check against the register; each look is audited. */
+staffRoutes.get('/staff/pros/:id/certificate', team, async (req, res) => {
+  const pro = await Pro.findById(req.params.id).select('+certificate.file').lean();
+  if (!pro?.certificate?.file) throw notFound('No certificate');
+  audit(req, 'black.pro.certificate', pro._id);
+  res.set('Content-Type', pro.certificate.type);
+  res.set('Content-Disposition', `inline; filename="${pro.certificate.name.replace(/[^\w.-]+/g, '_')}"`);
+  res.send(await openFile(config.fileKey, pro.certificate.file));
+});
 
 staffRoutes.get('/staff/pro-bills', team, async (req, res) => {
   const status = ['open', 'collecting', 'paid', 'failed'].includes(req.query.status) ? req.query.status : null;

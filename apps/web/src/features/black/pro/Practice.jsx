@@ -33,8 +33,21 @@ function useSend(setNote) {
   };
 }
 
+const CERT_TYPES = ['application/pdf', 'image/jpeg', 'image/png'];
+
+/** A file as base64, or null when it is over 5 MB. */
+const asBase64 = (file) =>
+  new Promise((resolve, reject) => {
+    if (file.size > 5 * 1024 * 1024) return resolve(null);
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(',')[1]);
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(file);
+  });
+
 function Apply({pro, onDone}) {
   const [f, setF] = useState(() => ({...blank, ...(pro ?? {})}));
+  const [file, setFile] = useState(null);
   const [note, setNote] = useState('');
   const send = useSend(setNote);
   const k = PRO_KINDS[f.kind];
@@ -45,6 +58,12 @@ function Apply({pro, onDone}) {
       onSubmit={async (e) => {
         e.preventDefault();
         const body = Object.fromEntries(Object.entries(f).filter(([key]) => key in blank));
+        if (file) {
+          if (!CERT_TYPES.includes(file.type)) return setNote(`⚠ ${copy.apply.certTypes}`);
+          const data = await asBase64(file);
+          if (!data) return setNote(`⚠ ${copy.apply.certTypes}`);
+          body.certificate = {name: file.name, type: file.type, data};
+        } else if (!pro?.certificate) return setNote(`⚠ ${copy.apply.certNeeded}`);
         if (await send('/black/pro/apply', {method: 'POST', body}, () => copy.apply.sent)) onDone();
       }}
     >
@@ -78,6 +97,19 @@ function Apply({pro, onDone}) {
         />
         <Field label={copy.apply.mobile} inputMode="numeric" maxLength={10} value={f.mobile} onChange={set('mobile')} />
       </div>
+      <label className="block space-y-2 text-sm">
+        <span className="font-medium">{copy.apply.cert}</span>
+        <span className="block text-muted">
+          {pro?.certificate ? copy.apply.certHave(pro.certificate.name) : copy.apply.certHelp}
+        </span>
+        <input
+          type="file"
+          accept={CERT_TYPES.join(',')}
+          required={!pro?.certificate}
+          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+          className="block w-full text-sm file:mr-3 file:rounded-full file:border file:border-rule file:bg-paper file:px-4 file:py-2 file:text-ink"
+        />
+      </label>
       <Button type="submit" variant="outline" icon={null}>
         {copy.apply.send}
       </Button>

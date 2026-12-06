@@ -2519,8 +2519,14 @@ export const blackPro = {
     council: 'State Bar Council',
     pan: 'Your PAN',
     mobile: 'Mobile',
+    cert: 'Registration certificate',
+    certHelp:
+      'Your ICAI membership or certificate of practice, Bar Council enrolment, or GST practitioner certificate. PDF, JPG or PNG, up to 5 MB. Only our team sees it.',
+    certHave: (name) => `${name} is with our team. Choose a file only to replace it.`,
+    certNeeded: 'Add your registration certificate.',
+    certTypes: 'The certificate must be a PDF, JPG or PNG of up to 5 MB.',
     send: 'Send for checking',
-    sent: 'Sent. Our team checks your registration and tells you.',
+    sent: 'Sent. Our team checks your registration and certificate and tells you.',
     status: {
       requested: 'Our team is checking your registration.',
       rejected: 'Not approved',

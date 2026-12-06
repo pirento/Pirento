@@ -2,7 +2,7 @@
 // once paid the code, the e-stamp, the Digio signing and the finished PDF (sealed with BLACK_FILE_KEY).
 import mongoose from 'mongoose';
 
-const file = {_id: false, iv: String, tag: String, data: Buffer, blobKey: String};
+const file = {_id: false, iv: Buffer, tag: Buffer, data: Buffer, blobKey: String};
 
 export const Doc = mongoose.model(
   'BlackDoc',
