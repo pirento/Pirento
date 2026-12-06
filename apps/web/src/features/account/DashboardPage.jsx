@@ -22,6 +22,7 @@ import {accountStats} from './accountStats';
 import {greeting, summaryLine} from './summary';
 import {useDashboardData} from './useDashboardData';
 import {AiToolBox} from '../ai/AiTool';
+import {YourWeek} from './YourWeek';
 
 const pill = 'inline-flex items-center gap-2 rounded-full border border-rule px-5 py-2.5 text-sm hover:border-ink';
 
@@ -94,6 +95,7 @@ export function Dashboard() {
             <ContinueList items={waiting} />
           </DashSection>
           <DashSection n={++n} id="ai" label="Pirento AI" title="Your month, / and what fits you.">
+            <YourWeek />
             <AiToolBox product="ecosystem" />
           </DashSection>
         </div>

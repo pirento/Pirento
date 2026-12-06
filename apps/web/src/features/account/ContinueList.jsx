@@ -1,14 +1,42 @@
 // "Needs you" on the hub: what is waiting on you in any product, each with the one button that finishes it.
 // Every item opens inside its own product's dashboard (or the support desk), and names that product.
 import {Link} from 'react-router-dom';
-import {CircleCheck, CreditCard, Fingerprint, MessageSquare, UserRound} from 'lucide-react';
-import {getProduct} from '@pirento/shared';
+import {
+  BadgeCheck,
+  CircleCheck,
+  ClipboardList,
+  CreditCard,
+  Fingerprint,
+  HandCoins,
+  MessageSquare,
+  UserRound,
+} from 'lucide-react';
+import {getProduct, needsDetails} from '@pirento/shared';
 import {inr} from '../../lib/format';
 
 const nameOf = (slug) => getProduct(slug ?? '')?.name;
 
-export function waitingItems(user, {orders, tickets, identity}) {
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+export function waitingItems(user, {orders, tickets, identity, capital, black}) {
   return [
+    // Money first: a Capital bill past due closes Capital until it is paid; a held professional cannot work.
+    capital?.defaulted > 0 && {
+      icon: HandCoins,
+      product: 'capital',
+      title: `Pay ${plural(capital.defaulted, 'Capital bill')} past due`,
+      note: 'Pirento Capital stays closed to you until it is paid',
+      cta: 'Pay',
+      to: '/capital/dashboard/bills',
+    },
+    black?.held && {
+      icon: CreditCard,
+      product: 'black',
+      title: 'Pay your Pirento Black bill',
+      note: `${plural(black.unpaid, 'daily bill')} unpaid · work for clients waits`,
+      cta: 'Pay',
+      to: '/black/dashboard/billing',
+    },
     ...(orders ?? [])
       .filter((o) => o.status === 'pending_payment')
       .map((o) => ({
@@ -19,6 +47,38 @@ export function waitingItems(user, {orders, tickets, identity}) {
         cta: 'Pay now',
         to: `/${o.product}/dashboard/orders/${o._id}`,
       })),
+    ...(orders ?? []).filter(needsDetails).map((o) => ({
+      icon: ClipboardList,
+      product: o.product,
+      title: `Answer a few questions for ${o.serviceName}`,
+      note: `${nameOf(o.product)} · order #${o.orderNo} · the team starts with these`,
+      cta: 'Answer',
+      to: `/${o.product}/dashboard/orders/${o._id}`,
+    })),
+    capital?.approvals > 0 && {
+      icon: BadgeCheck,
+      product: 'capital',
+      title: `Approve ${plural(capital.approvals, 'udhar entry', 'udhar entries')}`,
+      note: 'A shop added it; it counts only once you approve',
+      cta: 'Review',
+      to: '/capital/dashboard/approvals',
+    },
+    capital?.offers > 0 && {
+      icon: HandCoins,
+      product: 'capital',
+      title: `${plural(capital.offers, 'P2P udhar offer')} for you`,
+      note: 'Accept or decline it',
+      cta: 'Review',
+      to: '/capital/dashboard/p2p',
+    },
+    capital?.toSign > 0 && {
+      icon: HandCoins,
+      product: 'capital',
+      title: `Sign ${plural(capital.toSign, 'Capital bill')}`,
+      note: 'Your month’s udhar at a shop, collected once signed',
+      cta: 'Sign',
+      to: '/capital/dashboard/bills',
+    },
     // The team wrote last on a live order: probably a question for you.
     ...(orders ?? [])
       .filter((o) => o.status !== 'cancelled' && o.messages?.at(-1)?.from === 'team')
@@ -75,7 +135,7 @@ export function ContinueList({items}) {
     );
   return (
     <ul className="border-t border-rule">
-      {items.slice(0, 5).map((it) => (
+      {items.slice(0, 8).map((it) => (
         <li key={it.to + it.title} className="flex items-center gap-4 border-b border-rule py-4" data-reveal>
           <span className="flex size-11 shrink-0 items-center justify-center rounded-full border border-rule">
             <it.icon aria-hidden className="size-4" />

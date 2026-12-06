@@ -1,7 +1,8 @@
 // The signed-in person's own profile.
 import {Router} from 'express';
 import {z} from 'zod';
-import {ApiError, conflict, isId, notFound, requireAuth, validate} from '@pirento/shared/server';
+import {ApiError, callService, conflict, isId, notFound, requireAuth, scrub, validate} from '@pirento/shared/server';
+import {config} from '../config.js';
 import {GSTIN_PATTERN, STATE_NAMES, isUsername, passwordProblem} from '@pirento/shared';
 import {MIN_PASSWORD, hashPassword, verifyPassword} from '../lib/password.js';
 import {DeletionRequest} from '../models/DeletionRequest.js';
@@ -190,3 +191,42 @@ meRoutes.put(
     res.json({data: req.body});
   },
 );
+
+/**
+ * Everything Pirento keeps about the person, as one JSON file: the account here, then each service's own records
+ * (`/internal/export`, no sealed bytes, hashes or keys). A service that does not answer is named, not hidden.
+ */
+meRoutes.get('/me/export', async (req, res) => {
+  const userId = req.user.sub;
+  const [user, notices] = await Promise.all([
+    User.findById(userId).select('+signIns'),
+    Notice.find({userId}).sort({createdAt: -1}).limit(500).lean(),
+  ]);
+  if (!user) throw notFound('Account not found');
+  const parts = await Promise.all(
+    config.exportUrls().map(([name, url]) =>
+      callService(url, '/internal/export', {userId}).then(
+        (data) => [name, data],
+        () => [name, {unavailable: 'This part could not be read just now. Try again later.'}],
+      ),
+    ),
+  );
+  res.set({
+    'content-type': 'application/json',
+    'content-disposition': 'attachment; filename="my-pirento-data.json"',
+    'cache-control': 'no-store',
+  });
+  res.send(
+    JSON.stringify(
+      {
+        exportedAt: new Date(),
+        account: scrub(user.toJSON()),
+        notices: scrub(notices),
+        ...Object.fromEntries(parts),
+        vault: 'Pirento Vault is not in this file: open it with your Bharat ID PIN to see or download what it holds.',
+      },
+      null,
+      2,
+    ),
+  );
+});

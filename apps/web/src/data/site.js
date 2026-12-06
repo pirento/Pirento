@@ -2157,6 +2157,21 @@ export const noticesCopy = {
   history: 'Everything we sent you',
   empty: 'Nothing yet.',
   more: 'Show older',
+  browser: {
+    label: 'This device',
+    push: 'Browser notifications',
+    states: {
+      on: 'On: this browser shows a short alert when a new notice lands in your bell.',
+      available: 'Off. Turn on to get a short alert on this browser when a new notice lands in your bell.',
+      denied: 'Blocked in this browser’s settings. Allow notifications for Pirento there, then come back.',
+      off: 'Not available yet: our team has not switched browser notifications on.',
+      unsupported:
+        'This browser cannot show Pirento’s notifications. Install Pirento as an app, or use another browser.',
+    },
+    denied: 'Notifications are blocked for Pirento in this browser’s settings.',
+    install: 'Install Pirento as an app',
+    note: 'The alert only says a notice arrived; what it says stays in your bell, so nothing private passes through the browser’s push service.',
+  },
 };
 
 // Pirento on WhatsApp (features/notices/WhatsAppPanel.jsx). The menu itself is WA_MENU (shared).
@@ -3277,6 +3292,18 @@ export const hub = {
     empty: 'No invoices for plans or purchases yet. They appear when you buy a plan, a place or carbon credits.',
     back: 'Receipts',
   },
+  spending: {
+    label: 'Spending',
+    heading: 'What you spent, / month by month.',
+    year: 'Financial year',
+    byMonth: 'By month',
+    byProduct: 'By product',
+    total: 'Total for the year',
+    none: 'No invoices in this financial year.',
+    csv: 'Download the year (CSV)',
+    print: 'Print every invoice',
+    note: 'Counted from your invoices, cancelled ones left out. Amounts include GST.',
+  },
   subscriptions: {
     title: 'Subscriptions',
     label: 'Plans',
@@ -3346,6 +3373,26 @@ export const support = {
 
 // The ecosystem dashboard: quick actions and the first things worth doing.
 export const dashboard = {
+  // Pirento AI's weekly note on the overview: the latest one, or how to switch it on.
+  week: {
+    label: 'Your week',
+    off: 'Every Sunday Pirento AI can write you one note on your week across Pirento: bills due, orders moving, what to do next.',
+    on: 'Your first note comes on Sunday.',
+    turnOn: 'Switch it on',
+    more: 'Settings',
+  },
+  security: {
+    sessions: 'Signed in now',
+    thisOne: 'This browser',
+    since: (d) => `Signed in ${d}`,
+    end: 'Sign out',
+    history: 'Last sign-ins',
+    noHistory: 'Sign-ins are listed from now on.',
+    notYou: 'Not you? Sign out of every device below, then change your password.',
+    export: 'Download all my data',
+    exportNote:
+      'One JSON file with what every Pirento product keeps about you. Pirento Vault stays apart: it opens with your PIN.',
+  },
   actions: [
     {label: 'Browse legal services', to: '/legal/services'},
     {label: 'Apply for Bharat ID', to: '/bharat-id/dashboard'},

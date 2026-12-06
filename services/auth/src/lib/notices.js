@@ -12,6 +12,7 @@ import {NoticeQueue} from '../models/NoticeQueue.js';
 import {NoticeSetting} from '../models/NoticeSetting.js';
 import {User} from '../models/User.js';
 import {sendNoticeEmail} from './email.js';
+import {pushTo} from './push.js';
 import {phoneCodesOn, sendSms} from './sms.js';
 
 const SETTINGS_KEY = 'auth:notice-settings';
@@ -101,6 +102,8 @@ export async function deliver(user, row, {now = new Date()} = {}) {
     {...base, channel: 'dashboard', status: notice ? 'sent' : 'skipped', reason: notice ? '' : route.dashboard},
   ];
   const wait = !now || !quietOn() || event.important || event.critical ? null : quietUntil(now);
+  // A bell notice also wakes the person's browsers that allowed push (not in quiet hours unless it matters).
+  if (notice && !wait) pushTo(row.userId).catch(() => {});
   const send = senders(user, r);
   await Promise.all(
     Object.keys(send).map(async (channel) => {

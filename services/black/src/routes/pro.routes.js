@@ -168,6 +168,13 @@ const proBody = z.object({
     .optional(),
 });
 
+/** What waits on a professional, for the Pirento dashboard: an unpaid daily bill holding their work. */
+proRoutes.get('/pro/waiting', async (req, res) => {
+  const pro = await Pro.findById(req.user.sub, {status: 1, held: 1}).lean();
+  const unpaid = pro ? await ProBill.countDocuments({proId: pro._id, status: 'failed'}) : 0;
+  res.json({data: {status: pro?.status ?? null, held: Boolean(pro?.held), unpaid}});
+});
+
 /** Asks to work for clients, with the person's own issued Bharat ID and certificate; one turned down may ask again. */
 proRoutes.post('/pro/apply', requireBharatId, validate(proBody), async (req, res) => {
   const {certificate, ...details} = req.body;

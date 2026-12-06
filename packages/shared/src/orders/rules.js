@@ -30,7 +30,13 @@ export const SHIPPABLE = ['giftox'];
  */
 export function checkoutQuestions(product, slug, own, {bulk = false} = {}) {
   return [
-    {id: 'phone', label: 'Phone number', placeholder: '10-digit mobile number', pattern: '^[6-9]\\d{9}$'},
+    {
+      id: 'phone',
+      label: 'Phone number',
+      placeholder: '10-digit mobile number',
+      pattern: '^[6-9]\\d{9}$',
+      fromId: 'contact.mobile', // filled from the person's issued Bharat ID when empty
+    },
     ...(product === 'giftox' ? giftQuestions(slug, {bulk}) : []),
     ...(product === 'green' ? greenGiftQuestions() : []),
     ...(own ?? intakeQuestions(product, slug)),

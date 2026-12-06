@@ -36,6 +36,8 @@ export const User = mongoose.model(
       },
       // Short hashes of the browsers that signed in (the last 10), so a sign-in from a new one is told to the person.
       devices: {type: [String], default: [], select: false},
+      // The last 20 sign-ins (when and which browser), for Account → Security.
+      signIns: {type: [{_id: false, at: Date, device: String}], default: [], select: false},
       termsAcceptedAt: Date,
       termsVersion: String,
     },

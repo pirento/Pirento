@@ -6,6 +6,7 @@ import {endAllSessions} from './session.js';
 import {NoticeDelivery} from '../models/NoticeDelivery.js';
 import {Notice} from '../models/Notice.js';
 import {NoticeQueue} from '../models/NoticeQueue.js';
+import {PushSub} from '../models/PushSub.js';
 
 /**
  * Deletes an account across the ecosystem. Every service that keeps personal
@@ -26,6 +27,7 @@ export async function forgetUser(user) {
   user.billing = undefined;
   user.noticePrefs = undefined;
   user.devices = [];
+  user.signIns = [];
   user.role = 'customer';
   user.products = [];
   // No way back in: no staff door, no Google link.
@@ -38,5 +40,6 @@ export async function forgetUser(user) {
   await Notice.deleteMany({userId: String(user._id)});
   await NoticeDelivery.deleteMany({userId: String(user._id)});
   await NoticeQueue.deleteMany({userId: String(user._id)});
+  await PushSub.deleteMany({userId: String(user._id)});
   return user;
 }

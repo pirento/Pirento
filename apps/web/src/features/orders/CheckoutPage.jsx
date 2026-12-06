@@ -1,5 +1,5 @@
 // Checkout: quantity, intake questions and the server-set price.
-import {useRef, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {Navigate, useLocation, useNavigate, useParams, useSearchParams} from 'react-router-dom';
 import {ShieldCheck} from 'lucide-react';
 import {packagesOf, serviceQuestions} from '@pirento/shared';
@@ -37,6 +37,20 @@ export function Checkout() {
   const [busy, setBusy] = useState(false);
   const [coupon, setCoupon] = useState({code: '', applied: null, error: ''});
   const settings = useApi('/catalog/settings');
+  // Questions tagged `fromId` start from the person's issued Bharat ID; only empty answers are filled, once.
+  const holder = useApi(user && !isStaffRole(user.role) ? '/identity/me' : null);
+  const filled = useRef(false);
+  useEffect(() => {
+    const issued = holder.data?.status === 'approved' && holder.data.sections;
+    if (!issued || !service || filled.current) return;
+    filled.current = true;
+    const fill = {};
+    for (const q of serviceQuestions(service)) {
+      const v = q.fromId?.split('.').reduce((o, k) => o?.[k], issued);
+      if (v) fill[q.id] = v;
+    }
+    setAnswers((a) => ({...fill, ...Object.fromEntries(Object.entries(a).filter(([, v]) => v !== '' && v != null))}));
+  }, [holder.data, service]);
   const shop = useGiftShop(service?.product === 'giftox');
   const ref = useRef(null);
   usePageMotion(ref, [slug]);

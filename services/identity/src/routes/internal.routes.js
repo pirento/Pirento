@@ -3,7 +3,7 @@ import {Router} from 'express';
 import {kycDone} from '@pirento/shared';
 import {nextStep} from '../lib/reminders.js';
 import {z} from 'zod';
-import {notFound, requireInternal, validate} from '@pirento/shared/server';
+import {exportRoute, notFound, requireInternal, validate} from '@pirento/shared/server';
 import {Identity} from '../models/Identity.js';
 import {HolderCheck} from '../models/HolderCheck.js';
 import {checkOwnPin, checkPin} from '../lib/pin.js';
@@ -17,6 +17,15 @@ import {ChangeRequest} from '../models/ChangeRequest.js';
 
 export const internalRoutes = Router();
 internalRoutes.use('/internal', requireInternal);
+
+/** The person's own records for their data download (auth's /auth/me/export). */
+exportRoute(internalRoutes, (userId) => ({
+  // The same as the holder's own download (/identity/me/export): toJSON leaves out what never goes out.
+  bharatId: Identity.findOne({userId}).then((d) => d?.toJSON() ?? null),
+  sharing: Consent.find({userId}),
+  checksByBusinesses: AccessLog.find({userId}).select('-ip'),
+  changeRequests: ChangeRequest.find({userId}),
+}));
 
 internalRoutes.post('/internal/forget', validate(z.object({userId: z.string().min(1).max(40)})), async (req, res) => {
   const {userId} = req.body;

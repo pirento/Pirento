@@ -9,6 +9,9 @@ const SOURCES = {
   identity: () => api('/identity/me'),
   learning: () => api('/learning/me'),
   tickets: () => api('/support'),
+  // Counts only, for "Needs you": what waits in Capital, and a professional's unpaid Black bill.
+  capital: () => api('/capital/me/waiting'),
+  black: () => api('/black/pro/waiting'),
 };
 
 export function useDashboardData() {

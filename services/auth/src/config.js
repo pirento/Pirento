@@ -1,6 +1,20 @@
 // The auth service's settings, read from the environment with safe defaults for local work.
 import {env, isProduction} from '@pirento/shared/server';
 
+// Services that keep personal data, in the order account deletion asks them to forget it.
+const DATA_SERVICES = [
+  ['green', 'GREEN_URL', 'http://127.0.0.1:4010'], // first: it refuses while credits are held
+  ['capital', 'CAPITAL_URL', 'http://127.0.0.1:4011'], // refuses while a Capital bill is open
+  ['wallet', 'WALLET_URL', 'http://127.0.0.1:4002'], // refuses while a withdrawal is still being paid
+  ['identity', 'IDENTITY_URL', 'http://127.0.0.1:4005'],
+  ['vault', 'VAULT_URL', 'http://127.0.0.1:4007'],
+  ['ai', 'AI_URL', 'http://127.0.0.1:4009'],
+  ['learning', 'LEARNING_URL', 'http://127.0.0.1:4006'],
+  ['orders', 'ORDERS_URL', 'http://127.0.0.1:4004'],
+  ['support', 'SUPPORT_URL', 'http://127.0.0.1:4008'],
+  ['black', 'BLACK_URL', 'http://127.0.0.1:4012'],
+];
+
 // Everything the auth service reads from the environment, in one place.
 export const config = {
   port: Number(env('PORT', 4001)),
@@ -28,19 +42,9 @@ export const config = {
   testUserId: env('TEST_USER_ID', ''),
   testUserPassword: env('TEST_USER_PASSWORD', ''),
   /** Services that keep personal data and forget it when an account is deleted. */
-  // The wallet goes first: it refuses while a withdrawal is still being paid, before anything else is forgotten.
-  forgetUrls: () => [
-    env('GREEN_URL', 'http://127.0.0.1:4010'), // first: it refuses while credits are held
-    env('CAPITAL_URL', 'http://127.0.0.1:4011'), // refuses while a Capital bill is open
-    env('WALLET_URL', 'http://127.0.0.1:4002'),
-    env('IDENTITY_URL', 'http://127.0.0.1:4005'),
-    env('VAULT_URL', 'http://127.0.0.1:4007'),
-    env('AI_URL', 'http://127.0.0.1:4009'),
-    env('LEARNING_URL', 'http://127.0.0.1:4006'),
-    env('ORDERS_URL', 'http://127.0.0.1:4004'),
-    env('SUPPORT_URL', 'http://127.0.0.1:4008'),
-    env('BLACK_URL', 'http://127.0.0.1:4012'),
-  ],
+  forgetUrls: () => DATA_SERVICES.map(([, key, url]) => env(key, url)),
+  /** The same services by name, for a person's data download (Vault apart: it opens only with the PIN). */
+  exportUrls: () => DATA_SERVICES.filter(([name]) => name !== 'vault').map(([name, key, url]) => [name, env(key, url)]),
 
   /** Emails promoted to superadmin on sign-in: the way to bootstrap the first admin. */
   superadminEmails: () =>

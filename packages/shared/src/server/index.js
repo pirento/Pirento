@@ -13,6 +13,7 @@ export {indiaDay, lastIndiaMonth} from './time.js';
 export {HOUR, MINUTE, runEvery} from './jobs.js';
 export {keyFrom, encrypt, decrypt, deviceHash} from './crypto.js';
 export {sealFile, openFile, dropFiles, fileStoreOn} from './files.js';
+export {exportRoute, scrub} from './export.js';
 export {redis, cached, forget, forgetOnWrite} from './cache.js';
 export {
   razorpayConfig,

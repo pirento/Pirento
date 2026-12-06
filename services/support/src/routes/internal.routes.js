@@ -3,7 +3,7 @@
 import {Router} from 'express';
 import {openTicket} from '../lib/tickets.js';
 import {z} from 'zod';
-import {ApiError, requireInternal, validate} from '@pirento/shared/server';
+import {ApiError, exportRoute, requireInternal, validate} from '@pirento/shared/server';
 import {PRODUCTS} from '@pirento/shared';
 import {PRIORITIES, Ticket} from '../models/Ticket.js';
 import {WaChat} from '../models/WaChat.js';
@@ -12,6 +12,12 @@ import {Enquiry} from '../models/Enquiry.js';
 
 export const internalRoutes = Router();
 internalRoutes.use('/internal', requireInternal);
+
+/** The person's own records for their data download (auth's /auth/me/export). */
+exportRoute(internalRoutes, (userId) => ({
+  tickets: Ticket.find({userId}),
+  whatsappChats: WaChat.find({userId}),
+}));
 
 internalRoutes.post(
   '/internal/forget',

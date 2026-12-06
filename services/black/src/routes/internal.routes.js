@@ -3,7 +3,7 @@
 // A professional's client accounts go with them; their paid bills stay as figures, without names.
 import {Router} from 'express';
 import {z} from 'zod';
-import {conflict, dropFiles, requireInternal, validate} from '@pirento/shared/server';
+import {conflict, dropFiles, exportRoute, requireInternal, validate} from '@pirento/shared/server';
 import {Business} from '../models/Business.js';
 import {Client} from '../models/Client.js';
 import {Doc} from '../models/Doc.js';
@@ -21,6 +21,19 @@ import {Upload} from '../models/Upload.js';
 
 export const internalRoutes = Router();
 internalRoutes.use('/internal', requireInternal);
+
+/** The person's own records for their data download (auth's /auth/me/export). */
+exportRoute(internalRoutes, (userId) => ({
+  professional: Pro.find({_id: userId}),
+  clientCards: ProClient.find({proId: userId}),
+  business: Business.find({_id: userId}),
+  clients: Client.find({userId}),
+  invoices: Invoice.find({userId}),
+  bankLines: Txn.find({userId}),
+  uploads: Upload.find({userId}),
+  documents: Doc.find({userId}).select('-draft'), // the draft text is paid for; the paid PDF is on the page
+  filings: Filing.find({owner: userId}),
+}));
 
 /** Drops one set of books: a person's own, or a client account a professional kept (pc-<id>). */
 async function dropBooks(userId) {

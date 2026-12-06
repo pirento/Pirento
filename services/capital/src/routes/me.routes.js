@@ -32,6 +32,23 @@ export const lendingOpen = () => {
 };
 
 /** The person's whole Capital page in one call. */
+/** What waits on the person in Capital, for the Pirento dashboard: counts only, no profile worked out. */
+meRoutes.get('/me/waiting', async (req, res) => {
+  const userId = req.user.sub;
+  const [approvals, offers, bills] = await Promise.all([
+    Entry.countDocuments({customerId: userId, status: 'pending'}),
+    Loan.countDocuments({borrowerId: userId, status: 'offered'}),
+    // A bill to sign, or one gone past due: a signed bill is collected by itself.
+    Bill.find({customerId: userId, status: {$in: ['open', 'defaulted']}}, {total: 1, dueAt: 1, status: 1})
+      .sort({dueAt: 1})
+      .limit(20)
+      .lean(),
+  ]);
+  const owed = bills.reduce((n, b) => n + b.total, 0);
+  const defaulted = bills.filter((b) => b.status === 'defaulted').length;
+  res.json({data: {approvals, offers, toSign: bills.length - defaulted, defaulted, owed}});
+});
+
 meRoutes.get('/me', async (req, res) => {
   const userId = req.user.sub;
   await settlePending(userId);

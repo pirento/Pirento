@@ -2,7 +2,8 @@
 // otherwise their Capital data goes, and bills stay as the ledger, tied only to the anonymous account id.
 import {Router} from 'express';
 import {z} from 'zod';
-import {conflict, requireInternal, validate} from '@pirento/shared/server';
+import {conflict, exportRoute, requireInternal, validate} from '@pirento/shared/server';
+import {Insurance} from '../models/Insurance.js';
 import {makeMonthBills} from '../lib/bills.js';
 import {overview} from './staff.routes.js';
 import {runCollection} from '../lib/collect.js';
@@ -21,6 +22,17 @@ import {Profile} from '../models/Profile.js';
 
 export const internalRoutes = Router();
 internalRoutes.use('/internal', requireInternal);
+
+/** The person's own records for their data download (auth's /auth/me/export). */
+exportRoute(internalRoutes, (userId) => ({
+  profile: Profile.find({userId}),
+  agreements: Agreement.find({userId}),
+  insurance: Insurance.find({userId}),
+  entries: Entry.find({customerId: userId}),
+  bills: Bill.find({customerId: userId}),
+  loans: Loan.find({$or: [{lenderId: userId}, {borrowerId: userId}]}),
+  shop: Merchant.find({userId}),
+}));
 
 const OPEN = ['open', 'signed', 'collecting', 'defaulted'];
 const user = validate(z.object({userId: z.string().min(1).max(40)}));

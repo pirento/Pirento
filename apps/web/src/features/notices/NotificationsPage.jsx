@@ -16,6 +16,7 @@ import {formatDate} from '../../lib/format';
 import {usePageMeta} from '../../lib/page';
 import {usePageMotion} from '../../lib/motion';
 import {WhatsAppPanel} from './WhatsAppPanel';
+import {BrowserPush} from './BrowserPush';
 import {chip} from '../../components/ui/chip';
 
 const MUTABLE = PRODUCTS.map((p) => ({slug: p.slug, name: p.name}));
@@ -185,7 +186,12 @@ export function Notifications() {
         ))}
       </div>
       {tab === 'inbox' && <History />}
-      {tab === 'channels' && <Choices />}
+      {tab === 'channels' && (
+        <>
+          <Choices />
+          <BrowserPush />
+        </>
+      )}
       {tab === 'whatsapp' && <WhatsAppPanel />}
     </div>
   );

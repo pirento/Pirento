@@ -5946,5 +5946,77 @@ let caHolder; // a CA with an issued Bharat ID, for Pirento Black's professional
   }
 }
 
+// ── Account centre: a refunded wallet sale's credit note, the year of invoices, sessions, data download, push ──
+{
+  const W = process.env.WALLET_URL ?? 'http://127.0.0.1:4002';
+  const move = (type, body) =>
+    fetch(`${W}/internal/${type}`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-internal-key': process.env.INTERNAL_KEY ?? 'dev-only-internal-key',
+      },
+      body: JSON.stringify(body),
+    });
+  const acct = await login(`acct${Date.now()}@example.com`);
+  const me = (await call('/auth/me', {token: acct})).data;
+  await call('/wallet/topup', {method: 'POST', token: acct, body: {amount: 500}});
+  const ref = `black-doc-e2e${Date.now()}`;
+  await move('debit', {userId: me?._id, amount: 10000, ref, note: 'E2E document'});
+  const saleOf = async () => (await call('/orders/invoices/mine/year', {token: acct})).data?.find((i) => i.ref === ref);
+  let sale;
+  for (let i = 0; i < 20 && !sale; i++) sale = (await saleOf()) ?? (await new Promise((r) => setTimeout(r, 250)));
+  check('a wallet sale is invoiced in the year', sale?.status === 'issued' && sale.amounts?.total === 10000, sale);
+  await move('credit', {userId: me?._id, amount: 10000, ref: `refund-${ref}`, note: 'E2E refund'});
+  for (let i = 0; i < 20 && sale?.status !== 'cancelled'; i++) {
+    await new Promise((r) => setTimeout(r, 250));
+    sale = await saleOf();
+  }
+  check(
+    'a refunded wallet sale gets its credit note',
+    sale?.status === 'cancelled' && Boolean(sale.creditNote?.no),
+    sale,
+  );
+  const csv = await fetch(B + '/orders/invoices/mine/year.csv', {headers: {authorization: `Bearer ${acct}`}});
+  check('the year downloads as CSV', csv.status === 200 && (await csv.text()).includes(sale?.invoiceNo ?? '—'));
+
+  const sessions = (await call('/auth/me/sessions', {token: acct})).data;
+  check('sessions list the sign-in with its browser', sessions?.length >= 1 && Boolean(sessions[0].device), sessions);
+  check(
+    'a stranger cannot end a session',
+    (await call(`/auth/me/sessions/${sessions?.[0]?.id}`, {method: 'DELETE', token: user})).status === 404,
+  );
+  check('sign-in history', (await call('/auth/me/sign-ins', {token: acct})).data?.length >= 1);
+  check(
+    'a session ends',
+    (await call(`/auth/me/sessions/${sessions?.[0]?.id}`, {method: 'DELETE', token: acct})).data?.ended === true,
+  );
+
+  const dump = await fetch(B + '/auth/me/export', {headers: {authorization: `Bearer ${acct}`}});
+  const text = await dump.text();
+  const all = JSON.parse(text || '{}');
+  check('the data download holds the account', dump.status === 200 && all.account?.email === me?.email, all.account);
+  check(
+    'the data download holds the wallet',
+    all.wallet?.transactions?.some((t) => t.ref === ref),
+    all.wallet,
+  );
+  check(
+    'the data download holds the invoices',
+    all.orders?.invoices?.some((i) => i.ref === ref),
+  );
+  check('the data download carries no secrets', !/"(passwordHash|iv|tag|blobKey|pinHash)"/.test(text));
+  check('the vault stays out of the download', typeof all.vault === 'string');
+
+  check('push is off without VAPID keys', (await call('/auth/push/key')).data?.key === null);
+  check(
+    'a push address must be a browser push service',
+    (await call('/auth/me/push', {method: 'POST', token: acct, body: {endpoint: 'https://169.254.169.254/x'}}))
+      .status === 400,
+  );
+  check('capital: what waits on a person', (await call('/capital/me/waiting', {token: acct})).data?.approvals === 0);
+  check('black: what waits on a person', (await call('/black/pro/waiting', {token: acct})).status === 200);
+}
+
 console.log(`${ok} passed, ${bad} failed`);
 process.exitCode = bad ? 1 : 0;

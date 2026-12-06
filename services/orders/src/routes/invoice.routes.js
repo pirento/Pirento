@@ -4,7 +4,7 @@
 // issue any missing, and set the seller address, number prefix and each product's SAC/HSN code and GST rate.
 import {Router} from 'express';
 import {z} from 'zod';
-import {GST_RATES, PRODUCTS} from '@pirento/shared';
+import {GST_RATES, PRODUCTS, financialYear} from '@pirento/shared';
 import {ACCESS, audit, canUse, isId, notFound, requireAuth, requireRole, validate} from '@pirento/shared/server';
 import {findAccessible} from '../lib/orders.js';
 import {invoiceProducts, invoiceSettings, issueInvoice, sweepInvoices} from '../lib/invoices.js';
@@ -66,9 +66,8 @@ const csvCell = (v) => {
 };
 const rupees = (p) => (p / 100).toFixed(2);
 
-/** A month (or any filter) as CSV, one row per invoice, amounts in rupees, for the GST return. */
-invoiceRoutes.get('/staff/invoices/export', async (req, res) => {
-  const items = await Invoice.find(filterOf(req.query)).sort({issuedAt: 1}).limit(10_000).lean();
+/** Invoices as CSV, one row per invoice, amounts in rupees: for the GST return, or a person's own year. */
+function invoicesCsv(items) {
   const head = [
     'Invoice no',
     'Date',
@@ -113,11 +112,17 @@ invoiceRoutes.get('/staff/invoices/export', async (req, res) => {
     rupees(i.amounts.igst),
     rupees(i.amounts.total),
   ]);
+  return [head, ...rows].map((r) => r.map(csvCell).join(',')).join('\n');
+}
+
+/** A month (or any filter) as CSV, one row per invoice, amounts in rupees, for the GST return. */
+invoiceRoutes.get('/staff/invoices/export', async (req, res) => {
+  const items = await Invoice.find(filterOf(req.query)).sort({issuedAt: 1}).limit(10_000).lean();
   audit(req, 'invoice.export', String(req.query.month ?? 'all'), String(items.length));
   res
     .set('content-type', 'text/csv; charset=utf-8')
     .set('content-disposition', `attachment; filename="invoices-${req.query.month || 'all'}.csv"`)
-    .send([head, ...rows].map((r) => r.map(csvCell).join(',')).join('\n'));
+    .send(invoicesCsv(items));
 });
 
 /** Several invoices to print in one go (`?ids=a,b`, up to 50), in the order asked. */
@@ -205,6 +210,34 @@ invoiceRoutes.get('/invoices/mine', requireAuth, async (req, res) => {
     .limit(300)
     .lean();
   res.json({data: items});
+});
+
+/** A financial year (`?fy=26-27`, April to March, India time); the current one when not given. */
+function yearOf(query) {
+  const fy = /^\d{2}-\d{2}$/.test(String(query.fy)) ? String(query.fy) : financialYear();
+  const y = 2000 + Number(fy.slice(0, 2));
+  return {fy, from: new Date(Date.UTC(y, 3, 1) - 330 * 60_000), to: new Date(Date.UTC(y + 1, 3, 1) - 330 * 60_000)};
+}
+
+const myYear = (req) => {
+  const {from, to} = yearOf(req.query);
+  return Invoice.find({userId: req.user.sub, issuedAt: {$gte: from, $lt: to}})
+    .sort({issuedAt: 1})
+    .limit(1000)
+    .lean();
+};
+
+/** A person's whole financial year of invoices, to print together (Receipts → Download the year). */
+invoiceRoutes.get('/invoices/mine/year', requireAuth, async (req, res) => {
+  res.json({data: await myYear(req)});
+});
+
+/** The same year as CSV, for their accountant or their own GST credit. */
+invoiceRoutes.get('/invoices/mine/year.csv', requireAuth, async (req, res) => {
+  res
+    .set('content-type', 'text/csv; charset=utf-8')
+    .set('content-disposition', `attachment; filename="pirento-invoices-${yearOf(req.query).fy}.csv"`)
+    .send(invoicesCsv(await myYear(req)));
 });
 
 /** One invoice, for the person it was made out to, or for finance. */
