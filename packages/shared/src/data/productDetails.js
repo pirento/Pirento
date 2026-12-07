@@ -11,7 +11,7 @@ export const PRODUCT_DETAILS = {
       {title: 'Trademarks', body: 'Trademark search, registration, objections and renewals handled by our team.'},
       {
         title: 'Track every step',
-        body: 'Each order shows its status and our notes in your dashboard, and ends with an LGL- code.',
+        body: 'Each order shows its status and our notes in your dashboard. Finished work gets a completion code (LGL-…) that anyone can check on Verify.',
       },
     ],
     audience: [

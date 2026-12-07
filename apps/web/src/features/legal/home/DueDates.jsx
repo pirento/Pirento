@@ -27,7 +27,7 @@ export function DueDates({n}) {
               <span className="block text-lg">{d.what}</span>
               <span className="text-sm text-muted">{d.month ? copy.yearly : copy.monthly}</span>
             </span>
-            <Link to={`/services/${d.slug}`} className="text-sm underline underline-offset-4">
+            <Link to={`/services/${d.slug}`} className="justify-self-start py-2 text-sm underline underline-offset-4">
               {copy.file}
             </Link>
           </li>

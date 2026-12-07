@@ -200,7 +200,7 @@ export const home = {
     title: 'Simple from / the first click.',
     steps: [
       {title: 'Pick a service', body: 'Browse the catalog. Every price is shown before you start.'},
-      {title: 'Sign in with email', body: 'A 6-digit code, no password to remember.'},
+      {title: 'Sign in with a code', body: 'A 6-digit code to your mobile or email, no password to remember.'},
       {title: 'Share your details', body: 'Our team picks up the work and keeps you updated.'},
       {title: 'Track every step', body: 'Orders, payments and documents stay in your account.'},
     ],
@@ -2089,6 +2089,11 @@ export const legalHome = {
     reach: (hours, phone) => `We answer ${hours} · WhatsApp ${phone}`,
   },
   // The shared home sections, worded for Legal.
+  // The features section's own line, so it does not repeat the hero's.
+  intros: {
+    features:
+      'Fixed-price registrations, filings and notices done by our team. Court work and advice start with a paid consultation.',
+  },
   titles: {
     features: 'What our team / handles.',
     who: 'Who comes / to us.',
@@ -2108,6 +2113,7 @@ export const legalHome = {
     price: 'Our price from',
     time: 'Usually takes',
     open: 'See this service',
+    swipe: (n) => `Swipe sideways to compare all ${n}`,
   },
   documents: {
     label: 'Documents',

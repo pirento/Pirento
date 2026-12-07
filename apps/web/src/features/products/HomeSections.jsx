@@ -13,6 +13,9 @@ import {ProductIcon} from '../../components/ui/ProductIcon';
 export const titleFor = (product, key, fallback) =>
   (product.slug === 'legal' ? legalHome.titles : productHome.titles[product.slug])?.[key] || fallback;
 
+/** A section's own intro where the site words one (Legal), else the product's overview. */
+const introFor = (product, key) => (product.slug === 'legal' && legalHome.intros?.[key]) || product.overview;
+
 const featuresOf = (product) => [...product.highlights, ...(product.more ?? [])];
 
 const COUNT_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
@@ -72,7 +75,7 @@ function FeatureCards({product, n}) {
         n={n}
         label="What you get"
         title={titleFor(product, 'features', 'Everything / in one place.')}
-        intro={product.overview}
+        intro={introFor(product, 'features')}
       />
       <Illustration name={productIllustration[product.slug]} className="mt-12 max-w-3xl" />
       <div className="mt-16 grid gap-px overflow-hidden rounded-[22px] border border-tint-strong bg-tint-strong sm:grid-cols-2 lg:grid-cols-3">
@@ -108,7 +111,7 @@ function FeatureBento({product, n}) {
         n={n}
         label="What you get"
         title={titleFor(product, 'features', 'What it does / today.')}
-        intro={product.overview}
+        intro={introFor(product, 'features')}
       />
       <div className="mt-16 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         <div
