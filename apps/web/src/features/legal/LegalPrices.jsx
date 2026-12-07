@@ -96,7 +96,7 @@ export function LegalPrices({n}) {
       <ul
         ref={rail}
         aria-label={chosen ? chosen.title : copy.popular}
-        className="no-scrollbar mt-10 -mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 py-4 sm:mx-0 sm:px-0 sm:[mask-image:linear-gradient(to_right,transparent,black_3%,black_97%,transparent)]"
+        className="no-scrollbar mt-10 -mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 py-4 sm:-mx-8 sm:scroll-px-8 sm:px-8 sm:[mask-image:linear-gradient(to_right,transparent,black_2rem,black_calc(100%_-_2rem),transparent)]"
         style={{perspective: '1200px'}}
       >
         {list.map((s) => (
