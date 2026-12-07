@@ -2,7 +2,7 @@
 // and planting; to Pirento One partners; and to the team about work waiting for them. Call sites name what
 // happened; the words and links live here. None of these ever fails the caller (see @pirento/shared/server).
 import {GIFTOX, SALE_HOLD_DAYS, getProduct, oneLine} from '@pirento/shared';
-import {alertTeam, callService, clearStaffNotices, indiaDay, notify, notifyStaff} from '@pirento/shared/server';
+import {callService, clearStaffNotices, indiaDay, notify, notifyStaff} from '@pirento/shared/server';
 import {config} from '../config.js';
 
 const rupees = (paise) => `₹${Math.round(paise / 100).toLocaleString('en-IN')}`;
@@ -286,9 +286,6 @@ export const financeDaily = (day, f) =>
     link: '/admin/numbers',
     once: `finance-${day}`,
   });
-
-/** Blue Dart or Razorpay is failing: once an hour to the superadmins. */
-export const providerDown = (source, message) => alertTeam(source, message);
 
 // ── Pirento Legal's desk ──
 

@@ -617,7 +617,6 @@ export const BLACK_DOCS = [
 ];
 
 export const blackDoc = (id) => BLACK_DOCS.find((d) => d.id === id) ?? null;
-export const BLACK_DOC_CATEGORIES = [...new Set(BLACK_DOCS.map((d) => d.category))];
 
 /** Documents matching what a person types (title, category and keywords, each word), best first; all when empty. */
 export function suggestDocs(q, list = BLACK_DOCS) {

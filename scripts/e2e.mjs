@@ -4170,7 +4170,10 @@ const gone = (
 ).data;
 check('deletion approved', gone?.status === 'approved', gone);
 const anon = (await call(`/auth/admin/users/${leaverMe._id}`, {token: boss})).data;
-check('account anonymised', anon?.email.endsWith('@deleted.invalid') && anon.suspended && !anon.name);
+check(
+  'account anonymised',
+  anon?.email.endsWith('@deleted.invalid') && anon.suspended && !anon.name && !anon.phone && !anon.username,
+);
 const keptTicket = (await call(`/support/${leaverTicket._id}`, {token: boss})).data;
 check(
   'their ticket keeps no email or words',

@@ -423,7 +423,9 @@ export function AppLayout({children}) {
   const product = useProductSite();
   const business = isBusiness(pathname);
   const {user, signOut} = useSession();
-  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
   useIdleSignOut(isStaffRole(user?.role), signOut);
 
   return (

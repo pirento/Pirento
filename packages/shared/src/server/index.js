@@ -23,3 +23,4 @@ export {
   createRazorpayOrder,
   refundPayment,
 } from './razorpay.js';
+export {linesPdf, wrap} from './pdf.js';

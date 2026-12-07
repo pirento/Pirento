@@ -12,6 +12,7 @@ import {
   callService,
   conflict,
   isId,
+  linesPdf,
   nextSeq,
   notFound,
   requireAuth,
@@ -23,7 +24,6 @@ import {liveService} from '../lib/catalog.js';
 import {signRequest, signedDocument} from '../lib/digio.js';
 import {checkDiy} from '../lib/diy.js';
 import {findAccessible, findOwn, nextOrderNo, questionsOf} from '../lib/orders.js';
-import {linesPdf} from '../lib/pdf.js';
 import {consultBooked, diyNews, quoteReady} from '../lib/notices.js';
 import {ConsultSlot} from '../models/ConsultSlot.js';
 import {CourtCase} from '../models/CourtCase.js';

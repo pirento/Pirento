@@ -24,6 +24,8 @@ export async function forgetUser(user) {
   await clearFailures([`user:${user.email}`, `user:${user.username}`, `staff:${user.staffId}`]);
   user.email = `deleted-${user._id}@deleted.invalid`;
   user.name = '';
+  user.phone = undefined; // unique: kept, it would also block this mobile from a new account
+  user.username = undefined;
   user.billing = undefined;
   user.noticePrefs = undefined;
   user.devices = [];

@@ -9,7 +9,9 @@ export function ThemeToggle() {
     const next = dark ? 'light' : 'dark';
     const apply = () => {
       document.documentElement.dataset.mode = next;
-      document.querySelector('meta[name="theme-color"]').content = next === 'dark' ? '#0e171c' : '#ffffff';
+      document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.documentElement)
+        .getPropertyValue('--paper')
+        .trim(); // the token, never a copy of its hex
       setDark(!dark);
     };
     try {

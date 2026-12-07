@@ -53,12 +53,6 @@ export async function lockClient({clientId, code, via, device, now = new Date()}
   }
 }
 
-/** The member code a customer is with on a date, or null. */
-export async function codeOf(userId, at = new Date()) {
-  const c = await Client.findOne({userId, since: {$lte: at}, until: {$gt: at}}, {code: 1}).lean();
-  return c?.code ?? null;
-}
-
 /** What a member's clients paid for in a period (paise): completed orders and wallet sales that earned. */
 export async function salesOf(userId, from, to) {
   const [orders, sales] = await Promise.all([
