@@ -3667,3 +3667,86 @@ export const giftoxCopy = {
     takeOff: 'Take off',
   },
 };
+
+/** Words for the product homes' own sections (features/<product>/home/); every number on them comes from shared data. */
+export const productHome = {
+  vault: {
+    keep: {
+      label: 'What you can keep',
+      title: 'Every record, / in one place.',
+      intro: 'Each kind asks its own few details; the secret ones are sealed before they are saved.',
+    },
+    quiet: {
+      label: 'If you go quiet',
+      title: 'Nothing moves / without a person.',
+      intro: 'Your nominee gets nothing until our team has called them and checked the death certificate.',
+      steps: [
+        {
+          months: (l) => `Months 1–${l.quietMonths}`,
+          title: 'Quiet',
+          body: 'Signing in to Pirento counts as a sign of life and starts the clock again.',
+        },
+        {
+          months: (l) => `Months ${l.reminderMonths.join(', ')}`,
+          title: 'Reminders',
+          body: 'An email and a text each month with an “I am here” link; your trusted contacts get one too.',
+        },
+        {
+          months: (l) => `After month ${l.callAfterMonths}`,
+          title: 'A call',
+          body: 'Our team calls your nominee and emergency contact, and checks the death certificate.',
+        },
+        {
+          months: () => 'Then',
+          title: 'Release',
+          body: 'Each nominee gets their own link and code, and sees only what you left them.',
+        },
+      ],
+    },
+  },
+  capital: {
+    label: 'Risk stages',
+    title: 'Five stages, / one score.',
+    intro:
+      'Your Pirento credit score runs from 300 to 900. Its stage sets where your udhar limit starts; paying on time raises it.',
+    score: 'Score from',
+    limit: 'Starting limit',
+    none: 'No udhar',
+    note: 'Starting limits as the team has them by default; they may change them. An unpaid default is always stage 5.',
+  },
+  one: {
+    label: 'What you earn on',
+    title: 'Every product, / one link.',
+    intro: 'A share of what your clients pay, at your plan’s rate for each line.',
+    lock: (days) => `A client stays yours for ${days} days from the first link they open.`,
+    none: 'Pirento Capital pays no commission, under RBI’s digital lending rules.',
+  },
+  black: {
+    label: 'Documents you can make',
+    title: 'Drafted with you, / in the usual form.',
+    intro:
+      'Pick one, answer its questions step by step, and Pirento AI writes the body. E-stamp and Aadhaar eSign through Digio.',
+    count: (n) => `${n} ${n === 1 ? 'document' : 'documents'}`,
+    open: 'Open the studio',
+  },
+  giftox: {
+    label: 'Ways to send',
+    title: 'One gift / or five hundred.',
+    ways: [
+      {title: 'One gift', body: (g) => `To one address, with a card of up to ${g.messageChars} characters.`},
+      {
+        title: 'Many at once',
+        body: (g) => `Up to ${g.maxRecipients} people from one sheet; those without an address get their own link.`,
+      },
+      {
+        title: 'Build a box',
+        body: (g) => `Put ${g.customMin} to ${g.customMax} of our items together in a box of your own.`,
+      },
+      {
+        title: 'On the day',
+        body: (g) =>
+          `Pick a day ${g.leadDays} to ${g.maxAheadDays} days ahead, and save dates to be reminded ${g.remindBefore} days before.`,
+      },
+    ],
+  },
+};

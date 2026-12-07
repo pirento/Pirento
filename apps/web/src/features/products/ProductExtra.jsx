@@ -30,7 +30,7 @@ function OtherExtra({product, n}) {
               <Link
                 to={`/services/${s.slug}`}
                 data-cursor="View"
-                className="group flex h-full flex-col rounded-[22px] border border-rule p-8 transition-[border-color,transform] duration-500 ease-ui hover:-translate-y-1 hover:border-ink"
+                className="group flex h-full flex-col rounded-[22px] border border-rule bg-paper p-8 transition-[border-color,transform] duration-500 ease-ui hover:-translate-y-1 hover:border-ink"
               >
                 <span className="text-sm text-muted">{s.category}</span>
                 <span className="mt-2 text-lg font-medium">{s.name}</span>
@@ -86,9 +86,11 @@ function OtherExtra({product, n}) {
       <SectionHeader n={n} label={product.short} title={b.title} />
       <ol className="mt-16 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {b.items.map((item, i) => (
-          <li key={item} className="flex items-start gap-4 rounded-[22px] border border-rule bg-stone p-8" data-reveal>
-            <span className="num text-base! text-muted">{String(i + 1).padStart(2, '0')}</span>
-            <span className="text-lg">{item}</span>
+          <li key={item} className="flex items-start gap-4 rounded-[22px] border border-rule bg-paper p-8" data-reveal>
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-tint-strong text-sm tabular-nums">
+              {String(i + 1).padStart(2, '0')}
+            </span>
+            <span className="pt-1.5 text-lg">{item}</span>
           </li>
         ))}
       </ol>

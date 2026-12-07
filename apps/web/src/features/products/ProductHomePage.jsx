@@ -24,6 +24,11 @@ import {Documents} from '../legal/home/Documents';
 import {DueDates} from '../legal/home/DueDates';
 import {Office} from '../legal/home/Office';
 import {designFor} from './designs';
+import {VaultKeep, VaultQuiet} from '../vault/home/VaultHome';
+import {CapitalStages} from '../capital/home/Stages';
+import {OneLines} from '../partner/home/Lines';
+import {BlackDocuments} from '../black/home/Documents';
+import {GiftoxWays} from '../giftox/home/Ways';
 import {usePageMotion} from '../../lib/motion';
 import {usePageMeta} from '../../lib/page';
 import {useServicesFor} from '../../lib/prices';
@@ -68,6 +73,11 @@ export function ProductHome() {
     (n) => <Features key="f" product={product} variant={design.features} n={n} />,
     design.covers !== 'extra' && ((n) => <Extra key="e" product={product} n={n} />),
     slug === 'green' && ((n) => <GreenImpact key="gi" n={n} />),
+    slug === 'vault' && ((n) => <VaultKeep key="vk" n={n} />),
+    slug === 'capital' && ((n) => <CapitalStages key="cs" n={n} />),
+    slug === 'one' && ((n) => <OneLines key="ol" n={n} />),
+    slug === 'black' && ((n) => <BlackDocuments key="bd" n={n} />),
+    slug === 'giftox' && ((n) => <GiftoxWays key="gw" n={n} />),
     slug === 'legal' && ((n) => <Compare key="lc" n={n} />),
     slug === 'legal' && ((n) => <Documents key="ld" n={n} />),
     slug === 'legal' && ((n) => <How key="h" product={product} variant={design.how} n={n} />),
@@ -86,6 +96,7 @@ export function ProductHome() {
     design.covers !== 'how' &&
       slug !== 'legal' &&
       ((n) => <How key="h" product={product} variant={design.how} n={n} />),
+    slug === 'vault' && ((n) => <VaultQuiet key="vq" n={n} />),
     (n) => <Questions key="q" product={product} n={n} />,
     slug === 'legal' && ((n) => <Office key="lo" n={n} />),
     (n) => <Related key="r" product={product} n={n} />,
@@ -95,7 +106,7 @@ export function ProductHome() {
   return (
     <div ref={ref} key={slug}>
       <Hero product={withServices} design={design} />
-      {sections.map((render, i) => render(i + 1))}
+      <div className="bands">{sections.map((render, i) => render(i + 1))}</div>
     </div>
   );
 }

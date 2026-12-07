@@ -14,6 +14,12 @@ export const titleFor = (product, key, fallback) => (product.slug === 'legal' &&
 
 const featuresOf = (product) => [...product.highlights, ...(product.more ?? [])];
 
+/** Classes that let the last card fill its row: two across on a tablet, three on a desktop. */
+const lastSpan = (i, n) =>
+  i !== n - 1
+    ? ''
+    : `${n % 2 ? 'sm:col-span-2' : ''} ${['', 'lg:col-span-3', 'lg:col-span-2'][n % 3] || (n % 2 ? 'lg:col-span-1' : '')}`;
+
 export function Features({product, variant = 'bento', n}) {
   if (variant === 'rows') return <FeatureRows product={product} n={n} />;
   if (variant === 'cards') return <FeatureCards product={product} n={n} />;
@@ -34,7 +40,9 @@ function FeatureRows({product, n}) {
         <ol className="border-t border-rule lg:col-span-8">
           {featuresOf(product).map((h, i) => (
             <li key={h.title} className="grid gap-4 border-b border-rule py-8 sm:grid-cols-[5rem_1fr]" data-reveal>
-              <span className="num text-[clamp(1.75rem,3vw,2.5rem)]! text-muted">{String(i + 1).padStart(2, '0')}</span>
+              <span className="flex size-14 items-center justify-center rounded-2xl bg-tint-strong text-lg tabular-nums">
+                {String(i + 1).padStart(2, '0')}
+              </span>
               <span>
                 <h3 className="text-[clamp(1.5rem,2.4vw,2rem)]">{h.title}</h3>
                 <p className="mt-2 max-w-xl text-lg leading-relaxed text-muted">{h.body}</p>
@@ -53,14 +61,15 @@ function FeatureCards({product, n}) {
     <Section id="features" className="pt-0! md:pt-0!">
       <SectionHeader n={n} label="What you get" title="Everything / in one place." intro={product.overview} />
       <Illustration name={productIllustration[product.slug]} className="mt-12 max-w-3xl" />
-      <div className="mt-16 grid gap-px overflow-hidden rounded-[22px] border border-rule bg-rule sm:grid-cols-2 lg:grid-cols-3">
-        {featuresOf(product).map((h, i) => (
+      <div className="mt-16 grid gap-px overflow-hidden rounded-[22px] border border-tint-strong bg-tint-strong sm:grid-cols-2 lg:grid-cols-3">
+        {featuresOf(product).map((h, i, all) => (
           <div
             key={h.title}
-            className="group bg-stone p-8 transition-colors duration-500 hover:bg-paper md:p-10"
+            // The last cards stretch over the row's empty cells, so the grid never shows a hole.
+            className={`group bg-tint p-8 transition-colors duration-500 hover:bg-paper md:p-10 ${lastSpan(i, all.length)}`}
             data-reveal
           >
-            <span className="flex size-12 items-center justify-center rounded-full border border-rule text-sm tabular-nums transition-colors duration-500 group-hover:border-accent group-hover:bg-accent group-hover:text-on-accent">
+            <span className="flex size-12 items-center justify-center rounded-full border border-transparent bg-tint-strong text-sm tabular-nums transition-colors duration-500 group-hover:border-accent group-hover:bg-accent group-hover:text-on-accent">
               {String(i + 1).padStart(2, '0')}
             </span>
             <h3 className="mt-12 text-2xl">{h.title}</h3>
@@ -71,6 +80,10 @@ function FeatureCards({product, n}) {
     </Section>
   );
 }
+
+/** The last bento card fills its row: on a tablet two across, on a desktop the two beside the lead card come first. */
+const bentoLast = (n) =>
+  `${n % 2 ? 'md:col-span-2' : ''} ${['lg:col-span-1', 'lg:col-span-3', 'lg:col-span-2'][Math.max(0, n - 2) % 3]}`;
 
 /** Bento: the first feature is a wide card, the rest a grid, so the section reads as a story, not a list. */
 function FeatureBento({product, n}) {
@@ -85,7 +98,7 @@ function FeatureBento({product, n}) {
       />
       <div className="mt-16 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         <div
-          className="flex flex-col justify-between rounded-[22px] bg-stone p-8 md:col-span-2 md:p-12 lg:row-span-2"
+          className="flex flex-col justify-between rounded-[22px] bg-tint p-8 md:col-span-2 md:p-12 lg:row-span-2"
           data-reveal
         >
           <span className="eyebrow">01 · {product.short}</span>
@@ -99,11 +112,11 @@ function FeatureBento({product, n}) {
         {rest.map((h, i) => (
           <div
             key={h.title}
-            // Two across on a tablet: an odd last card takes the whole row instead of leaving a hole.
-            className={`group flex flex-col rounded-[22px] border border-rule p-8 ${rest.length % 2 && i === rest.length - 1 ? 'md:col-span-2 lg:col-span-1' : ''} transition-[border-color,transform] duration-500 ease-ui hover:-translate-y-1 hover:border-ink`}
+            // The last card stretches over its row's empty cells (bentoLast), so the grid never shows a hole.
+            className={`group flex flex-col rounded-[22px] border border-rule bg-paper p-8 ${i === rest.length - 1 ? bentoLast(rest.length) : ''} transition-[border-color,transform] duration-500 ease-ui hover:-translate-y-1 hover:border-ink`}
             data-reveal
           >
-            <span className="flex size-12 items-center justify-center rounded-full border border-rule text-sm tabular-nums transition-colors duration-500 group-hover:border-accent group-hover:bg-accent group-hover:text-on-accent">
+            <span className="flex size-12 items-center justify-center rounded-full border border-transparent bg-tint-strong text-sm tabular-nums transition-colors duration-500 group-hover:border-accent group-hover:bg-accent group-hover:text-on-accent">
               {String(i + 2).padStart(2, '0')}
             </span>
             <h3 className="mt-10 text-2xl">{h.title}</h3>
@@ -121,15 +134,17 @@ export function Audience({product, n}) {
     <Section id="who">
       <SectionHeader n={n} label="Who it is for" title={titleFor(product, 'who', 'Made for / people like you.')} />
       <ProductArt product={product} part="who" className="mt-12 max-w-3xl" />
-      <ul className="mt-16 grid border-t border-rule lg:grid-cols-3">
+      <ul className="mt-16 grid gap-4 lg:grid-cols-3">
         {product.audience.map((a, i) => (
           <li
             key={a.title}
-            className="border-b border-rule py-10 lg:border-b-0 lg:px-8 lg:first:pl-0 lg:[&:not(:first-child)]:border-l"
+            className="flex flex-col rounded-[22px] border border-rule bg-paper p-8 md:p-10"
             data-reveal
           >
-            <span className="num text-base! text-muted">{String(i + 1).padStart(2, '0')}</span>
-            <h3 className="mt-6 text-[clamp(1.5rem,2.4vw,2rem)]">{a.title}</h3>
+            <span className="flex size-12 items-center justify-center rounded-full bg-tint-strong text-sm tabular-nums">
+              {String(i + 1).padStart(2, '0')}
+            </span>
+            <h3 className="mt-10 text-[clamp(1.5rem,2.4vw,2rem)]">{a.title}</h3>
             <p className="mt-3 text-lg leading-relaxed text-muted">{a.body}</p>
           </li>
         ))}
@@ -151,8 +166,11 @@ export function Related({product, n}) {
             <Link
               to={`/${p.slug}`}
               data-cursor="Open"
-              className="group flex h-full flex-col rounded-[22px] border border-rule p-8 transition-[border-color,transform] duration-500 ease-ui hover:-translate-y-1 hover:border-ink"
+              // Each card wears its own product's colour: the tint utilities read this --accent.
+              style={{'--accent': p.color}}
+              className="group flex h-full flex-col rounded-[22px] border border-transparent bg-tint p-8 transition-[border-color,transform] duration-500 ease-ui hover:-translate-y-1 hover:border-(--accent)"
             >
+              <span aria-hidden className="mb-8 h-1.5 w-12 rounded-full bg-(--accent)" />
               <span className="flex items-center justify-between">
                 <span className="flex items-center gap-3 font-medium">
                   <ProductIcon product={p} className="size-7" />
