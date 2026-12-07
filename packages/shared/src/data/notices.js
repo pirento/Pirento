@@ -50,6 +50,13 @@ export const NOTICE_EVENTS = [
     sample: {brand: 'Pirento Legal', label: 'Order #100231', big: 'Paid · ₹999', note: 'Invoice PIR/26-27/00012.'},
   },
   {
+    id: 'referral.reward',
+    product: 'orders',
+    title: 'A friend’s first order is done: your code',
+    channels: quiet,
+    sample: {brand: 'Pirento', label: 'Code THX7KQ2MP', big: '₹200 off your next order', note: 'Works for 90 days.'},
+  },
+  {
     id: 'ticket.opened',
     product: 'support',
     title: 'Support ticket opened',

@@ -25,6 +25,7 @@ import {sweepSaleCommissions} from '../lib/one.js';
 import {remindGiftDates} from '../lib/giftox.js';
 import {GiftReminder} from '../models/GiftReminder.js';
 import {PassBuy} from '../models/Pass.js';
+import {Coupon} from '../models/Coupon.js';
 
 export const internalRoutes = Router();
 internalRoutes.use('/internal', requireInternal);
@@ -38,6 +39,7 @@ exportRoute(internalRoutes, (userId) => ({
   documents: DiyDoc.find({userId}),
   oneMembership: Partner.find({userId}), // the PAN leaves sealed: scrub drops it
   passes: PassBuy.find({userId}),
+  referralCodes: Coupon.find({$or: [{referrerId: userId}, {ownerId: userId}]}),
 }));
 
 /** The wallet reports a sale paid from it (a plan, a place, carbon credits): its invoice, issued once per ref. */
@@ -89,6 +91,7 @@ internalRoutes.post('/internal/forget', validate(z.object({userId: z.string().mi
     ),
     OrderFile.deleteMany({userId}),
     PassBuy.deleteMany({userId}), // the invoice stays, as a tax record
+    Coupon.deleteMany({$or: [{referrerId: userId}, {ownerId: userId}]}), // their invite code and earned codes
     // Invoices are tax records and stay, like the orders; the email and mobile on them go.
     Invoice.updateMany(
       {userId},

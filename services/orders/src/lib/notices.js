@@ -105,6 +105,17 @@ export const commissionPaid = (order, c) =>
     link: '/one/dashboard',
   });
 
+/** A friend's first order with this person's invite code is done: their own one-time code. */
+export const referralReward = (userId, c) =>
+  notify(userId, {
+    event: 'referral.reward',
+    brand: 'Pirento',
+    label: `Code ${c.code}`,
+    big: `₹${c.value} off your next order`,
+    note: `A friend's first order is done. Use it on an order of ₹${c.minAmount} or more by ${c.expiresAt.toLocaleDateString('en-IN', {timeZone: 'Asia/Kolkata'})}.`,
+    link: '/subscriptions#invite',
+  });
+
 // Wallet sales (plans, places, credits) by a member's client: held a few days, then paid.
 export const saleCommissionHeld = (row) =>
   notify(row.userId, {

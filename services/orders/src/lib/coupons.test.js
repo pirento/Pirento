@@ -23,3 +23,13 @@ test('refuses expired, used up, wrong product, too small', () => {
   assert.throws(() => discountFor({...base, minAmount: 500}, 'legal', 1000), /at least ₹500/);
   assert.throws(() => discountFor(null, 'legal', 1000), /not valid/);
 });
+
+test('invite and reward codes check who uses them', () => {
+  const invite = {active: true, kind: 'percent', value: 10, maxOffRupees: 50, minAmount: 0, referrerId: 'a'};
+  assert.throws(() => discountFor(invite, 'legal', 100_00, new Date(), {userId: 'a'}), /friend/);
+  assert.throws(() => discountFor(invite, 'legal', 100_00, new Date(), {userId: 'b', paidBefore: true}), /first order/);
+  assert.equal(discountFor(invite, 'legal', 100_000, new Date(), {userId: 'b'}), 50_00); // capped at ₹50
+  const reward = {active: true, kind: 'flat', value: 20, minAmount: 0, ownerId: 'a'};
+  assert.throws(() => discountFor(reward, 'legal', 100_00, new Date(), {userId: 'b'}), /not valid/);
+  assert.equal(discountFor(reward, 'legal', 100_00, new Date(), {userId: 'a'}), 20_00);
+});

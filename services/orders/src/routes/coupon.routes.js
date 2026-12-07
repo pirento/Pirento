@@ -6,7 +6,7 @@ import {liveService} from '../lib/catalog.js';
 import {ACCESS, audit, conflict, isId, notFound, requireAuth, requireRole, validate} from '@pirento/shared/server';
 import {Coupon} from '../models/Coupon.js';
 import {Order} from '../models/Order.js';
-import {discountFor} from '../lib/coupons.js';
+import {discountOf} from '../lib/coupons.js';
 
 export const couponRoutes = Router();
 
@@ -17,9 +17,9 @@ couponRoutes.get('/coupons/:code', requireAuth, async (req, res) => {
   const pack = packageOf(service, req.query.package ? String(req.query.package).slice(0, 40) : undefined);
   if (!pack) throw notFound('Package not found');
   const amount = pack.price * 100 * quantity;
-  const coupon = await Coupon.findOne({code: req.params.code.toUpperCase()});
-  const discount = discountFor(coupon, service.product, amount);
-  res.json({data: {code: coupon.code, discount, total: amount - discount}});
+  const code = req.params.code.toUpperCase();
+  const discount = await discountOf(code, service.product, amount, req.user.sub);
+  res.json({data: {code, discount, total: amount - discount}});
 });
 
 const staff = Router();
@@ -27,7 +27,11 @@ staff.use(requireAuth, requireRole(...ACCESS.coupons));
 couponRoutes.use('/staff/coupons', staff);
 
 staff.get('/', async (_req, res) => {
-  res.json({data: await Coupon.find().sort({createdAt: -1}).limit(200)});
+  res.json({
+    data: await Coupon.find({createdBy: {$ne: 'referral'}})
+      .sort({createdAt: -1})
+      .limit(200),
+  });
 });
 
 staff.post(

@@ -119,6 +119,7 @@ export const footer = {
     {label: 'The Pirento family', to: '/about#family'},
     {label: 'Support', to: '/support'},
     {label: 'Verify a record', to: '/verify'},
+    {label: 'Start a business', to: '/start-business'},
     {label: 'Service status', to: '/status'},
   ],
   legal: [
@@ -1823,6 +1824,52 @@ export const vaultCopy = {
 
 // The verify page's line for a card scanned with its signed QR.
 // The public status page (/status): each part of Pirento up or down, from the gateway's health checks.
+/** /start-business: the steps to open a business, across Pirento; facts on each service page, prices from the catalogue. */
+export const startBusiness = {
+  label: 'Start a business',
+  title: 'Start your business, / one step at a time.',
+  hl: 'one step',
+  intro:
+    'The usual steps to open a small business in India, in order, each one a Pirento service. Signed in, each step shows how far you are.',
+  progress: (done, of) => `${done} of ${of} steps done`,
+  signIn: 'Sign in to see your progress',
+  state: {done: 'Done', started: 'Under way', todo: 'To do'},
+  optional: 'If you need it',
+  open: 'Open',
+  // Plain facts only: what each step is, never a promise of how long the government takes.
+  steps: {
+    'bharat-id': {
+      title: 'Get your Bharat ID',
+      line: 'One checked identity for every Pirento service; Pirento One, Vault and Capital open with it.',
+    },
+    register: {
+      title: 'Choose and register your business',
+      line: 'Sole proprietorship, partnership, LLP or private limited company: compare them side by side, then register one.',
+    },
+    gst: {
+      title: 'GST registration',
+      line: 'Needed once your turnover passes the limit, or to sell across states or on marketplaces.',
+    },
+    udyam: {
+      title: 'Udyam (MSME) registration',
+      line: 'The government’s record of a small business, asked for by many schemes and loans.',
+    },
+    trademark: {
+      title: 'Protect your brand name',
+      line: 'File a trademark for your name or logo, after a search.',
+    },
+    accounts: {
+      title: 'Set up your accounts with a CA',
+      line: 'Talk to a chartered accountant about books, GST returns and income tax from the first month.',
+    },
+    capital: {
+      title: 'Give udhar with Pirento Capital for Business',
+      line: 'Once you sell, see a customer’s risk before giving udhar and get paid each month.',
+    },
+  },
+  note: 'Each step is its own order with its own price. Pirento does not decide what the government approves or how fast.',
+};
+
 export const statusPage = {
   label: 'Status',
   title: 'Is Pirento / working?',
@@ -3385,6 +3432,22 @@ export const hub = {
       bought: (day) => `Bought ${day}`,
       waiting: 'One plan is still being switched on; open this page again in a minute.',
       vaultNote: 'The Vault plan needs your issued Bharat ID.',
+    },
+    invite: {
+      label: 'Invite friends',
+      title: 'Bring a friend, / both save.',
+      intro: (r) =>
+        `Your friend gets ${r.friendPercent}% off their first order (up to ₹${r.friendMaxRupees}). When that order is done you get a ₹${r.rewardRupees} code for an order of ₹${r.rewardMinRupees} or more, good for ${r.rewardDays} days. Codes only, never cash.`,
+      off: 'Invites are not open yet.',
+      code: 'Your invite code',
+      copy: 'Copy link',
+      copied: 'Link copied',
+      share: (code, link) => `Use my Pirento invite code ${code} for a discount on your first order: ${link}`,
+      friends: (n) => `${n} friend${n === 1 ? '' : 's'} paid with your code`,
+      earned: 'Codes you earned',
+      reward: (c) => `₹${c.value} off an order of ₹${c.minAmount} or more`,
+      used: 'Used',
+      until: (day) => `Until ${day}`,
     },
   },
 };

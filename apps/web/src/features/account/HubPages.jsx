@@ -9,7 +9,7 @@ import {ReceiptList} from '../orders/ReceiptList';
 import {useApi} from '../../lib/api/useApi';
 import {usePageMotion} from '../../lib/motion';
 import {usePageMeta} from '../../lib/page';
-import {financialYear, getProduct} from '@pirento/shared';
+import {REFERRAL, financialYear, getProduct} from '@pirento/shared';
 import {hub} from '../../data/site';
 import {formatDate, inr} from '../../lib/format';
 import {paymentHistory} from './payments';
@@ -268,6 +268,7 @@ export function Subscriptions() {
         <p className="max-w-2xl text-muted">{hub.subscriptions.empty}</p>
       </DashSection>
       <Passes />
+      <Invite />
     </HubPage>
   );
 }
@@ -336,6 +337,57 @@ function Passes() {
             ))}
           </ul>
         </div>
+      )}
+    </DashSection>
+  );
+}
+
+/** Customer referral: the person's invite code and link, and the codes they earned from friends' first orders. */
+function Invite() {
+  const t = hub.subscriptions.invite;
+  const me = useApi('/orders/referral/me');
+  const [copied, setCopied] = useState(false);
+  const d = me.data;
+  const link = d?.code ? `${window.location.origin}/?invite=${d.code}` : '';
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(t.share(d.code, link));
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+  return (
+    <DashSection n={3} id="invite" label={t.label} title={t.title}>
+      <p className="max-w-2xl text-muted">{t.intro(REFERRAL)}</p>
+      {d && !d.on && <p className="mt-6 text-muted">{t.off}</p>}
+      {d?.on && (
+        <>
+          <div className="mt-8 flex flex-wrap items-center gap-4 rounded-2xl border border-rule p-6">
+            <div className="min-w-0">
+              <p className="eyebrow">{t.code}</p>
+              <p className="mt-2 font-mono text-2xl tracking-widest">{d.code}</p>
+              <p className="mt-1 text-sm text-muted">{t.friends(d.friends)}</p>
+            </div>
+            <Button variant="outline" className="ml-auto" onClick={copy}>
+              {copied ? t.copied : t.copy}
+            </Button>
+          </div>
+          {d.rewards.length > 0 && (
+            <div className="mt-8">
+              <p className="eyebrow">{t.earned}</p>
+              <ul className="mt-4 divide-y divide-rule border-y border-rule">
+                {d.rewards.map((c) => (
+                  <li key={c.code} className="flex flex-wrap items-center justify-between gap-2 py-4 text-sm">
+                    <span className="font-mono">{c.code}</span>
+                    <span>{t.reward(c)}</span>
+                    <span className="text-muted">{c.used ? t.used : t.until(formatDate(c.expiresAt))}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </>
       )}
     </DashSection>
   );
