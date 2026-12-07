@@ -11,9 +11,10 @@ import {PirentoLogo, SiteLogo, hasLogo} from './PirentoLogo';
 import {SOCIAL_ICONS} from './SocialIcons';
 import {homeFor, isStaffRole} from '../../features/admin/adminNav';
 
+import {lang, setLang, t} from '../../lib/lang';
 const Column = ({title, children}) => (
   <div className="min-w-0">
-    <h2 className="text-xs tracking-[0.14em] text-muted uppercase">{title}</h2>
+    <h2 className="text-xs tracking-[0.14em] text-muted uppercase">{t(title)}</h2>
     <ul className="mt-5 space-y-3 text-sm">{children}</ul>
   </div>
 );
@@ -98,23 +99,23 @@ export function Footer() {
               <Column key={c.title} title={c.title}>
                 {c.links.map((l) => (
                   <FooterLink key={l.to} to={l.to}>
-                    {l.label}
+                    {t(l.label)}
                   </FooterLink>
                 ))}
                 {c.account &&
                   (user ? (
                     <>
                       <FooterLink to={homeFor(user)}>
-                        {isStaffRole(user.role) ? 'Pirento Admin' : 'Pirento dashboard'}
+                        {isStaffRole(user.role) ? 'Pirento Admin' : t('Pirento dashboard')}
                       </FooterLink>
                       <li>
                         <button onClick={signOut} className="text-left text-muted transition-colors hover:text-ink">
-                          Sign out
+                          {t('Sign out')}
                         </button>
                       </li>
                     </>
                   ) : (
-                    <FooterLink to="/login">Sign in</FooterLink>
+                    <FooterLink to="/login">{t('Sign in')}</FooterLink>
                   ))}
               </Column>
             ))}
@@ -154,7 +155,7 @@ export function Footer() {
           </div>
           <button
             onClick={toTop}
-            aria-label="Back to top"
+            aria-label={t('Back to top')}
             className="flex size-14 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent transition-transform duration-500 ease-ui hover:-translate-y-1"
           >
             <ArrowUp aria-hidden className="size-5" />
@@ -162,9 +163,16 @@ export function Footer() {
         </div>
         <div className="mt-10 grid gap-3 border-t border-rule pt-6 text-xs text-muted md:grid-cols-2">
           <p>
-            © {new Date().getFullYear()} {brand.legalName}. {footer.note}
+            © {new Date().getFullYear()} {brand.legalName}. {t(footer.note)}
           </p>
           <p className="flex flex-wrap gap-x-6 gap-y-1 md:justify-end">
+            <button
+              onClick={() => setLang(lang === 'hi' ? 'en' : 'hi')}
+              lang={lang === 'hi' ? 'en' : 'hi'}
+              className="underline underline-offset-4 hover:text-ink"
+            >
+              {lang === 'hi' ? 'English' : 'हिन्दी'}
+            </button>
             <span>CIN {brand.cin}</span>
             <span>GSTIN {brand.gstin}</span>
           </p>
