@@ -15,9 +15,10 @@ import {PlanCards} from './PlanCards';
 import {EarningsSection} from './EarningsSection';
 import {SellSection} from './SellSection';
 import {TrainingSection} from './TrainingSection';
+import {MemberCertificate} from './MemberCertificate';
 import {api} from '../../lib/api/client';
 import {useApi} from '../../lib/api/useApi';
-import {formatDate, inr} from '../../lib/format';
+import {formatDate, formatDay, inr} from '../../lib/format';
 import {usePageMeta} from '../../lib/page';
 import {AiTool} from '../ai/AiTool';
 import {chip} from '../../components/ui/chip';
@@ -200,6 +201,13 @@ export function One({product, section}) {
       </AppFrame>
     );
   }
+  if (section === 'certificate') {
+    return (
+      <AppFrame {...frame} title={copy.certificate.title} intro={copy.certificate.intro}>
+        <MemberCertificate me={d} />
+      </AppFrame>
+    );
+  }
   if (section === 'referrals') {
     return (
       <AppFrame {...frame} title={copy.referrals.title}>
@@ -221,6 +229,11 @@ export function One({product, section}) {
   };
   return (
     <AppFrame {...frame} title={copy.hello} intro={copy.intro}>
+      {d.removed && (
+        <p role="status" className="max-w-2xl rounded-[18px] border border-ink p-5 text-sm">
+          {copy.certificate.removed(formatDay(d.removed.at), d.removed.reason)}
+        </p>
+      )}
       <DashSection n={1} id="link" label={copy.link.label} title={copy.link.title}>
         <div className="flex flex-wrap items-end justify-between gap-6 rounded-[22px] border border-accent p-6 md:p-8">
           <div className="min-w-0">

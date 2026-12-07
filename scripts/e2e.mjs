@@ -1981,6 +1981,47 @@ check(
   'join is idempotent',
   (await call('/orders/partner/join', {method: 'POST', token: user})).data?.code === partner.code,
 );
+{
+  // The member certificate: PO- and the code, read on Verify; finance takes a member off and puts them back.
+  const certNo = `PO-${partner.code.slice(1)}`;
+  const cert = (await call(`/orders/one/certificates/${certNo.toLowerCase()}`)).data;
+  check(
+    'One certificate verifies with the name and Bharat ID last 4, no money',
+    cert?.valid === true && cert.name && cert.last4 === appr.bharatId.slice(-4) && !('plan' in cert),
+    cert,
+  );
+  check('an unknown One certificate is 404', (await call('/orders/one/certificates/PO-000000')).status === 404);
+  check(
+    'a customer cannot take a member off',
+    (
+      await call(`/orders/staff/one/members/${partner.code}/remove`, {
+        method: 'POST',
+        token: user,
+        body: {reason: 'x'.repeat(5)},
+      })
+    ).status === 403,
+  );
+  const off = await call(`/orders/staff/one/members/${partner.code}/remove`, {
+    method: 'POST',
+    token: boss,
+    body: {reason: 'Shared a wrong price with a client.'},
+  });
+  check('finance takes a member off', off.status === 200, off);
+  check(
+    'a removed member shows as no longer valid',
+    (await call(`/orders/one/certificates/${certNo}`)).data?.ended === 'removed',
+  );
+  check(
+    'a removed member cannot book',
+    (await call('/orders/partner/training', {token: user})).error?.code === 'MEMBER_REMOVED',
+  );
+  check(
+    'a member is restored once',
+    (await call(`/orders/staff/one/members/${partner.code}/restore`, {method: 'POST', token: boss})).status === 200 &&
+      (await call(`/orders/staff/one/members/${partner.code}/restore`, {method: 'POST', token: boss})).status === 409,
+  );
+  check('restored certificate is valid again', (await call(`/orders/one/certificates/${certNo}`)).data?.valid === true);
+}
 const gift = {
   phone: '9876500000',
   recipientName: 'Ravi',

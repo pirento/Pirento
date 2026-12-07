@@ -17,6 +17,8 @@ export const Partner = mongoose.model(
       trained: {type: [{_id: false, product: String, at: Date}], default: []}, // product quizzes passed
       device: String, // deviceHash of the browser they joined from, to flag a client made on the same browser
       lastPurchase: String, // the wallet ref of the last purchase, so a retried purchase applies once
+      // Taken off Pirento One by the team: no new clients, bookings, plans or commission, and the certificate says so.
+      removed: {_id: false, at: Date, reason: String, by: String},
     },
     {timestamps: true},
   ),

@@ -3,8 +3,18 @@
 import {Router} from 'express';
 import {z} from 'zod';
 import {ONE_LINES, levelOf} from '@pirento/shared';
-import {ACCESS, audit, decrypt, lastIndiaMonth, requireAuth, requireRole, validate} from '@pirento/shared/server';
+import {
+  ACCESS,
+  audit,
+  conflict,
+  decrypt,
+  lastIndiaMonth,
+  requireAuth,
+  requireRole,
+  validate,
+} from '@pirento/shared/server';
 import {config} from '../config.js';
+import {memberRemoved, memberRestored} from '../lib/notices.js';
 import {Client} from '../models/Client.js';
 import {OneSettings, readOneSettings} from '../models/OneSettings.js';
 import {Order} from '../models/Order.js';
@@ -57,7 +67,7 @@ oneRoutes.get('/staff/one/leaderboard', requireRole(...ACCESS.partners), async (
   const range = {$gte: new Date(from), $lt: new Date(to)};
   const [settings, partners, clients, orderSales, saleRows] = await Promise.all([
     readOneSettings(),
-    Partner.find({}, {userId: 1, code: 1, 'plan.name': 1, 'pan.last4': 1, trained: 1}).lean(),
+    Partner.find({}, {userId: 1, code: 1, 'plan.name': 1, 'pan.last4': 1, trained: 1, removed: 1}).lean(),
     Client.aggregate([
       {$match: {until: {$gt: new Date()}}},
       {$group: {_id: '$partnerUserId', n: {$sum: 1}, same: {$sum: {$cond: ['$sameDevice', 1, 0]}}}},
@@ -99,6 +109,7 @@ oneRoutes.get('/staff/one/leaderboard', requireRole(...ACCESS.partners), async (
       return {
         userId: p.userId,
         code: p.code,
+        removed: p.removed?.at ? {at: p.removed.at, reason: p.removed.reason} : null,
         plan: p.plan?.name ?? null,
         pan: Boolean(p.pan?.last4),
         trained: p.trained?.length ?? 0,
@@ -112,6 +123,41 @@ oneRoutes.get('/staff/one/leaderboard', requireRole(...ACCESS.partners), async (
     })
     .sort((a, b) => b.lastMonthSales - a.lastMonthSales);
   res.json({data: {month: lastIndiaMonth().month, rows: rows.slice(0, 300)}});
+});
+
+/**
+ * The team takes a member off Pirento One (fraud, misselling) or puts them back. Off: no new clients, bookings, plans
+ * or commission, and their certificate shows as no longer valid. Each move is one conditional update, told and audited.
+ */
+const memberCode = (req) => String(req.params.code).toUpperCase();
+
+oneRoutes.post(
+  '/staff/one/members/:code/remove',
+  requireRole(...ACCESS.partners),
+  validate(z.object({reason: z.string().trim().min(3).max(300)})),
+  async (req, res) => {
+    const partner = await Partner.findOneAndUpdate(
+      {code: memberCode(req), 'removed.at': null},
+      {$set: {removed: {at: new Date(), reason: req.body.reason, by: req.user.sub}}},
+      {new: true},
+    ).lean();
+    if (!partner) throw conflict('NOT_ACTIVE', 'No member with this code, or already taken off');
+    audit(req, 'one.member_remove', partner.code, req.body.reason);
+    memberRemoved(partner);
+    res.json({data: {code: partner.code, removed: partner.removed}});
+  },
+);
+
+oneRoutes.post('/staff/one/members/:code/restore', requireRole(...ACCESS.partners), async (req, res) => {
+  const partner = await Partner.findOneAndUpdate(
+    {code: memberCode(req), 'removed.at': {$ne: null}},
+    {$unset: {removed: 1}},
+    {new: true},
+  ).lean();
+  if (!partner) throw conflict('NOT_REMOVED', 'No member with this code was taken off');
+  audit(req, 'one.member_restore', partner.code);
+  memberRestored(partner);
+  res.json({data: {code: partner.code, removed: null}});
 });
 
 /**

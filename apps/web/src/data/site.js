@@ -462,7 +462,12 @@ export const productDashboards = {
       {id: 'referrals', label: 'Referrals', icon: 'referrals'},
       {id: 'earnings', label: 'Earnings', icon: 'earnings'},
     ),
-    ...g('Grow', {id: 'training', label: 'Training', icon: 'training'}, {id: 'plans', label: 'Plans', icon: 'plans'}),
+    ...g(
+      'Grow',
+      {id: 'training', label: 'Training', icon: 'training'},
+      {id: 'plans', label: 'Plans', icon: 'plans'},
+      {id: 'certificate', label: 'Certificate', icon: 'certificates'},
+    ),
     ...ACCOUNT(),
   ],
   capital: [
@@ -1410,6 +1415,22 @@ export const appDashboards = {
       topUp: 'Add money to your wallet',
       paid: 'Paid from your Pirento wallet. A renewal adds to the time left.',
       empty: 'No plans are on offer yet.',
+    },
+    certificate: {
+      title: 'Your member / certificate.',
+      intro: 'Show it to a client who asks who you are. Anyone can check it on Verify by its number or QR.',
+      issuer: 'Pirento One',
+      heading: 'Member certificate',
+      certifies: 'This certifies that',
+      line: 'is a member of Pirento One and may share Pirento links and book Pirento services for clients.',
+      trained: 'Passed the product training for',
+      noTraining: 'No product training passed yet.',
+      verify: 'Check this certificate at',
+      note: 'A member earns a commission from Pirento on what their clients pay. A member is not Pirento staff and cannot take payment for Pirento; every client pays Pirento directly.',
+      print: 'Download as PDF',
+      removed: (day, reason) =>
+        `Pirento One took you off on ${day}: ${reason} Your certificate shows as no longer valid. Write to support if this is a mistake.`,
+      bharatId: 'Your Bharat ID is not live, so the certificate shows as no longer valid until it is.',
     },
   },
   'bharat-id': {
