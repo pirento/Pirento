@@ -9,24 +9,33 @@ import {inr} from '../../lib/format';
 
 const copy = appDashboards.intern.programme;
 
-export function ProgrammesSection({n}) {
+export function ProgrammesSection({n, inverse}) {
   const programs = useApi('/learning/programs').data ?? [];
   return (
-    <Section id="programmes">
+    <Section id="programmes" inverse={inverse}>
       <SectionHeader n={n} label={copy.label} title={copy.title} intro={copy.homeIntro} />
       <ul className="mt-16 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {programs.map((p) => (
-          <li key={p.months} className="flex flex-col rounded-[22px] border border-rule p-6 md:p-8" data-reveal>
+          <li
+            key={p.months}
+            className={`flex flex-col rounded-[22px] border border-rule p-6 md:p-8 ${p.onSale ? 'bg-paper' : ''}`}
+            data-reveal
+          >
             <h3 className="eyebrow">{copy.monthsLabel(p.months)}</h3>
-            <p className="mt-6 display text-5xl tabular-nums">
-              {p.onSale ? p.price ? inr(p.price / 100) : 'Free' : <span className="text-muted">—</span>}
-            </p>
-            <p className="mt-2 text-sm text-muted">{p.onSale ? copy.packageLabel : copy.soon}</p>
-            <div className="mt-auto pt-8">
-              <Button to="/intern/dashboard/programme" variant="outline" className="w-full justify-center">
-                {copy.see}
-              </Button>
-            </div>
+            {/* A length without a price yet says so in words, never a bare dash, and offers no Join button. */}
+            {p.onSale ? (
+              <>
+                <p className="mt-6 display text-5xl tabular-nums">{p.price ? inr(p.price / 100) : 'Free'}</p>
+                <p className="mt-2 text-sm text-muted">{copy.packageLabel}</p>
+                <div className="mt-auto pt-8">
+                  <Button to="/intern/dashboard/programme" variant="outline" className="w-full justify-center">
+                    {copy.see}
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <p className="mt-6 text-lg text-muted">{copy.soon}</p>
+            )}
           </li>
         ))}
       </ul>

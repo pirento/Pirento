@@ -3670,6 +3670,177 @@ export const giftoxCopy = {
 
 /** Words for the product homes' own sections (features/<product>/home/); every number on them comes from shared data. */
 export const productHome = {
+  // Each home's section headings in its own words (Legal keeps legalHome.titles), so no two sites read alike.
+  titles: {
+    black: {
+      features: 'Your practice, / one workspace.',
+      who: 'Built for those / who sign and file.',
+      how: 'From approval / to first client.',
+      faq: 'What professionals / ask first.',
+      related: 'Alongside / your practice.',
+    },
+    green: {
+      features: 'Trees and credits, / side by side.',
+      who: 'For anyone / who plants.',
+      how: 'From wallet / to forest.',
+      faq: 'Before you / trade or plant.',
+      related: 'Plant, then / keep going.',
+    },
+    intern: {
+      features: 'Learn, prove, / then work.',
+      who: 'Wherever you / are starting from.',
+      how: 'From track / to certificate.',
+      faq: 'Asked by / every intern.',
+      related: 'Once you / are working.',
+    },
+    ai: {
+      features: 'What it does / for you.',
+      who: 'For when you / are not sure.',
+      how: 'Ask, then / act.',
+      faq: 'Before you / ask it.',
+      related: 'Where it / helps most.',
+    },
+    vault: {
+      features: 'Locked away, / still yours.',
+      who: 'For the people / who count on you.',
+      how: 'Set it up / once.',
+      faq: 'What people ask / about trust.',
+      related: 'Keep going / with your ID.',
+    },
+    one: {
+      features: 'Sell all of / Pirento.',
+      who: 'For people / others trust.',
+      faq: 'About the / money.',
+      related: 'What you / will be selling.',
+    },
+    capital: {
+      features: 'Udhar, / written down.',
+      who: 'Both sides / of the counter.',
+      how: 'One entry / at a time.',
+      faq: 'Before you / take udhar.',
+      related: 'Built on / your Bharat ID.',
+    },
+    'bharat-id': {
+      features: 'One ID, / every check.',
+      who: 'For everyone / you deal with.',
+      how: 'From form / to card.',
+      faq: 'Questions / about trust.',
+      related: 'What it / opens for you.',
+    },
+    giftox: {
+      features: 'Gifts, / done right.',
+      who: 'For every / occasion.',
+      how: 'From box / to door.',
+      faq: 'Before you / send.',
+      related: 'Make it / a bigger gift.',
+    },
+  },
+  blackDue: {
+    label: 'Coming up',
+    title: 'Your clients’ dates, / at a glance.',
+    intro:
+      'GST, TDS and income tax dates in the next 90 days. Black also lists each client’s own returns on their card.',
+    qrmp: 'Quarterly (QRMP) filers file GSTR-1 by the 13th and GSTR-3B by the 22nd or 24th after the quarter.',
+    checked: (d) => `Dates last checked on ${d}.`,
+  },
+  capitalApproval: {
+    label: 'Approving udhar',
+    title: 'How much, / how you approve.',
+    intro:
+      'Slide to an amount to see how it is approved and signed. These are the team’s default amounts; they may change them.',
+    amount: 'Amount',
+    approve: 'You approve the entry with',
+    pin: 'Your Bharat ID PIN and birth date',
+    otp: 'An Aadhaar OTP on Digio',
+    bill: 'A bill or P2P udhar of this size is signed with',
+    billPin: 'Your Bharat ID PIN',
+    billEsign: 'Aadhaar eSign on an e-stamp',
+    fee: 'Fee when it is settled',
+    feeNote: 'Paid by the side that receives the money.',
+    basic: (v) => `A Basic Bharat ID stops at ${v} in all; the video KYC lifts it.`,
+    device: 'The first approval from a new browser always asks for the Aadhaar OTP.',
+  },
+  internTracks: {
+    label: 'Tracks',
+    title: 'Pick a track, / take its exam.',
+    intro: 'Read its lessons, then take the exam for a certificate anyone can check.',
+    minutes: 'Minutes',
+    questions: 'Questions',
+    pass: 'To pass',
+    retry: 'Try again after',
+    hours: (h) => `${h} hours`,
+    start: 'Start this track',
+  },
+  oneMaths: {
+    label: 'Work it out',
+    title: 'What one sale / could earn.',
+    intro: 'Your plan’s rate for that line, on what your client pays. Before any TDS; no income is guaranteed.',
+    plan: 'Plan',
+    line: 'What they buy',
+    amount: 'They pay (₹)',
+    earn: 'You would earn',
+    rate: (p) => `${p}% on this line`,
+    noPlans: 'Plans show here once our team has made them.',
+  },
+  greenMore: {
+    label: 'More ways to plant',
+    title: 'Beyond / one tree.',
+    items: [
+      {title: 'Every month', body: 'A few trees each month, paid from your wallet; stop when you like.'},
+      {
+        title: 'Planting days',
+        body: 'Book a seat and plant with our team on the ground; we remind you the day before.',
+      },
+      {title: 'Teams', body: 'Plant together with a join code. The team page shows totals only, never who paid.'},
+      {
+        title: 'For someone else',
+        body: 'Name who the trees are for; they get their own page by text, without the price.',
+      },
+      {title: 'Checked at 6 and 12 months', body: 'Our team writes survival checks with a photo, shown on each drive.'},
+      {title: 'A certificate anyone can check', body: 'Every planted order has a PG or PF number to check on Verify.'},
+    ],
+    map: 'See the map',
+    verify: 'Check a certificate',
+  },
+  aiTools: {
+    label: 'Tools',
+    title: 'Ready-made, / in each product.',
+    intro: 'A few fields in, one job done, inside the product it belongs to.',
+    ecosystem: 'Pirento',
+  },
+  vaultFree: {
+    label: 'Free to start',
+    title: 'What you get / for nothing.',
+    items: [
+      {key: 'nominees', label: 'nominees who receive what you leave them'},
+      {key: 'trusted', label: 'trusted contact who can say you are well'},
+      {key: 'family', label: 'family members who read what you share'},
+    ],
+    files: (l) => `${l.totalMb} MB for files, up to ${l.fileMb} MB each`,
+    plans: 'A Vault plan, bought from your wallet, raises the room, the nominees and the family members.',
+  },
+  idSafety: {
+    label: 'Safety',
+    more: [
+      {
+        title: 'Sharing that ends',
+        body: 'Allow a business for 30, 90 or 365 days; we remind you 7 days before it ends.',
+      },
+      {title: 'A card that checks itself', body: 'The QR on your card is signed, so it can be checked even offline.'},
+      {title: 'This was not me', body: 'Every check shows in your bell; one tap opens a ticket if it was not you.'},
+    ],
+  },
+  giftoxCompanies: {
+    label: 'For companies',
+    title: 'Your logo, / your whole team.',
+    intro: 'Branded boxes go out only once you approve the mockup.',
+    points: (g) => [
+      `Up to ${g.maxRecipients} people from one sheet, each parcel tracked on its own`,
+      'A quote for a large order, asked from your dashboard',
+      'The financial year’s gifts as one CSV for your accounts',
+      'Trees planted with a gift, with a Pirento Foundation certificate',
+    ],
+  },
   vault: {
     keep: {
       label: 'What you can keep',

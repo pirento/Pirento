@@ -1,13 +1,12 @@
-// The section that differs per product site (prices, tracks, steps…).
+// The section that differs per product site (prices, or Bharat ID's steps).
 import {Link} from 'react-router-dom';
 import {ID_SECTIONS} from '@pirento/shared';
 import {Section, SectionHeader} from '../../components/ui/Heading';
 import {inr} from '../../lib/format';
-import {Openings} from '../learning/Openings';
 import {LegalPrices} from '../legal/LegalPrices';
 import {useServicesFor} from '../../lib/prices';
 
-/** Legal has its own price rail; every other product shows its prices or its own list. */
+/** Legal has its own price rail; every other product shows its prices, or Bharat ID its steps. */
 export function Extra({product, n}) {
   return product.slug === 'legal' ? <LegalPrices n={n} /> : <OtherExtra product={product} n={n} />;
 }
@@ -57,7 +56,6 @@ function OtherExtra({product, n}) {
     );
   }
   const blocks = {
-    intern: {title: 'Pick a track, / take its exam.', items: product.tracks},
     'bharat-id': {
       title: 'Seven steps, / then Digio.',
       items: [
@@ -67,17 +65,6 @@ function OtherExtra({product, n}) {
         'Review and submit',
       ],
     },
-    vault: {
-      title: 'What happens / to your files.',
-      items: [
-        'Sealed with AES-256-GCM, a fresh IV per item',
-        'Files up to 5 MB, 50 MB in all',
-        'Passwords never shown in lists, only on request',
-        'Downloads are never opened in the browser',
-        'Pirento holds the key: not end-to-end encrypted',
-      ],
-    },
-    ai: {title: 'Ask it / like this.', items: product.examples},
   };
   const b = blocks[product.slug];
   if (!b) return null;
@@ -94,7 +81,6 @@ function OtherExtra({product, n}) {
           </li>
         ))}
       </ol>
-      {product.slug === 'intern' && <Openings />}
     </Section>
   );
 }

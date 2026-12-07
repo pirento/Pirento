@@ -6,12 +6,12 @@ import {productHome} from '../../../data/site';
 
 const copy = productHome.black;
 
-export function BlackDocuments({n}) {
+export function BlackDocuments({n, inverse}) {
   const groups = Object.entries(Object.groupBy(BLACK_DOCS, (d) => d.category)).sort(
     (a, b) => b[1].length - a[1].length,
   );
   return (
-    <Section id="documents">
+    <Section id="documents" inverse={inverse}>
       <SectionHeader n={n} label={copy.label} title={copy.title} intro={copy.intro} />
       <ul className="mt-16 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {groups.map(([category, docs]) => (

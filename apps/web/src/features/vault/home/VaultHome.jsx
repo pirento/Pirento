@@ -1,5 +1,6 @@
-// Vault's home: what a person can keep (from VAULT_KINDS) and what happens if they go quiet (from LEGACY).
-import {LEGACY, VAULT_KINDS} from '@pirento/shared';
+// Vault's home: what a person can keep (from VAULT_KINDS), what is free (VAULT_FREE) and what happens if they go
+// quiet (from LEGACY).
+import {LEGACY, VAULT_FREE, VAULT_KINDS, VAULT_LIMITS} from '@pirento/shared';
 import {Section, SectionHeader} from '../../../components/ui/Heading';
 import {productHome} from '../../../data/site';
 
@@ -31,9 +32,9 @@ export function VaultKeep({n}) {
   );
 }
 
-export function VaultQuiet({n}) {
+export function VaultQuiet({n, inverse}) {
   return (
-    <Section id="quiet">
+    <Section id="quiet" inverse={inverse}>
       <SectionHeader n={n} label={copy.quiet.label} title={copy.quiet.title} intro={copy.quiet.intro} />
       <ol className="mt-16 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {copy.quiet.steps.map((s, i) => (
@@ -47,6 +48,25 @@ export function VaultQuiet({n}) {
           </li>
         ))}
       </ol>
+    </Section>
+  );
+}
+
+export function VaultFree({n}) {
+  const free = productHome.vaultFree;
+  return (
+    <Section id="free">
+      <SectionHeader n={n} label={free.label} title={free.title} />
+      <dl className="mt-16 grid gap-4 md:grid-cols-3">
+        {free.items.map((i) => (
+          <div key={i.key} className="rounded-[22px] border border-rule bg-paper p-8" data-reveal>
+            <dd className="num text-[clamp(3rem,6vw,4.5rem)]!">{VAULT_FREE[i.key]}</dd>
+            <dt className="mt-4 text-lg leading-snug">{i.label}</dt>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-8 text-lg">{free.files(VAULT_LIMITS)}</p>
+      <p className="mt-2 max-w-2xl text-muted">{free.plans}</p>
     </Section>
   );
 }
