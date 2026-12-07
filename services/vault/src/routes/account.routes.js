@@ -29,11 +29,10 @@ const WHERE = ['bank', 'branch', 'provider', 'fund', 'broker', 'insurer', 'tpa',
  * not answer is left out.
  */
 accountRoutes.get('/papers', async (req, res) => {
-  const ask = (url) => callService(url, '/internal/papers', {userId: req.user.sub}, {timeoutMs: 4000}).catch(() => null);
+  const ask = (url) =>
+    callService(url, '/internal/papers', {userId: req.user.sub}, {timeoutMs: 4000}).catch(() => null);
   const parts = await Promise.all([config.ordersUrl, config.learningUrl, config.blackUrl].map(ask));
-  const papers = parts
-    .flatMap((p) => p ?? [])
-    .sort((a, b) => new Date(b.at ?? 0) - new Date(a.at ?? 0));
+  const papers = parts.flatMap((p) => p ?? []).sort((a, b) => new Date(b.at ?? 0) - new Date(a.at ?? 0));
   res.json({data: {papers, missing: parts.filter((p) => !p).length}});
 });
 
