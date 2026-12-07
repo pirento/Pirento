@@ -262,6 +262,7 @@ export const ALONGSIDE = [
     name: 'JBC Seva Trust',
     icon: 'trust',
     domain: 'jbcsevatrust.org',
+    href: 'https://jbcsevatrust.org/',
     tagline: 'Serving humanity. Preserving nature.',
     body: 'A public charitable trust for elder care, marriage support for girls from poor families, child education and nutrition, and tree plantation. Ravikant Soni is a trustee.',
     note: 'Independent trust, not part of Venturecore',
