@@ -33,6 +33,7 @@ import {liveService} from '../lib/catalog.js';
 import {giftFields, mustHaveStock, returnStock} from '../lib/giftox.js';
 import {cancelInvoice} from '../lib/invoices.js';
 import {commissionFor, payCommission} from '../lib/commission.js';
+import {rewardReferrer} from '../lib/referral.js';
 import {Order} from '../models/Order.js';
 import {Partner} from '../models/Partner.js';
 import {PartnerPlan} from '../models/PartnerPlan.js';
@@ -425,6 +426,11 @@ staffRoutes.patch(
       );
       if (!updated) throw conflict('CHANGED', 'Someone else just updated this order. Reload and try again.');
       // A failed credit stays owed on the order; finance sends it again from admin → Partners.
+      if (status === 'completed') {
+        rewardReferrer(updated).catch((err) =>
+          console.error(`referral reward, order #${updated.orderNo}:`, err.message),
+        );
+      }
       if (updated.commission) {
         await payCommission(updated).catch((err) => {
           console.error(`commission for order #${updated.orderNo} owed:`, err.message);

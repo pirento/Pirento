@@ -23,6 +23,15 @@ import {IntakeChat} from './IntakeChat';
 import {giftoxCopy} from '../../data/site';
 import {leftOf, useGiftShop} from '../giftox/shop';
 
+/** A friend's invite code remembered from their link (RouteEffects), offered in the code box. */
+function savedInvite() {
+  try {
+    return localStorage.getItem('pirento.invite') ?? '';
+  } catch {
+    return '';
+  }
+}
+
 export function Checkout() {
   const {slug} = useParams();
   const service = useService(slug);
@@ -35,7 +44,7 @@ export function Checkout() {
   const [quantity, setQuantity] = useState(1);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [coupon, setCoupon] = useState({code: '', applied: null, error: ''});
+  const [coupon, setCoupon] = useState(() => ({code: savedInvite(), applied: null, error: ''}));
   const settings = useApi('/catalog/settings');
   // Questions tagged `fromId` start from the person's issued Bharat ID; only empty answers are filled, once.
   const holder = useApi(user && !isStaffRole(user.role) ? '/identity/me' : null);

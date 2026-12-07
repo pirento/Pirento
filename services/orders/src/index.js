@@ -22,6 +22,7 @@ import {legalRoutes} from './routes/legal.routes.js';
 import {giftoxRoutes} from './routes/giftox.routes.js';
 import {greenPlusRoutes} from './routes/greenPlus.routes.js';
 import {passRoutes} from './routes/pass.routes.js';
+import {referralRoutes} from './routes/referral.routes.js';
 import {startNoticeJobs} from './lib/noticeJobs.js';
 
 const app = createApp('orders');
@@ -36,6 +37,7 @@ app.use(
   legalRoutes, // /staff/legal/… and /legal/…, before /staff/:id and /:id
   giftoxRoutes, // /giftox/…, /gift/:token, /staff/giftox/…, likewise
   passRoutes, // /passes, /pass/…, /staff/passes, before /staff/:id and /:id
+  referralRoutes, // /referral/me, before /:id
   publicRoutes,
   partnerRoutes,
   oneRoutes, // /staff/one/…, before /staff/:id

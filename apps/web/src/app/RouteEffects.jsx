@@ -22,6 +22,17 @@ export function RouteEffects() {
     }
   }, [search]);
 
+  // A friend's invite link (?invite=INV…) fills the code at checkout; the server decides whether it applies.
+  useEffect(() => {
+    const invite = new URLSearchParams(search).get('invite');
+    if (!invite || !/^INV[A-Z0-9]{6}$/i.test(invite)) return;
+    try {
+      localStorage.setItem('pirento.invite', invite.toUpperCase());
+    } catch {
+      /* storage blocked: the friend types the code instead */
+    }
+  }, [search]);
+
   // Signed in as a customer with a saved code: link them to that member once per browser session. The server keeps
   // the first member for a year and ignores the person's own code.
   useEffect(() => {
