@@ -35,6 +35,7 @@ exportRoute(internalRoutes, (userId) => ({
   shipments: Shipment.find({userId}),
   courtCases: CourtCase.find({userId}),
   documents: DiyDoc.find({userId}),
+  oneMembership: Partner.find({userId}), // the PAN leaves sealed: scrub drops it
 }));
 
 /** The wallet reports a sale paid from it (a plan, a place, carbon credits): its invoice, issued once per ref. */

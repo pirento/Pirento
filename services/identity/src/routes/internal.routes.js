@@ -79,8 +79,15 @@ internalRoutes.post(
 );
 
 /** Whether this account holds an issued Bharat ID (Pirento One and Vault need one). */
+/** Whether the account's Bharat ID is issued and live, with the name and last four for a certificate that shows them. */
 internalRoutes.post('/internal/issued', validate(z.object({userId: z.string().min(1).max(40)})), async (req, res) => {
-  res.json({data: {issued: Boolean(await Identity.exists({userId: req.body.userId, status: 'approved'}))}});
+  const doc = await Identity.findOne(
+    {userId: req.body.userId, status: 'approved'},
+    {bharatId: 1, 'sections.personal.fullName': 1},
+  ).lean();
+  res.json({
+    data: {issued: Boolean(doc), name: doc?.sections?.personal?.fullName ?? '', last4: doc?.bharatId?.slice(-4) ?? ''},
+  });
 });
 
 /** Pirento sign-in with Bharat ID, PIN and date of birth: the account behind it, or the same refusal for any failure. */

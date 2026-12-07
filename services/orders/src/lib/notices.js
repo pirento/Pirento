@@ -145,6 +145,26 @@ export const partnerPlanEnding = (partner) =>
     once: `partner-expiring-${partner.userId}-${new Date(partner.plan.until).toISOString().slice(0, 10)}`,
   });
 
+export const memberRemoved = (partner) =>
+  notify(partner.userId, {
+    event: 'partner.membership',
+    brand: 'Pirento One',
+    label: `Member ${partner.code}`,
+    big: 'Taken off Pirento One',
+    note: `${partner.removed.reason} Your links and certificate stop working; write to support if this is a mistake.`,
+    link: '/one/dashboard',
+  });
+
+export const memberRestored = (partner) =>
+  notify(partner.userId, {
+    event: 'partner.membership',
+    brand: 'Pirento One',
+    label: `Member ${partner.code}`,
+    big: 'Back on Pirento One',
+    note: 'Your links, bookings and certificate work again.',
+    link: '/one/dashboard',
+  });
+
 // ── Parcels (Giftox, and parcels the team books by hand) ──
 
 const parcelRow = (s, big, note) => ({

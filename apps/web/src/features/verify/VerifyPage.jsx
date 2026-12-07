@@ -34,7 +34,7 @@ export function Verify() {
         label="Verify"
         title="Check a / Pirento code."
         hl="Pirento code."
-        intro="Enter a Bharat ID, a Pirento Green certificate (PG-…, PF-…) or its order number, an Intern certificate code (PC-…), a completion code (LGL-, BLK-, GRN-…) or a Pirento Black document code (PB-…) to see if it is genuine."
+        intro="Enter a Bharat ID, a Pirento Green certificate (PG-…, PF-…) or its order number, an Intern certificate code (PC-…), a completion code (LGL-, BLK-, GRN-…), a Pirento Black document code (PB-…) or a Pirento One member certificate (PO-…) to see if it is genuine."
       >
         <form
           onSubmit={(e) => {
