@@ -9,3 +9,4 @@ deploy/aws/.terraform/
 deploy/aws/*.tfstate*
 deploy/aws/terraform.tfvars
 dump.rdb
+apps/web/public/.well-known/assetlinks.json

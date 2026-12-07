@@ -1434,6 +1434,13 @@ export const appDashboards = {
       removed: (day, reason) =>
         `Pirento One took you off on ${day}: ${reason} Your certificate shows as no longer valid. Write to support if this is a mistake.`,
       bharatId: 'Your Bharat ID is not live, so the certificate shows as no longer valid until it is.',
+      badge: {
+        title: 'Badge for your website',
+        intro:
+          'Paste this where clients see you. It shows whether your certificate holds today and opens it on Verify.',
+        copy: 'Copy the code',
+        copied: 'Copied',
+      },
     },
   },
   'bharat-id': {
