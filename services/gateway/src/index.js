@@ -8,7 +8,7 @@ import express from 'express';
 import rateLimit, {ipKeyGenerator} from 'express-rate-limit';
 import {RedisStore} from 'rate-limit-redis';
 import {createProxyMiddleware} from 'http-proxy-middleware';
-import {createApp, finish, redis, start} from '@pirento/shared/server';
+import {ACCESS, callService, createApp, finish, redis, requireAuth, requireRole, start} from '@pirento/shared/server';
 import {CSP, SERVICES, config} from './config.js';
 
 // No body parsing: the proxy must pass request bodies through byte for byte.
@@ -59,6 +59,20 @@ app.use((req, res, next) =>
     ? res.status(404).json({error: {code: 'NOT_FOUND', message: 'Route not found'}})
     : next(),
 );
+
+// Admin → System: each service's health and how its timed jobs last went, asked of whichever copy answers.
+// shortcut: one copy per service is asked, so another copy's failing job may not show; read the logs for all.
+app.get('/api/system', requireAuth, requireRole(...ACCESS.system), async (_req, res) => {
+  const services = await Promise.all(
+    SERVICES.map(async ({name, url}) => {
+      const start = Date.now();
+      const health = await fetch(`${url}/health`, {signal: AbortSignal.timeout(3000)}).catch(() => null);
+      const jobs = await callService(url, '/internal/jobs', {}, {timeoutMs: 3000}).catch(() => null);
+      return {name, ok: Boolean(health?.ok), ms: Date.now() - start, jobs};
+    }),
+  );
+  res.json({data: {at: new Date().toISOString(), services}});
+});
 
 for (const {name, url} of SERVICES) {
   app.use(`/api/${name}`, createProxyMiddleware({target: url, changeOrigin: true}));

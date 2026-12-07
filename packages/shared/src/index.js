@@ -47,6 +47,8 @@ export {
   serviceQuestions,
   askedQuestions,
   needsDetails,
+  dueDays,
+  isOverdue,
   FIXED_QUESTION_IDS,
   checkAnswers,
   validateIntake,
@@ -167,6 +169,17 @@ export {
 export {greenCertNo, hasGreenCert, isDonation, parseGreenRef} from './orders/greenCertificate.js';
 export {TERMS_VERSION, MIN_PASSWORD, toPhone, maskPhone, isUsername, passwordProblem} from './account/rules.js';
 export {deviceName} from './account/devices.js';
+export {
+  STAFF_ROLES,
+  STAFF,
+  ROLES,
+  roleLabel,
+  ACCESS,
+  READ_ONLY_ROLES,
+  NO_TEAM_NOTICES,
+  SEES_ALL_WORK,
+  HANDS_OUT_WORK,
+} from './account/roles.js';
 
 // Notifications: every event, its channels and how it reads on each
 export {
@@ -194,3 +207,4 @@ export * from './data/blackAudit.js';
 export * from './data/blackPro.js';
 export * from './data/blackLedger.js';
 export * from './data/blackDue.js';
+export {KILL_SWITCHES, SWITCH_IDS} from './data/switches.js';

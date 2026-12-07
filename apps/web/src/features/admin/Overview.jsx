@@ -1,6 +1,6 @@
-// Admin overview: for finance and superadmins, headline numbers, 30-day charts and paid orders per product.
+// Admin overview: for finance, superadmins and team leads, headline numbers, 30-day charts and paid orders per product.
 import {Link} from 'react-router-dom';
-import {PRODUCTS, statusLabel} from '@pirento/shared';
+import {PRODUCTS, SEES_ALL_WORK, statusLabel} from '@pirento/shared';
 import {StatsRow} from '../../components/ui/Blocks';
 import {Label} from '../../components/ui/Heading';
 import {useApi} from '../../lib/api/useApi';
@@ -9,9 +9,9 @@ import {ACCESS_OF} from './adminNav';
 import {inr} from '../../lib/format';
 import {MyWork} from './MyWork';
 
-// Finance and superadmins see the whole business; everyone else sees their own work.
+// Finance, superadmins and team leads see the whole business; everyone else sees their own work and sections.
 export function Overview({me}) {
-  return ['finance', 'superadmin'].includes(me.role) ? <BusinessOverview me={me} /> : <MyWork me={me} />;
+  return SEES_ALL_WORK.includes(me.role) ? <BusinessOverview me={me} /> : <MyWork me={me} />;
 }
 
 function BusinessOverview({me}) {

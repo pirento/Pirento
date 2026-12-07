@@ -1,6 +1,7 @@
 // Admin → Partners, Pirento One selling: the settings (TDS, levels, bookings a day), members ranked by last month's
 // sales with their clients and flags, and the year's TDS report for the 194H return.
 import {useEffect, useState} from 'react';
+import {ACCESS} from '@pirento/shared';
 import {Link} from 'react-router-dom';
 import {Button} from '../../components/ui/Button';
 import {Field} from '../../components/ui/Field';
@@ -201,7 +202,7 @@ function TdsReport() {
 
 export function OneAdmin() {
   const {user} = useSession();
-  const finance = ['finance', 'superadmin'].includes(user?.role);
+  const finance = ACCESS.partners.includes(user?.role); // the auditor reads these; the server refuses its changes
   const board = useApi('/orders/staff/one/leaderboard');
   return (
     <div className="space-y-10">

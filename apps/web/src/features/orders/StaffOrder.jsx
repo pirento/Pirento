@@ -1,6 +1,14 @@
 // One order in the staff queue, with its actions.
 import {useState} from 'react';
-import {STAFF_TRANSITIONS, askedQuestions, needsDetails, statusLabel} from '@pirento/shared';
+import {
+  ACCESS,
+  HANDS_OUT_WORK,
+  STAFF_TRANSITIONS,
+  askedQuestions,
+  isOverdue,
+  needsDetails,
+  statusLabel,
+} from '@pirento/shared';
 import {Button} from '../../components/ui/Button';
 import {Field} from '../../components/ui/Field';
 import {Tag} from '../../components/ui/Tag';
@@ -21,6 +29,7 @@ const ACTION = {in_progress: 'Start work', completed: 'Mark completed', cancelle
 export const FILTERS = [
   {label: 'Open', value: ''},
   {label: 'Mine', value: 'mine=1'},
+  {label: 'Overdue', value: 'overdue=1'},
   {label: 'Paid', value: 'paid'},
   {label: 'In progress', value: 'in_progress'},
   {label: 'Unpaid', value: 'pending_payment'},
@@ -83,9 +92,14 @@ export function StaffOrder({order, onChange}) {
             {order.assignee && ` · with ${order.assignee.email}`}
             {order.coupon && ` · ${order.coupon}`}
             {needsDetails(order) && ' · waiting on the customer’s details'}
+            {order.dueAt &&
+              !isOverdue(order) &&
+              ['paid', 'in_progress'].includes(order.status) &&
+              ` · due ${formatDate(order.dueAt)}`}
           </span>
         </span>
         <span className="flex items-center gap-3">
+          {isOverdue(order) && <Tag tone="accent">Overdue since {formatDate(order.dueAt)}</Tag>}
           <Tag tone={order.status === 'paid' ? 'accent' : 'rule'}>{statusLabel(order.status)}</Tag>
           <span className="tabular-nums">{inr(order.amount / 100)}</span>
         </span>
@@ -213,10 +227,10 @@ export function StaffOrder({order, onChange}) {
 
 /** Pill tabs + list, shared by every staff queue. */
 
-/** Who is working this order: take it, hand it back, or (superadmin) give it to someone. */
+/** Who is working this order: take it, hand it back, or (superadmin, team lead) give it to someone who works orders. */
 function Assign({order, busy, onAssign}) {
   const {user} = useSession();
-  const isSuper = user?.role === 'superadmin';
+  const isSuper = HANDS_OUT_WORK.includes(user?.role);
   const team = useApi(isSuper ? '/auth/admin/team' : null);
   const me = {id: user?._id, email: user?.email};
   const mine = order.assignee?.id === me.id;
@@ -240,11 +254,13 @@ function Assign({order, busy, onAssign}) {
             className="rounded-full border border-rule bg-paper px-3 py-1.5"
           >
             <option value="">Nobody</option>
-            {team.data?.map((m) => (
-              <option key={m._id} value={m._id}>
-                {m.email}
-              </option>
-            ))}
+            {team.data
+              ?.filter((m) => ACCESS.orders.includes(m.role) && !m.suspended)
+              .map((m) => (
+                <option key={m._id} value={m._id}>
+                  {m.email}
+                </option>
+              ))}
           </select>
         </>
       ) : (

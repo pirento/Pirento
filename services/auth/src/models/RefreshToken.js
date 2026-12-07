@@ -7,5 +7,10 @@ export const RefreshToken = mongoose.model(
     userId: {type: String, required: true, index: true},
     hash: {type: String, required: true, unique: true},
     expiresAt: {type: Date, required: true, index: {expires: 0}},
+    // One sign-in keeps its sid, device and start through every refresh, so the person can see and end it.
+    sid: {type: String, index: true},
+    device: String,
+    startedAt: Date,
+    lastAt: Date,
   }),
 );

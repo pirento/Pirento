@@ -29,6 +29,8 @@ export const Order = mongoose.model(
       detailsAt: Date,
       status: {type: String, required: true, default: 'pending_payment', index: true},
       paidAt: Date, // when it was paid: the "waiting on you" reminders count from here
+      dueAt: Date, // the team's promise: paidAt + the service's delivery time (dueDays); none for retainers
+      overdueToldAt: Date, // the team was told once that it passed its due date
       timeline: [{_id: false, status: String, note: String, at: {type: Date, default: Date.now}}],
       // The conversation on this order between the customer and the team; status changes stay on the timeline.
       messages: [

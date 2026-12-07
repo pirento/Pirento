@@ -207,9 +207,9 @@ export async function issueMonthlyInvoices(now = new Date()) {
   return made;
 }
 
-/** A credit note for a cancelled paid order: the invoice is marked cancelled with its own CN number. */
-export async function cancelInvoice(order, reason = 'Order cancelled') {
-  const invoice = await Invoice.findOne({orderId: String(order._id), status: 'issued'}, {_id: 1}).lean();
+/** Marks one issued invoice cancelled with its own credit note number (CN/<fy>/00001); null when none is issued. */
+async function creditNote(filter, reason) {
+  const invoice = await Invoice.findOne({...filter, status: 'issued'}, {_id: 1}).lean();
   if (!invoice) return null;
   const fy = financialYear();
   const no = `CN/${fy}/${String(await nextSeq(`credit-${fy}`)).padStart(5, '0')}`;
@@ -218,6 +218,33 @@ export async function cancelInvoice(order, reason = 'Order cancelled') {
     {$set: {status: 'cancelled', creditNote: {no, at: new Date(), reason: reason.slice(0, 200)}}},
     {new: true},
   ).lean();
+}
+
+/** A credit note for a cancelled paid order. */
+export const cancelInvoice = (order, reason = 'Order cancelled') => creditNote({orderId: String(order._id)}, reason);
+
+/**
+ * A credit note for a wallet sale paid back (the wallet's `refund-<ref>`).
+ * shortcut: every refund of a sale today is in full, so it cancels the whole invoice; a partial refund would need a
+ * credit note for its amount.
+ */
+export const creditSaleRefund = (ref) => creditNote({ref}, 'Paid back to the wallet');
+
+/** Sale invoices of the last 90 days whose sale the wallet has since paid back, credit-noted (a missed call). */
+async function sweepSaleRefunds(now) {
+  const open = await Invoice.find(
+    {ref: {$type: 'string'}, status: 'issued', issuedAt: {$gte: new Date(now - 90 * DAY)}},
+    {ref: 1},
+  )
+    .limit(2000)
+    .lean();
+  let made = 0;
+  for (let i = 0; i < open.length; i += 100) {
+    const refs = open.slice(i, i + 100).map((x) => `refund-${x.ref}`);
+    const back = await callService(config.walletUrl, '/internal/refunded', {refs});
+    for (const r of back) if (await creditSaleRefund(r.slice('refund-'.length))) made++;
+  }
+  return made;
 }
 
 /**
@@ -250,7 +277,8 @@ export async function sweepInvoices(now = new Date()) {
   for (const s of sales.filter((x) => !issued.has(x.ref))) {
     if (await issueSaleInvoice(s).catch((err) => console.error('invoice', s.ref, err.message))) made++;
   }
-  return made + (await issueMonthlyInvoices(now).catch((err) => (console.error('monthly invoices', err.message), 0)));
+  made += await issueMonthlyInvoices(now).catch((err) => (console.error('monthly invoices', err.message), 0));
+  return made + (await sweepSaleRefunds(now).catch((err) => (console.error('sale refunds', err.message), 0)));
 }
 
 export function startInvoiceSweep() {

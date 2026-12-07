@@ -320,31 +320,37 @@ export const terms = {
 
 // Each product's own dashboard: the sections in its sidebar, in order (the first is /<slug>/dashboard).
 // Every product shows the one Pirento wallet (same balance everywhere) and links to the one support desk.
+// Every dashboard's sidebar is grouped under headings, like Pirento Black's: the product's own work first, then
+// what it sells, then the account (receipts, the one wallet, the one support desk). `g` tags a run of sections.
+const g = (group, ...items) => items.map((x) => ({...x, group}));
 const SHARED_SECTIONS = [
   {id: 'wallet', label: 'Wallet', icon: 'wallet'},
   {id: 'support', label: 'Support', icon: 'help', support: true},
 ];
-const ORDER_SECTIONS = (orders, services, extra = []) => [
-  {id: 'overview', label: 'Overview', icon: 'overview'},
-  {id: 'orders', label: orders, icon: 'orders'},
-  ...extra,
-  {id: 'receipts', label: 'Receipts', icon: 'receipts'},
-  {id: 'services', label: services, icon: 'services'},
-  ...SHARED_SECTIONS,
-];
+const ACCOUNT = (...own) => g('Account', ...own, ...SHARED_SECTIONS);
+const OVERVIEW = {id: 'overview', label: 'Overview', icon: 'overview'};
+const RECEIPTS = {id: 'receipts', label: 'Receipts', icon: 'receipts'};
 /** Products with a single page of their own. */
-export const SINGLE_PAGE_SECTIONS = [{id: 'overview', label: 'Dashboard', icon: 'overview'}, ...SHARED_SECTIONS];
-const APP_SECTIONS = (...own) => [{id: 'overview', label: 'Overview', icon: 'overview'}, ...own, ...SHARED_SECTIONS];
+export const SINGLE_PAGE_SECTIONS = [
+  ...g('Home', {id: 'overview', label: 'Dashboard', icon: 'overview'}),
+  ...ACCOUNT(),
+];
 const DOCUMENTS = {id: 'documents', label: 'Documents', icon: 'documents'};
 export const productDashboards = {
-  legal: ORDER_SECTIONS('My requests', 'Areas of law', [
-    DOCUMENTS,
-    {id: 'consultations', label: 'Consultations', icon: 'consultations'},
-    {id: 'make', label: 'Make a document', icon: 'make'},
-    {id: 'cases', label: 'Court cases', icon: 'cases'},
-  ]),
-  // Pirento Black is for CAs, advocates and tax professionals: their practice first, then the client's books, returns
-  // and papers they open from a client's card (the ClientBar shows whose), then our team and their account.
+  legal: [
+    ...g('My matters', OVERVIEW, {id: 'orders', label: 'My requests', icon: 'orders'}, DOCUMENTS, {
+      id: 'consultations',
+      label: 'Consultations',
+      icon: 'consultations',
+    }),
+    ...g(
+      'Do it yourself',
+      {id: 'make', label: 'Make a document', icon: 'make'},
+      {id: 'cases', label: 'Court cases', icon: 'cases'},
+    ),
+    ...g('Book', {id: 'services', label: 'Areas of law', icon: 'services'}),
+    ...ACCOUNT(RECEIPTS),
+  ],
   black: [
     {id: 'overview', label: 'Overview', icon: 'overview', group: 'Practice'},
     {id: 'practice', label: 'Clients', icon: 'practice', group: 'Practice'},
@@ -360,80 +366,132 @@ export const productDashboards = {
     {id: 'services', label: 'Book our team', icon: 'services', group: 'Our team'},
     {id: 'orders', label: 'Team orders', icon: 'orders', group: 'Our team'},
     {...DOCUMENTS, label: 'Order files', group: 'Our team'},
-    {id: 'receipts', label: 'Receipts', icon: 'receipts', group: 'Account'},
-    ...SHARED_SECTIONS.map((x) => ({...x, group: 'Account'})),
+    ...ACCOUNT(RECEIPTS),
   ],
-  green: ORDER_SECTIONS('My sponsorships', 'Plantation drives', [
-    {id: 'portfolio', label: 'Portfolio', icon: 'portfolio'},
-    {id: 'market', label: 'Carbon market', icon: 'market'},
-    {id: 'trees', label: 'My trees', icon: 'trees'},
-    {id: 'certificates', label: 'Certificates', icon: 'certificates'},
-    {id: 'monthly', label: 'Monthly trees', icon: 'repeat'},
-    {id: 'events', label: 'Planting days', icon: 'calendar'},
-    {id: 'teams', label: 'Teams', icon: 'team'},
-  ]),
-  giftox: ORDER_SECTIONS('My gift orders', 'Gift boxes', [
-    {id: 'bulk', label: 'Send to many', icon: 'bulk'},
-    {id: 'build', label: 'Build a box', icon: 'build'},
-    {id: 'dates', label: 'Gift dates', icon: 'calendar'},
-    {id: 'business', label: 'For companies', icon: 'company'},
-  ]),
-  intern: APP_SECTIONS(
-    {id: 'programme', label: 'Programme', icon: 'programme'},
-    {id: 'tasks', label: 'Tasks', icon: 'tasks'},
-    {id: 'classes', label: 'Live classes', icon: 'classes'},
-    {id: 'work', label: 'Paid work', icon: 'work'},
-    {id: 'learn', label: 'Learn', icon: 'learn'},
-    {id: 'exams', label: 'Exams', icon: 'exams'},
-    {id: 'certificates', label: 'Certificates', icon: 'certificates'},
-    {id: 'openings', label: 'Openings', icon: 'openings'},
-    {id: 'internships', label: 'Internships', icon: 'internships'},
-    {id: 'progress', label: 'Progress', icon: 'progress'},
-    {id: 'profile', label: 'Profile', icon: 'profile'},
-    {id: 'company', label: 'Company', icon: 'company'},
-    {id: 'college', label: 'College', icon: 'college'},
-  ),
-  vault: APP_SECTIONS(
-    {id: 'records', label: 'Records', icon: 'records'},
-    {id: 'linked', label: 'Linked accounts', icon: 'linked'},
-    {id: 'files', label: 'Documents', icon: 'files'},
-    {id: 'passwords', label: 'Passwords', icon: 'passwords'},
-    {id: 'networth', label: 'Net worth', icon: 'networth'},
-    {id: 'will', label: 'Will', icon: 'will'},
-    {id: 'legacy', label: 'Nominee and legacy', icon: 'legacy'},
-    {id: 'calendar', label: 'Calendar', icon: 'calendar'},
-    {id: 'family', label: 'Family', icon: 'family'},
-    {id: 'plans', label: 'Plans', icon: 'plans'},
-    {id: 'security', label: 'Security', icon: 'security'},
-  ),
+  green: [
+    ...g(
+      'My impact',
+      OVERVIEW,
+      {id: 'portfolio', label: 'Portfolio', icon: 'portfolio'},
+      {id: 'market', label: 'Carbon market', icon: 'market'},
+    ),
+    ...g(
+      'Trees',
+      {id: 'trees', label: 'My trees', icon: 'trees'},
+      {id: 'certificates', label: 'Certificates', icon: 'certificates'},
+      {id: 'monthly', label: 'Monthly trees', icon: 'repeat'},
+      {id: 'events', label: 'Planting days', icon: 'calendar'},
+      {id: 'teams', label: 'Teams', icon: 'team'},
+    ),
+    ...g(
+      'Sponsor',
+      {id: 'orders', label: 'My sponsorships', icon: 'orders'},
+      {id: 'services', label: 'Plantation drives', icon: 'services'},
+    ),
+    ...ACCOUNT(RECEIPTS),
+  ],
+  giftox: [
+    ...g('My gifts', OVERVIEW, {id: 'orders', label: 'My gift orders', icon: 'orders'}),
+    ...g(
+      'Send',
+      {id: 'services', label: 'Gift boxes', icon: 'services'},
+      {id: 'build', label: 'Build a box', icon: 'build'},
+      {id: 'bulk', label: 'Send to many', icon: 'bulk'},
+      {id: 'dates', label: 'Gift dates', icon: 'calendar'},
+      {id: 'business', label: 'For companies', icon: 'company'},
+    ),
+    ...ACCOUNT(RECEIPTS),
+  ],
+  intern: [
+    ...g(
+      'Learn',
+      OVERVIEW,
+      {id: 'learn', label: 'Learn', icon: 'learn'},
+      {id: 'exams', label: 'Exams', icon: 'exams'},
+      {id: 'certificates', label: 'Certificates', icon: 'certificates'},
+      {id: 'progress', label: 'Progress', icon: 'progress'},
+    ),
+    ...g(
+      'Programme',
+      {id: 'programme', label: 'Programme', icon: 'programme'},
+      {id: 'tasks', label: 'Tasks', icon: 'tasks'},
+      {id: 'classes', label: 'Live classes', icon: 'classes'},
+      {id: 'work', label: 'Paid work', icon: 'work'},
+    ),
+    ...g(
+      'Jobs',
+      {id: 'openings', label: 'Openings', icon: 'openings'},
+      {id: 'internships', label: 'Internships', icon: 'internships'},
+      {id: 'profile', label: 'Profile', icon: 'profile'},
+    ),
+    ...g(
+      'Organisations',
+      {id: 'company', label: 'Company', icon: 'company'},
+      {id: 'college', label: 'College', icon: 'college'},
+    ),
+    ...ACCOUNT(),
+  ],
+  vault: [
+    ...g(
+      'My vault',
+      OVERVIEW,
+      {id: 'records', label: 'Records', icon: 'records'},
+      {id: 'files', label: 'Documents', icon: 'files'},
+      {id: 'passwords', label: 'Passwords', icon: 'passwords'},
+      {id: 'linked', label: 'Linked accounts', icon: 'linked'},
+    ),
+    ...g(
+      'Plan ahead',
+      {id: 'networth', label: 'Net worth', icon: 'networth'},
+      {id: 'calendar', label: 'Calendar', icon: 'calendar'},
+      {id: 'will', label: 'Will', icon: 'will'},
+      {id: 'legacy', label: 'Nominee and legacy', icon: 'legacy'},
+      {id: 'family', label: 'Family', icon: 'family'},
+    ),
+    ...ACCOUNT({id: 'security', label: 'Security', icon: 'security'}, {id: 'plans', label: 'Plans', icon: 'plans'}),
+  ],
   ai: [
-    {id: 'overview', label: 'Chat', icon: 'chat'},
-    {id: 'memory', label: 'Memory', icon: 'memory'},
-    {id: 'plans', label: 'Plans', icon: 'plans'},
-    ...SHARED_SECTIONS,
+    ...g('Pirento AI', {id: 'overview', label: 'Chat', icon: 'chat'}, {id: 'memory', label: 'Memory', icon: 'memory'}),
+    ...ACCOUNT({id: 'plans', label: 'Plans', icon: 'plans'}),
   ],
-  one: APP_SECTIONS(
-    {id: 'sell', label: 'Sell', icon: 'sell'},
-    {id: 'referrals', label: 'Referrals', icon: 'referrals'},
-    {id: 'earnings', label: 'Earnings', icon: 'earnings'},
-    {id: 'training', label: 'Training', icon: 'training'},
-    {id: 'plans', label: 'Plans', icon: 'plans'},
-  ),
-  capital: APP_SECTIONS(
-    {id: 'approvals', label: 'Approvals', icon: 'approvals'},
-    {id: 'bills', label: 'Bills', icon: 'bills'},
-    {id: 'p2p', label: 'P2P udhar', icon: 'p2p'},
-    {id: 'shops', label: 'My shops', icon: 'shops'},
-    {id: 'agreement', label: 'Agreement', icon: 'agreement'},
-    {id: 'insurance', label: 'Insurance', icon: 'insurance'},
-    {id: 'autopay', label: 'Bank auto-pay', icon: 'autopay'},
-  ),
-  'bharat-id': APP_SECTIONS(
-    {id: 'apply', label: 'Application', icon: 'apply'},
-    {id: 'sharing', label: 'Sharing', icon: 'sharing'},
-    {id: 'pin', label: 'PIN', icon: 'passwords'},
-    {id: 'safety', label: 'Safety', icon: 'security'},
-  ),
+  one: [
+    ...g(
+      'Sell',
+      OVERVIEW,
+      {id: 'sell', label: 'Sell', icon: 'sell'},
+      {id: 'referrals', label: 'Referrals', icon: 'referrals'},
+      {id: 'earnings', label: 'Earnings', icon: 'earnings'},
+    ),
+    ...g('Grow', {id: 'training', label: 'Training', icon: 'training'}, {id: 'plans', label: 'Plans', icon: 'plans'}),
+    ...ACCOUNT(),
+  ],
+  capital: [
+    ...g(
+      'Udhar',
+      OVERVIEW,
+      {id: 'approvals', label: 'Approvals', icon: 'approvals'},
+      {id: 'bills', label: 'Bills', icon: 'bills'},
+      {id: 'p2p', label: 'P2P udhar', icon: 'p2p'},
+      {id: 'shops', label: 'My shops', icon: 'shops'},
+    ),
+    ...g(
+      'Terms and cover',
+      {id: 'agreement', label: 'Agreement', icon: 'agreement'},
+      {id: 'insurance', label: 'Insurance', icon: 'insurance'},
+      {id: 'autopay', label: 'Bank auto-pay', icon: 'autopay'},
+    ),
+    ...ACCOUNT(),
+  ],
+  'bharat-id': [
+    ...g(
+      'My ID',
+      OVERVIEW,
+      {id: 'apply', label: 'Application', icon: 'apply'},
+      {id: 'sharing', label: 'Sharing', icon: 'sharing'},
+    ),
+    ...g('Security', {id: 'pin', label: 'PIN', icon: 'passwords'}, {id: 'safety', label: 'Safety', icon: 'security'}),
+    ...ACCOUNT(),
+  ],
 };
 
 // The app products' dashboards (Intern, Vault, One, Bharat ID): headings and the words on each section.
@@ -2099,6 +2157,21 @@ export const noticesCopy = {
   history: 'Everything we sent you',
   empty: 'Nothing yet.',
   more: 'Show older',
+  browser: {
+    label: 'This device',
+    push: 'Browser notifications',
+    states: {
+      on: 'On: this browser shows a short alert when a new notice lands in your bell.',
+      available: 'Off. Turn on to get a short alert on this browser when a new notice lands in your bell.',
+      denied: 'Blocked in this browser’s settings. Allow notifications for Pirento there, then come back.',
+      off: 'Not available yet: our team has not switched browser notifications on.',
+      unsupported:
+        'This browser cannot show Pirento’s notifications. Install Pirento as an app, or use another browser.',
+    },
+    denied: 'Notifications are blocked for Pirento in this browser’s settings.',
+    install: 'Install Pirento as an app',
+    note: 'The alert only says a notice arrived; what it says stays in your bell, so nothing private passes through the browser’s push service.',
+  },
 };
 
 // Pirento on WhatsApp (features/notices/WhatsAppPanel.jsx). The menu itself is WA_MENU (shared).
@@ -2519,8 +2592,14 @@ export const blackPro = {
     council: 'State Bar Council',
     pan: 'Your PAN',
     mobile: 'Mobile',
+    cert: 'Registration certificate',
+    certHelp:
+      'Your ICAI membership or certificate of practice, Bar Council enrolment, or GST practitioner certificate. PDF, JPG or PNG, up to 5 MB. Only our team sees it.',
+    certHave: (name) => `${name} is with our team. Choose a file only to replace it.`,
+    certNeeded: 'Add your registration certificate.',
+    certTypes: 'The certificate must be a PDF, JPG or PNG of up to 5 MB.',
     send: 'Send for checking',
-    sent: 'Sent. Our team checks your registration and tells you.',
+    sent: 'Sent. Our team checks your registration and certificate and tells you.',
     status: {
       requested: 'Our team is checking your registration.',
       rejected: 'Not approved',
@@ -2605,7 +2684,7 @@ export const blackPro = {
     lines: 'Work on this bill',
     held: 'A bill is unpaid. Add money to your wallet and pay it to go on working for clients.',
     wallet: 'Add money to your wallet',
-    notPro: 'Billing is for professionals working for clients. Your own work is paid as you go.',
+    notPro: 'Billing opens once our team approves your registration.',
   },
   autopay: {
     title: 'Bank auto-pay',
@@ -3213,6 +3292,18 @@ export const hub = {
     empty: 'No invoices for plans or purchases yet. They appear when you buy a plan, a place or carbon credits.',
     back: 'Receipts',
   },
+  spending: {
+    label: 'Spending',
+    heading: 'What you spent, / month by month.',
+    year: 'Financial year',
+    byMonth: 'By month',
+    byProduct: 'By product',
+    total: 'Total for the year',
+    none: 'No invoices in this financial year.',
+    csv: 'Download the year (CSV)',
+    print: 'Print every invoice',
+    note: 'Counted from your invoices, cancelled ones left out. Amounts include GST.',
+  },
   subscriptions: {
     title: 'Subscriptions',
     label: 'Plans',
@@ -3225,6 +3316,15 @@ export const hub = {
 /** The one support desk. `?product=<slug>` (and `&order=<no>`) say where someone came from. */
 export const support = {
   title: 'Support',
+  // Asked once a request is closed; only the team reads the answer.
+  rating: {
+    ask: 'How did we do?',
+    note: 'Only our team reads this. It helps us answer better.',
+    comment: 'Anything to add',
+    send: 'Send rating',
+    thanks: (stars) => `You rated this ${stars} out of 5. Thank you.`,
+    team: (stars) => `Customer rated ${stars} out of 5`,
+  },
   heading: 'How can / we help?',
   intro: 'One desk for every Pirento product, your account and your wallet. A person on our team replies.',
   about: 'Related product',
@@ -3282,6 +3382,26 @@ export const support = {
 
 // The ecosystem dashboard: quick actions and the first things worth doing.
 export const dashboard = {
+  // Pirento AI's weekly note on the overview: the latest one, or how to switch it on.
+  week: {
+    label: 'Your week',
+    off: 'Every Sunday Pirento AI can write you one note on your week across Pirento: bills due, orders moving, what to do next.',
+    on: 'Your first note comes on Sunday.',
+    turnOn: 'Switch it on',
+    more: 'Settings',
+  },
+  security: {
+    sessions: 'Signed in now',
+    thisOne: 'This browser',
+    since: (d) => `Signed in ${d}`,
+    end: 'Sign out',
+    history: 'Last sign-ins',
+    noHistory: 'Sign-ins are listed from now on.',
+    notYou: 'Not you? Sign out of every device below, then change your password.',
+    export: 'Download all my data',
+    exportNote:
+      'One JSON file with what every Pirento product keeps about you. Pirento Vault stays apart: it opens with your PIN.',
+  },
   actions: [
     {label: 'Browse legal services', to: '/legal/services'},
     {label: 'Apply for Bharat ID', to: '/bharat-id/dashboard'},
@@ -3545,5 +3665,259 @@ export const giftoxCopy = {
     sendMockup: 'Send the mockup for approval',
     mockupNote: 'Add the mockup to this order’s documents first.',
     takeOff: 'Take off',
+  },
+};
+
+/** Words for the product homes' own sections (features/<product>/home/); every number on them comes from shared data. */
+export const productHome = {
+  // Each home's section headings in its own words (Legal keeps legalHome.titles), so no two sites read alike.
+  titles: {
+    black: {
+      features: 'Your practice, / one workspace.',
+      who: 'Built for those / who sign and file.',
+      how: 'From approval / to first client.',
+      faq: 'What professionals / ask first.',
+      related: 'Alongside / your practice.',
+    },
+    green: {
+      features: 'Trees and credits, / side by side.',
+      who: 'For anyone / who plants.',
+      how: 'From wallet / to forest.',
+      faq: 'Before you / trade or plant.',
+      related: 'Plant, then / keep going.',
+    },
+    intern: {
+      features: 'Learn, prove, / then work.',
+      who: 'Wherever you / are starting from.',
+      how: 'From track / to certificate.',
+      faq: 'Asked by / every intern.',
+      related: 'Once you / are working.',
+    },
+    ai: {
+      features: 'What it does / for you.',
+      who: 'For when you / are not sure.',
+      how: 'Ask, then / act.',
+      faq: 'Before you / ask it.',
+      related: 'Where it / helps most.',
+    },
+    vault: {
+      features: 'Locked away, / still yours.',
+      who: 'For the people / who count on you.',
+      how: 'Set it up / once.',
+      faq: 'What people ask / about trust.',
+      related: 'Keep going / with your ID.',
+    },
+    one: {
+      features: 'Sell all of / Pirento.',
+      who: 'For people / others trust.',
+      faq: 'About the / money.',
+      related: 'What you / will be selling.',
+    },
+    capital: {
+      features: 'Udhar, / written down.',
+      who: 'Both sides / of the counter.',
+      how: 'One entry / at a time.',
+      faq: 'Before you / take udhar.',
+      related: 'Built on / your Bharat ID.',
+    },
+    'bharat-id': {
+      features: 'One ID, / every check.',
+      who: 'For everyone / you deal with.',
+      how: 'From form / to card.',
+      faq: 'Questions / about trust.',
+      related: 'What it / opens for you.',
+    },
+    giftox: {
+      features: 'Gifts, / done right.',
+      who: 'For every / occasion.',
+      how: 'From box / to door.',
+      faq: 'Before you / send.',
+      related: 'Make it / a bigger gift.',
+    },
+  },
+  blackDue: {
+    label: 'Coming up',
+    title: 'Your clients’ dates, / at a glance.',
+    intro:
+      'GST, TDS and income tax dates in the next 90 days. Black also lists each client’s own returns on their card.',
+    qrmp: 'Quarterly (QRMP) filers file GSTR-1 by the 13th and GSTR-3B by the 22nd or 24th after the quarter.',
+    checked: (d) => `Dates last checked on ${d}.`,
+  },
+  capitalApproval: {
+    label: 'Approving udhar',
+    title: 'How much, / how you approve.',
+    intro:
+      'Slide to an amount to see how it is approved and signed. These are the team’s default amounts; they may change them.',
+    amount: 'Amount',
+    approve: 'You approve the entry with',
+    pin: 'Your Bharat ID PIN and birth date',
+    otp: 'An Aadhaar OTP on Digio',
+    bill: 'A bill or P2P udhar of this size is signed with',
+    billPin: 'Your Bharat ID PIN',
+    billEsign: 'Aadhaar eSign on an e-stamp',
+    fee: 'Fee when it is settled',
+    feeNote: 'Paid by the side that receives the money.',
+    basic: (v) => `A Basic Bharat ID stops at ${v} in all; the video KYC lifts it.`,
+    device: 'The first approval from a new browser always asks for the Aadhaar OTP.',
+  },
+  internTracks: {
+    label: 'Tracks',
+    title: 'Pick a track, / take its exam.',
+    intro: 'Read its lessons, then take the exam for a certificate anyone can check.',
+    minutes: 'Minutes',
+    questions: 'Questions',
+    pass: 'To pass',
+    retry: 'Try again after',
+    hours: (h) => `${h} hours`,
+    start: 'Start this track',
+  },
+  oneMaths: {
+    label: 'Work it out',
+    title: 'What one sale / could earn.',
+    intro: 'Your plan’s rate for that line, on what your client pays. Before any TDS; no income is guaranteed.',
+    plan: 'Plan',
+    line: 'What they buy',
+    amount: 'They pay (₹)',
+    earn: 'You would earn',
+    rate: (p) => `${p}% on this line`,
+    noPlans: 'Plans show here once our team has made them.',
+  },
+  greenMore: {
+    label: 'More ways to plant',
+    title: 'Beyond / one tree.',
+    items: [
+      {title: 'Every month', body: 'A few trees each month, paid from your wallet; stop when you like.'},
+      {
+        title: 'Planting days',
+        body: 'Book a seat and plant with our team on the ground; we remind you the day before.',
+      },
+      {title: 'Teams', body: 'Plant together with a join code. The team page shows totals only, never who paid.'},
+      {
+        title: 'For someone else',
+        body: 'Name who the trees are for; they get their own page by text, without the price.',
+      },
+      {title: 'Checked at 6 and 12 months', body: 'Our team writes survival checks with a photo, shown on each drive.'},
+      {title: 'A certificate anyone can check', body: 'Every planted order has a PG or PF number to check on Verify.'},
+    ],
+    map: 'See the map',
+    verify: 'Check a certificate',
+  },
+  aiTools: {
+    label: 'Tools',
+    title: 'Ready-made, / in each product.',
+    intro: 'A few fields in, one job done, inside the product it belongs to.',
+    ecosystem: 'Pirento',
+  },
+  vaultFree: {
+    label: 'Free to start',
+    title: 'What you get / for nothing.',
+    items: [
+      {key: 'nominees', label: 'nominees who receive what you leave them'},
+      {key: 'trusted', label: 'trusted contact who can say you are well'},
+      {key: 'family', label: 'family members who read what you share'},
+    ],
+    files: (l) => `${l.totalMb} MB for files, up to ${l.fileMb} MB each`,
+    plans: 'A Vault plan, bought from your wallet, raises the room, the nominees and the family members.',
+  },
+  idSafety: {
+    label: 'Safety',
+    more: [
+      {
+        title: 'Sharing that ends',
+        body: 'Allow a business for 30, 90 or 365 days; we remind you 7 days before it ends.',
+      },
+      {title: 'A card that checks itself', body: 'The QR on your card is signed, so it can be checked even offline.'},
+      {title: 'This was not me', body: 'Every check shows in your bell; one tap opens a ticket if it was not you.'},
+    ],
+  },
+  giftoxCompanies: {
+    label: 'For companies',
+    title: 'Your logo, / your whole team.',
+    intro: 'Branded boxes go out only once you approve the mockup.',
+    points: (g) => [
+      `Up to ${g.maxRecipients} people from one sheet, each parcel tracked on its own`,
+      'A quote for a large order, asked from your dashboard',
+      'The financial year’s gifts as one CSV for your accounts',
+      'Trees planted with a gift, with a Pirento Foundation certificate',
+    ],
+  },
+  vault: {
+    keep: {
+      label: 'What you can keep',
+      title: 'Every record, / in one place.',
+      intro: 'Each kind asks its own few details; the secret ones are sealed before they are saved.',
+    },
+    quiet: {
+      label: 'If you go quiet',
+      title: 'Nothing moves / without a person.',
+      intro: 'Your nominee gets nothing until our team has called them and checked the death certificate.',
+      steps: [
+        {
+          months: (l) => `Months 1–${l.quietMonths}`,
+          title: 'Quiet',
+          body: 'Signing in to Pirento counts as a sign of life and starts the clock again.',
+        },
+        {
+          months: (l) => `Months ${l.reminderMonths.join(', ')}`,
+          title: 'Reminders',
+          body: 'An email and a text each month with an “I am here” link; your trusted contacts get one too.',
+        },
+        {
+          months: (l) => `After month ${l.callAfterMonths}`,
+          title: 'A call',
+          body: 'Our team calls your nominee and emergency contact, and checks the death certificate.',
+        },
+        {
+          months: () => 'Then',
+          title: 'Release',
+          body: 'Each nominee gets their own link and code, and sees only what you left them.',
+        },
+      ],
+    },
+  },
+  capital: {
+    label: 'Risk stages',
+    title: 'Five stages, / one score.',
+    intro:
+      'Your Pirento credit score runs from 300 to 900. Its stage sets where your udhar limit starts; paying on time raises it.',
+    score: 'Score from',
+    limit: 'Starting limit',
+    none: 'No udhar',
+    note: 'Starting limits as the team has them by default; they may change them. An unpaid default is always stage 5.',
+  },
+  one: {
+    label: 'What you earn on',
+    title: 'Every product, / one link.',
+    intro: 'A share of what your clients pay, at your plan’s rate for each line.',
+    lock: (days) => `A client stays yours for ${days} days from the first link they open.`,
+    none: 'Pirento Capital pays no commission, under RBI’s digital lending rules.',
+  },
+  black: {
+    label: 'Documents you can make',
+    title: 'Drafted with you, / in the usual form.',
+    intro:
+      'Pick one, answer its questions step by step, and Pirento AI writes the body. E-stamp and Aadhaar eSign through Digio.',
+    count: (n) => `${n} ${n === 1 ? 'document' : 'documents'}`,
+    open: 'Open the studio',
+  },
+  giftox: {
+    label: 'Ways to send',
+    title: 'One gift / or five hundred.',
+    ways: [
+      {title: 'One gift', body: (g) => `To one address, with a card of up to ${g.messageChars} characters.`},
+      {
+        title: 'Many at once',
+        body: (g) => `Up to ${g.maxRecipients} people from one sheet; those without an address get their own link.`,
+      },
+      {
+        title: 'Build a box',
+        body: (g) => `Put ${g.customMin} to ${g.customMax} of our items together in a box of your own.`,
+      },
+      {
+        title: 'On the day',
+        body: (g) =>
+          `Pick a day ${g.leadDays} to ${g.maxAheadDays} days ahead, and save dates to be reminded ${g.remindBefore} days before.`,
+      },
+    ],
   },
 };

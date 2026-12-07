@@ -60,9 +60,11 @@ export function Users({me, id}) {
         error={users.error}
         rows={users.data?.users}
         empty="No account matches."
+        csvName="pirento-accounts.csv"
         columns={[
           {
             label: 'Account',
+            csv: (u) => `${u.email} ${u.name ?? ''}`.trim(),
             cell: (u) => (
               <Link to={`/admin/users/${u._id}`} className="block hover:underline">
                 <span className="block font-medium">{u.email}</span>

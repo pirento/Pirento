@@ -27,6 +27,7 @@ const schema = new mongoose.Schema(
     summary: {type: Object}, // totals filed: never the whole return
     price: Number,
     charged: Boolean,
+    tries: {type: Number, default: 0}, // tries to submit; each one moves money under its own refs
     ack: String, // the ITR acknowledgement number or the GST ARN
     reason: String,
     filedAt: Date,

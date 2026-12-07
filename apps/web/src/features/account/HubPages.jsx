@@ -9,11 +9,13 @@ import {ReceiptList} from '../orders/ReceiptList';
 import {useApi} from '../../lib/api/useApi';
 import {usePageMotion} from '../../lib/motion';
 import {usePageMeta} from '../../lib/page';
-import {getProduct} from '@pirento/shared';
+import {financialYear, getProduct} from '@pirento/shared';
 import {hub} from '../../data/site';
 import {formatDate, inr} from '../../lib/format';
 import {paymentHistory} from './payments';
-import {FileText} from 'lucide-react';
+import {Download, FileText, Printer} from 'lucide-react';
+import {authFetch} from '../../lib/api/client';
+import {chip} from '../../components/ui/chip';
 import {Link} from 'react-router-dom';
 
 function HubPage({title, children}) {
@@ -123,7 +125,103 @@ export function AllReceipts() {
           ))}
         </ul>
       </DashSection>
+      <Spending />
     </HubPage>
+  );
+}
+
+const MONTHS = ['Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar'];
+// The month of the financial year (0 = April) an invoice falls in, by India's calendar.
+const fyMonth = (at) => (new Date(new Date(at).getTime() + 330 * 60_000).getUTCMonth() + 9) % 12;
+
+/** A financial year of invoices summed by month and by product, with the year as CSV or printed together. */
+function Spending() {
+  const now = financialYear();
+  const years = [0, 1, 2].map((back) => {
+    const y = Number(now.slice(0, 2)) - back;
+    return `${y}-${String(y + 1).padStart(2, '0')}`;
+  });
+  const [fy, setFy] = useState(now);
+  const [error, setError] = useState('');
+  const {data} = useApi(`/orders/invoices/mine/year?fy=${fy}`);
+  const live = data?.filter((i) => i.status !== 'cancelled') ?? [];
+  const months = MONTHS.map(() => 0);
+  const products = {};
+  for (const i of live) {
+    months[fyMonth(i.issuedAt)] += i.amounts.total;
+    products[i.product] = (products[i.product] ?? 0) + i.amounts.total;
+  }
+  const total = months.reduce((a, b) => a + b, 0);
+  const top = Math.max(...months, 1);
+  const csv = async () => {
+    setError('');
+    const res = await authFetch(`/api/orders/invoices/mine/year.csv?fy=${fy}`);
+    if (!res.ok) return setError('The file could not be loaded. Try again.');
+    const url = URL.createObjectURL(await res.blob());
+    Object.assign(document.createElement('a'), {href: url, download: `pirento-invoices-${fy}.csv`}).click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  };
+  return (
+    <DashSection n={3} id="spending" label={hub.spending.label} title={hub.spending.heading}>
+      <div role="group" aria-label={hub.spending.year} className="flex flex-wrap gap-2">
+        {years.map((y) => (
+          <button key={y} type="button" aria-pressed={y === fy} onClick={() => setFy(y)} className={chip(y === fy)}>
+            FY 20{y}
+          </button>
+        ))}
+      </div>
+      {data && live.length === 0 && <p className="mt-6 text-muted">{hub.spending.none}</p>}
+      {live.length > 0 && (
+        <div className="mt-8 grid gap-10 lg:grid-cols-2">
+          <div>
+            <p className="eyebrow">{hub.spending.byMonth}</p>
+            <ul className="mt-4 space-y-2">
+              {MONTHS.map((m, k) => (
+                <li key={m} className="grid grid-cols-[2.5rem_1fr_auto] items-center gap-3 text-sm">
+                  <span className="text-muted">{m}</span>
+                  <span className="h-2 rounded-full bg-stone">
+                    <span className="block h-2 rounded-full bg-ink" style={{width: `${(months[k] / top) * 100}%`}} />
+                  </span>
+                  <span className="tabular-nums">{inr(months[k] / 100)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <p className="eyebrow">{hub.spending.byProduct}</p>
+            <ul className="mt-4 border-t border-rule">
+              {Object.entries(products)
+                .sort((a, b) => b[1] - a[1])
+                .map(([slug, paise]) => (
+                  <li key={slug} className="flex justify-between gap-4 border-b border-rule py-3 text-sm">
+                    <span>{getProduct(slug)?.name ?? slug}</span>
+                    <span className="tabular-nums">{inr(paise / 100)}</span>
+                  </li>
+                ))}
+              <li className="flex justify-between gap-4 py-3 font-medium">
+                <span>{hub.spending.total}</span>
+                <span className="tabular-nums">{inr(total / 100)}</span>
+              </li>
+            </ul>
+            <p className="mt-2 text-xs text-muted">{hub.spending.note}</p>
+          </div>
+        </div>
+      )}
+      {data?.length > 0 && (
+        <div className="mt-8 flex flex-wrap items-center gap-5 text-sm">
+          <button type="button" onClick={csv} className="inline-flex items-center gap-1.5 underline underline-offset-4">
+            <Download aria-hidden className="size-4" /> {hub.spending.csv}
+          </button>
+          <Link
+            to={`/invoices/print?fy=${fy}`}
+            className="inline-flex items-center gap-1.5 underline underline-offset-4"
+          >
+            <Printer aria-hidden className="size-4" /> {hub.spending.print}
+          </Link>
+          {error && <span role="alert">⚠ {error}</span>}
+        </div>
+      )}
+    </DashSection>
   );
 }
 

@@ -39,6 +39,7 @@ const LEGAL_BASE = [
     label: 'Which state are you based in?',
     help: 'Filings are routed to the right jurisdiction.',
     options: INDIAN_STATES,
+    fromId: 'address.state',
   },
   {
     id: 'urgency',

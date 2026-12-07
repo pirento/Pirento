@@ -239,7 +239,8 @@ function QuestionsForm({service, onSaved, n}) {
   );
 }
 
-export function ServiceEditor({slug}) {
+/** One service: its details, packages, page and questions; a content editor (`pageOnly`) gets the page alone. */
+export function ServiceEditor({slug, pageOnly = false}) {
   const [params] = useSearchParams();
   const {reload} = useCatalogEdits();
   const service = useService(slug);
@@ -275,7 +276,7 @@ export function ServiceEditor({slug}) {
           </p>
         )}
       </div>
-      {(creating || service.custom) && (
+      {(creating || service.custom) && !pageOnly && (
         <section>
           <Label n={1}>The service</Label>
           <div className="mt-6">
@@ -292,6 +293,8 @@ export function ServiceEditor({slug}) {
         <p className="text-sm text-muted">
           Once it is added, set its packages, its page and the questions it asks before and after payment here.
         </p>
+      ) : pageOnly ? (
+        <PageForm service={service} n={1} />
       ) : (
         <>
           <PackagesForm service={service} onSaved={reload} n={service.custom ? 2 : 1} />

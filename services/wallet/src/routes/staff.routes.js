@@ -2,7 +2,18 @@
 import {Router} from 'express';
 import crypto from 'node:crypto';
 import {z} from 'zod';
-import {ACCESS, audit, badInput, conflict, notFound, requireAuth, requireRole, validate} from '@pirento/shared/server';
+import {
+  ACCESS,
+  audit,
+  badInput,
+  conflict,
+  isStopped,
+  notFound,
+  requireAuth,
+  requireRole,
+  validate,
+} from '@pirento/shared/server';
+import {config} from '../config.js';
 import {query} from '../lib/db.js';
 import {balanceOf, move} from '../lib/move.js';
 import {toPaise} from '../lib/money.js';
@@ -20,10 +31,17 @@ staffRoutes.use('/staff', requireAuth, requireRole(...ACCESS.payments, 'support'
 /** Latest movements, optionally only credits or debits, plus the totals held. */
 staffRoutes.get('/staff/transactions', requireRole(...ACCESS.payments), async (req, res) => {
   const type = ['credit', 'debit'].includes(req.query.type) ? req.query.type : null;
+  // ?before=<id>: the next older page (ids only grow, so they keep the order of the ledger).
+  const before = /^\d{1,18}$/.test(String(req.query.before ?? '')) ? req.query.before : null;
+  const where = [];
+  const args = [];
+  if (type) where.push(`type = $${args.push(type)}`);
+  if (before) where.push(`id < $${args.push(before)}`);
   const [rows, held] = await Promise.all([
     query(
-      `SELECT ${TX_COLUMNS} FROM transactions ${type ? 'WHERE type = $1' : ''} ORDER BY created_at DESC, id DESC LIMIT 200`,
-      type ? [type] : [],
+      `SELECT ${TX_COLUMNS} FROM transactions ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+       ORDER BY id DESC LIMIT 200`,
+      args,
     ),
     query('SELECT COALESCE(SUM(balance), 0) AS total, COUNT(*) AS wallets FROM wallets'),
   ]);
@@ -45,7 +63,10 @@ staffRoutes.get('/staff/user/:userId', async (req, res) => {
 
 const finance = requireRole(...ACCESS.payments);
 
-/** A manual credit or debit with a reason, e.g. a goodwill credit or a correction. */
+/**
+ * A manual credit or debit with a reason, e.g. a goodwill credit or a correction. The form sends a `key` made once,
+ * so a double click moves money once (ref `adj-<key>`). Above the solo limit it waits for a second person.
+ */
 staffRoutes.post(
   '/staff/adjust',
   finance,
@@ -55,14 +76,84 @@ staffRoutes.post(
       type: z.enum(['credit', 'debit']),
       amount: z.number().positive().max(100000),
       reason: z.string().trim().min(3, 'Give a reason').max(120),
+      key: z.uuid(),
     }),
   ),
   async (req, res) => {
-    const {userId, type, amount, reason} = req.body;
+    const {userId, type, amount, reason, key} = req.body;
     const paise = toPaise(amount);
-    const wallet = await move(userId, type, paise, `Adjustment: ${reason}`, `adj-${crypto.randomUUID()}`);
+    if (amount > config.adjustSoloRupees) {
+      const id = crypto.randomBytes(12).toString('hex');
+      await query(
+        `INSERT INTO adjustments (id, key, user_id, type, amount, reason, by_id, by_email)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (key) DO NOTHING`,
+        [id, key, userId, type, paise, reason, req.user.sub, req.user.email],
+      );
+      audit(req, `wallet.${type}.asked`, userId, `₹${amount} · ${reason}`);
+      return res.status(202).json({data: {pending: true, limit: config.adjustSoloRupees}});
+    }
+    const wallet = await move(userId, type, paise, `Adjustment: ${reason}`, `adj-${key}`);
     audit(req, `wallet.${type}`, userId, `₹${amount} · ${reason}`);
     res.json({data: {balance: wallet.balance}});
+  },
+);
+
+const adjustment = (r) => ({
+  id: r.id,
+  userId: r.user_id,
+  type: r.type,
+  amount: Number(r.amount),
+  reason: r.reason,
+  by: r.by_email,
+  byId: r.by_id,
+  status: r.status,
+  decidedBy: r.decided_by,
+  note: r.note,
+  createdAt: r.created_at,
+  decidedAt: r.decided_at,
+});
+
+/** Adjustments waiting for a second person (or decided ones, ?status=done|rejected|failed). */
+staffRoutes.get('/staff/adjustments', finance, async (req, res) => {
+  const status = ['pending', 'done', 'rejected', 'failed'].includes(req.query.status) ? req.query.status : 'pending';
+  const r = await query('SELECT * FROM adjustments WHERE status = $1 ORDER BY created_at DESC LIMIT 200', [status]);
+  res.json({data: {limit: config.adjustSoloRupees, items: r.rows.map(adjustment)}});
+});
+
+/** The second person approves or turns down; never the one who asked. Claimed once, then the money moves once. */
+staffRoutes.patch(
+  '/staff/adjustments/:id',
+  finance,
+  validate(z.object({decision: z.enum(['approve', 'reject'])})),
+  async (req, res) => {
+    const approve = req.body.decision === 'approve';
+    const r = await query(
+      `UPDATE adjustments SET status = $3, decided_by = $4, decided_at = now()
+       WHERE id = $1 AND status = 'pending' AND by_id <> $2 RETURNING *`,
+      [String(req.params.id), req.user.sub, approve ? 'done' : 'rejected', req.user.email],
+    );
+    const row = r.rows[0];
+    if (!row) {
+      const mine = await query('SELECT by_id FROM adjustments WHERE id = $1', [String(req.params.id)]);
+      if (mine.rows[0]?.by_id === req.user.sub)
+        throw conflict('SAME_PERSON', 'Someone else must approve your adjustment');
+      throw notFound('No adjustment waiting here');
+    }
+    if (approve) {
+      try {
+        await move(row.user_id, row.type, Number(row.amount), `Adjustment: ${row.reason}`, `adj-${row.key}`);
+      } catch (err) {
+        await query(`UPDATE adjustments SET status = 'failed', note = $2 WHERE id = $1`, [row.id, err.message]);
+        throw conflict('ADJUST_FAILED', err.message);
+      }
+    }
+    audit(
+      req,
+      `wallet.adjust.${approve ? 'approved' : 'rejected'}`,
+      row.user_id,
+      `₹${Number(row.amount) / 100} · ${row.by_email}`,
+    );
+    res.json({data: adjustment({...row, status: approve ? 'done' : 'rejected'})});
   },
 );
 
@@ -119,6 +210,7 @@ staffRoutes.get('/staff/payouts/config', finance, (_req, res) => res.json({data:
 staffRoutes.post('/staff/withdrawals/:id/payout', finance, async (req, res) => {
   const cfg = payoutConfig();
   if (!cfg) throw badInput('Payouts through the API are not set up; send it by hand and note the UTR');
+  if (await isStopped('wallet-payouts')) throw conflict('STOPPED', 'Payouts are stopped in admin → System');
   if (!isWithdrawalId(req.params.id)) throw notFound('Withdrawal not found');
   const w = withdrawal(
     (

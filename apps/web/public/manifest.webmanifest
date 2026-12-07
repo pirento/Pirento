@@ -1,0 +1,15 @@
+{
+  "name": "Pirento Ecosystem",
+  "short_name": "Pirento",
+  "description": "One account, one wallet and one identity across ten Pirento products.",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    {"src": "/brand/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "/brand/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "/brand/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

@@ -7,6 +7,7 @@ import {Button} from '../../components/ui/Button';
 import {Field} from '../../components/ui/Field';
 import {green} from '../../data/site';
 import {api} from '../../lib/api/client';
+import {Link} from 'react-router-dom';
 import {useApi} from '../../lib/api/useApi';
 import {formatDate} from '../../lib/format';
 import {PriceChart} from '../green/PriceChart';
@@ -179,6 +180,27 @@ export function GreenMarketAdmin({drives}) {
         </div>
       </div>
       <div>
+        {m.big?.length > 0 && (
+          <div className="mb-8">
+            <p className="eyebrow">Large trades, last 7 days (from {rupees(m.bigFrom)})</p>
+            <ul className="mt-4 border-t border-rule">
+              {m.big.map((t) => (
+                <li
+                  key={t._id}
+                  className="flex flex-wrap items-center justify-between gap-3 border-b border-rule py-3 text-sm"
+                >
+                  <span>
+                    <span className="font-medium capitalize">{t.side}</span> · {credits(t.units)} credits ·{' '}
+                    {rupees(t.amount)} · {t.status}
+                  </span>
+                  <Link to={`/admin/users/${t.userId}`} className="text-muted hover:underline">
+                    Open account · {formatDate(t.createdAt)}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <p className="eyebrow">
           Latest trades{m.owed > 0 && ` · ${m.owed} sale${m.owed === 1 ? '' : 's'} still paying out`}
         </p>

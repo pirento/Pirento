@@ -877,6 +877,20 @@ export const NOTICE_EVENTS = [
     sample: {brand: 'Pirento admin', label: 'Order #100231', big: 'New order', note: 'GST registration · ₹999.'},
   },
   {
+    id: 'staff.order-overdue',
+    product: 'admin',
+    title: 'An order passed its due date',
+    channels: bell,
+    staff: true,
+    area: 'orders',
+    sample: {
+      brand: 'Pirento admin',
+      label: 'Order #100231',
+      big: 'Past its due date',
+      note: 'GST registration was due 3 Jun.',
+    },
+  },
+  {
     id: 'staff.ticket-new',
     product: 'admin',
     title: 'New support ticket',
@@ -1110,6 +1124,20 @@ export const NOTICE_EVENTS = [
       label: 'Yesterday',
       big: '₹48,200 · 37 orders',
       note: '12 tickets open, 1 refund waiting.',
+    },
+  },
+  {
+    id: 'staff.finance-daily',
+    product: 'admin',
+    title: 'Finance report each morning',
+    channels: {dashboard: false, email: true, sms: false, whatsapp: false},
+    staff: true,
+    area: 'payments',
+    sample: {
+      brand: 'Pirento admin',
+      label: 'Invoiced yesterday',
+      big: '₹48,200 · 41 invoices',
+      note: 'GST ₹7,352. 1 credit note, ₹1,180. 2 refunds waiting.',
     },
   },
   {

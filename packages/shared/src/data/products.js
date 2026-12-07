@@ -3,6 +3,8 @@
 // that are not true.
 import {PRODUCT_COLOURS, textOn} from './brand.js';
 import {PRODUCT_DETAILS} from './productDetails.js';
+import {LOCK_DAYS, SALE_HOLD_DAYS} from './one.js';
+import {GIFTOX} from './giftox.js';
 
 // Pirento One and Vault open only once the person's Bharat ID is issued (enforced by those services).
 const bharatIdFirst = (name) => ({
@@ -90,6 +92,18 @@ const SITE = {
       {
         q: 'Are drafts ready to use as they are?',
         a: 'No. Pirento AI drafts from the answers you give; you check every document and figure before you rely on it.',
+      },
+      {
+        q: 'How am I billed?',
+        a: 'Work for your clients adds up through the day. The next day one bill is taken from your wallet, or from your bank through auto-pay; you can also pay it at once under Billing.',
+      },
+      {
+        q: 'Can I bring in my Tally, Zoho, Vyapar or Busy data?',
+        a: 'Yes: import a sales or purchase register as a CSV and each row becomes a record to check. Live connections to that software are Expected.',
+      },
+      {
+        q: 'How does someone check a document I made?',
+        a: 'Every finished paper carries a code like PB-XXXX-XXXX. Anyone can enter it on the Verify page and compare their copy.',
       },
     ],
   },
@@ -285,6 +299,26 @@ const SITE = {
         q: 'Can I see my clients’ details?',
         a: 'No. You see the order and its status, never their contact details or answers.',
       },
+      {
+        q: 'How long does a client stay mine?',
+        a: `${LOCK_DAYS} days from the first link they open, order or booking you make for them. Your own link never counts for you.`,
+      },
+      {
+        q: 'Does every product pay commission?',
+        a: 'Every line in your plan does, except Pirento Capital: it pays none under RBI’s digital lending rules.',
+      },
+      {
+        q: 'When is a wallet purchase paid out?',
+        a: `After ${SALE_HOLD_DAYS} days, so a refund in the meantime pays nothing. An order’s share is paid when the order is completed.`,
+      },
+      {
+        q: 'Is TDS taken from my commission?',
+        a: 'Only once our finance team switches it on; then add your PAN under Earnings and each credit shows what was kept.',
+      },
+      {
+        q: 'Can I book a service for a client?',
+        a: 'Yes, once you pass that product’s short quiz in Training. The client pays for it themselves.',
+      },
     ],
   },
   capital: {
@@ -391,6 +425,23 @@ const SITE = {
     faq: [
       {q: 'When will it arrive?', a: 'Our team confirms timing after your order. Delivery dates are not guaranteed.'},
       {q: 'Can I send many boxes?', a: 'Yes, up to 50 of one box in a single order.'},
+      {
+        q: 'Can I send to many people at once?',
+        a: `Yes, up to ${GIFTOX.maxRecipients} people on one order from a sheet. Anyone without an address gets their own link once you pay, open for ${GIFTOX.linkDays} days.`,
+      },
+      {q: 'Will they see the price?', a: 'Never. The card shows your message and your name, not what you paid.'},
+      {
+        q: 'Can I put my company’s logo on a box?',
+        a: 'On the boxes marked for branding. Our team sends a mockup, and nothing ships until you approve it.',
+      },
+      {
+        q: 'Can I put my own box together?',
+        a: `Yes: pick ${GIFTOX.customMin} to ${GIFTOX.customMax} of our items and we pack them for you.`,
+      },
+      {
+        q: 'What if something is wrong with a gift?',
+        a: 'Report it from your order; it opens a high-priority ticket with our team.',
+      },
     ],
   },
 };

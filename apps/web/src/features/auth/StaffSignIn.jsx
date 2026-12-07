@@ -1,4 +1,4 @@
-// The staff door: the staff ID and password a superadmin issued you.
+// The staff door: the staff ID and password a superadmin issued you, then a code sent to the work email.
 import {useState} from 'react';
 import {Lock} from 'lucide-react';
 import {AuthButton} from './AuthButtons';
@@ -11,18 +11,65 @@ export function StaffSignIn({onSignedIn}) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [step, setStep] = useState(null); // {ticket, to}: the password was right, the code is on its way
+  const [code, setCode] = useState('');
 
   const submit = async (e) => {
     e.preventDefault();
     setError('');
     setBusy(true);
     try {
-      onSignedIn(await api('/auth/staff/login', {method: 'POST', body: {staffId: staffId.trim(), password}}));
+      const out = step
+        ? await api('/auth/staff/login/code', {method: 'POST', body: {ticket: step.ticket, code: code.trim()}})
+        : await api('/auth/staff/login', {method: 'POST', body: {staffId: staffId.trim(), password}});
+      if (out.twoStep) {
+        setStep(out);
+        setBusy(false);
+      } else onSignedIn(out);
     } catch (err) {
       setError(err.message);
+      if (err.code === 'TICKET_EXPIRED') setStep(null);
       setBusy(false);
     }
   };
+
+  if (step)
+    return (
+      <form onSubmit={submit} noValidate>
+        <span className="inline-flex items-center gap-2 rounded-full border border-rule px-3 py-1 text-xs text-muted">
+          <Lock aria-hidden className="size-3.5" /> Step 2 of 2
+        </span>
+        <h1 className="mt-5 text-[clamp(1.9rem,3vw,2.5rem)] leading-tight">Enter the code</h1>
+        <p className="mt-3 mb-8 text-muted">
+          We sent a 6-digit code to {step.to}. It works for 10 minutes.
+          {step.devCode && ` Test code: ${step.devCode}`}
+        </p>
+        <Field
+          label="Code"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={6}
+          required
+          value={code}
+          onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+          error={error}
+        />
+        <AuthButton arrow type="submit" className="mt-8" disabled={busy || code.length !== 6}>
+          {busy ? 'Please wait' : 'Sign in'}
+        </AuthButton>
+        <button
+          type="button"
+          onClick={() => {
+            setStep(null);
+            setCode('');
+            setError('');
+          }}
+          className="mt-6 text-sm text-muted underline underline-offset-4 hover:text-ink"
+        >
+          Start again
+        </button>
+      </form>
+    );
 
   return (
     <form onSubmit={submit} noValidate>

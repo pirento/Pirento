@@ -57,6 +57,7 @@ export function Partners() {
         error={partners.error}
         rows={partners.data}
         rowKey={(p) => p.code}
+        csvName="pirento-one-members.csv"
         empty="No members yet."
         columns={[
           {label: 'Code', cell: (p) => <span className="font-medium">{p.code}</span>},

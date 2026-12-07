@@ -4,6 +4,7 @@ import {z} from 'zod';
 import {
   ACCESS,
   ApiError,
+  callService,
   STAFF,
   conflict,
   isId,
@@ -15,6 +16,7 @@ import {
 import {PRODUCTS} from '@pirento/shared';
 import {config} from '../config.js';
 import {AuditLog} from '../models/AuditLog.js';
+import {auditCsv, checkAudit, writeAudit} from '../lib/audit.js';
 import {ROLES, User} from '../models/User.js';
 import {endAllSessions} from '../lib/session.js';
 import {MIN_PASSWORD, hashPassword} from '../lib/password.js';
@@ -62,10 +64,75 @@ adminRoutes.get('/admin/users', requireRole(...ACCESS.users), async (req, res) =
 });
 
 adminRoutes.get('/admin/users/:id', requireRole(...ACCESS.users), async (req, res) => {
-  const user = isId(req.params.id) && (await User.findById(req.params.id));
+  const user = isId(req.params.id) && (await User.findById(req.params.id).select('+staffNotes +tags'));
   if (!user) throw notFound('Account not found');
   res.json({data: user});
 });
+
+/**
+ * The account across Pirento for the team: each product's short summary (the same `/internal/assistant` Pirento AI
+ * reads for the person: counts, states and dates, never sealed contents). A product that does not answer says so.
+ */
+adminRoutes.get('/admin/users/:id/overview', requireRole(...ACCESS.users), async (req, res) => {
+  if (!isId(req.params.id) || !(await User.exists({_id: req.params.id}))) throw notFound('Account not found');
+  const parts = await Promise.all(
+    config.overviewUrls().map(([name, url]) =>
+      callService(url, '/internal/assistant', {userId: req.params.id}, {timeoutMs: 4000}).then(
+        (data) => [name, data],
+        () => [name, null],
+      ),
+    ),
+  );
+  res.json({data: Object.fromEntries(parts)});
+});
+
+/** A note from the team on this account: kept with who wrote it and when, newest last, at most 100. */
+adminRoutes.post(
+  '/admin/users/:id/notes',
+  requireRole(...ACCESS.users),
+  validate(z.object({text: z.string().trim().min(2).max(1000)})),
+  async (req, res) => {
+    const note = {text: req.body.text, by: req.user.email, at: new Date()};
+    const user =
+      isId(req.params.id) &&
+      (await User.findByIdAndUpdate(
+        req.params.id,
+        {$push: {staffNotes: {$each: [note], $slice: -100}}},
+        {new: true, projection: {staffNotes: 1, email: 1}},
+      ));
+    if (!user) throw notFound('Account not found');
+    await log(req, 'account.note', user, req.body.text.slice(0, 120));
+    res.status(201).json({data: user.staffNotes});
+  },
+);
+
+/** The account's tags (VIP, business, check payments …): short words the team filters and reads by. */
+adminRoutes.put(
+  '/admin/users/:id/tags',
+  requireRole(...ACCESS.users),
+  validate(
+    z.object({
+      tags: z
+        .array(
+          z
+            .string()
+            .trim()
+            .toLowerCase()
+            .regex(/^[a-z0-9 -]{2,24}$/),
+        )
+        .max(10),
+    }),
+  ),
+  async (req, res) => {
+    const tags = [...new Set(req.body.tags)];
+    const user =
+      isId(req.params.id) &&
+      (await User.findByIdAndUpdate(req.params.id, {$set: {tags}}, {new: true, projection: {tags: 1, email: 1}}));
+    if (!user) throw notFound('Account not found');
+    await log(req, 'account.tags', user, tags.join(', ') || 'none');
+    res.json({data: user.tags});
+  },
+);
 
 /** Sign-ups per day for the last 30 days, for the overview chart. */
 adminRoutes.get('/admin/stats', requireRole(...ACCESS.users), async (_req, res) => {
@@ -104,7 +171,7 @@ async function targetOf(req) {
 }
 
 const log = (req, action, user, detail) =>
-  AuditLog.create({actorId: req.user.sub, actorEmail: req.user.email, action, target: user.email, detail});
+  writeAudit({actorId: req.user.sub, actorEmail: req.user.email, action, target: user.email, detail});
 
 adminRoutes.patch('/admin/users/:id/role', superOnly, validate(z.object({role: z.enum(ROLES)})), async (req, res) => {
   const user = await targetOf(req);
@@ -147,9 +214,44 @@ adminRoutes.patch(
   },
 );
 
+const escape = (t) => String(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const day = (v, end) => {
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(String(v ?? '')) && new Date(`${v}T${end ? '23:59:59.999' : '00:00:00'}+05:30`);
+  return d && !Number.isNaN(d.getTime()) ? d : null;
+};
+/** The audit filter from the query: who (email part), action (start of it), on what (part), India dates, older than. */
+function auditFilter(q) {
+  const f = {};
+  const text = (v) => (typeof v === 'string' ? v.trim().slice(0, 80) : '');
+  if (text(q.who)) f.actorEmail = {$regex: escape(text(q.who)), $options: 'i'};
+  if (text(q.action)) f.action = {$regex: `^${escape(text(q.action))}`};
+  if (text(q.target)) f.target = {$regex: escape(text(q.target)), $options: 'i'};
+  const from = day(q.from);
+  const to = day(q.to, true);
+  if (from || to) f.createdAt = {...(from && {$gte: from}), ...(to && {$lte: to})};
+  if (isId(q.before)) f._id = {$lt: q.before};
+  return f;
+}
+
+// Newest first, 100 a page; `before` (the last row's id) gives the next older page.
 adminRoutes.get('/admin/audit', requireRole(...ACCESS.audit), async (req, res) => {
-  const filter = typeof req.query.action === 'string' && req.query.action ? {action: req.query.action} : {};
-  res.json({data: await AuditLog.find(filter).sort({createdAt: -1}).limit(300)});
+  const rows = await AuditLog.find(auditFilter(req.query)).sort({_id: -1}).limit(101);
+  res.json({data: {items: rows.slice(0, 100), more: rows.length > 100}});
+});
+
+adminRoutes.get('/admin/audit.csv', requireRole(...ACCESS.audit), async (req, res) => {
+  // shortcut: at most 20,000 rows per file, narrow the dates for more.
+  const rows = await AuditLog.find(auditFilter(req.query)).sort({_id: -1}).limit(20_000).lean();
+  res.set({
+    'content-type': 'text/csv; charset=utf-8',
+    'content-disposition': 'attachment; filename="pirento-audit.csv"',
+  });
+  res.send(auditCsv(rows));
+});
+
+/** Walks the whole chain: whether any row was changed or taken out since it was written. */
+adminRoutes.get('/admin/audit/check', requireRole(...ACCESS.audit), async (req, res) => {
+  res.json({data: await checkAudit()});
 });
 
 adminRoutes.get('/admin/deletions', requireRole(...ACCESS.accounts), async (req, res) => {
@@ -194,7 +296,7 @@ adminRoutes.patch(
         throw err;
       }
     }
-    await AuditLog.create({
+    await writeAudit({
       actorId: req.user.sub,
       actorEmail: req.user.email,
       action: `account.delete.${req.body.decision}`,

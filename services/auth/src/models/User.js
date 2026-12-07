@@ -1,8 +1,9 @@
 // An account: customer or staff, how they sign in, and which products a staffer works on.
-// support: tickets and users · finance: payments, partners, orders · staff: operations · superadmin: all.
+// The roles and what each may work: STAFF_ROLES and ACCESS in @pirento/shared (account/roles.js).
 import mongoose from 'mongoose';
+import {ROLES} from '@pirento/shared';
 
-export const ROLES = ['customer', 'support', 'finance', 'staff', 'superadmin'];
+export {ROLES};
 
 // One account for the whole ecosystem. Every other service refers to it by _id.
 export const User = mongoose.model(
@@ -36,6 +37,12 @@ export const User = mongoose.model(
       },
       // Short hashes of the browsers that signed in (the last 10), so a sign-in from a new one is told to the person.
       devices: {type: [String], default: [], select: false},
+      // The last 20 sign-ins (when and which browser), for Account → Security.
+      signIns: {type: [{_id: false, at: Date, device: String}], default: [], select: false},
+      // The team's own notes and tags on the account (admin → users): never shown in the person's own views,
+      // but in their data download, and cleared when the account is deleted.
+      staffNotes: {type: [{text: String, by: String, at: Date}], default: [], select: false},
+      tags: {type: [String], default: [], select: false},
       termsAcceptedAt: Date,
       termsVersion: String,
     },

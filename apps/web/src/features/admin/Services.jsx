@@ -3,7 +3,7 @@
 import {useState} from 'react';
 import {Link, useSearchParams} from 'react-router-dom';
 import {Plus} from 'lucide-react';
-import {PRODUCTS, basePrice, servicesFor} from '@pirento/shared';
+import {ACCESS, PRODUCTS, basePrice, servicesFor} from '@pirento/shared';
 import {Button} from '../../components/ui/Button';
 import {api} from '../../lib/api/client';
 import {useSession} from '../../lib/api/session';
@@ -15,8 +15,6 @@ import {ProductIcon} from '../../components/ui/ProductIcon';
 import {chip} from '../../components/ui/chip';
 
 const selling = PRODUCTS.filter((p) => servicesFor(p.slug).length > 0);
-const CAN_EDIT = ['finance', 'superadmin'];
-const CAN_BUILD = ['superadmin']; // ACCESS.catalog
 
 /** One editable price cell: type a new price, or take the service off sale. */
 function PriceCell({s, onSaved}) {
@@ -109,9 +107,10 @@ export function Services({id}) {
   const {user} = useSession();
   const {reload} = useCatalogEdits();
   const rows = useServicesFor(slug);
-  const canEdit = CAN_EDIT.includes(user?.role);
-  const canBuild = CAN_BUILD.includes(user?.role);
-  if (id && canBuild) return <ServiceEditor slug={id} />;
+  const canEdit = ACCESS.pricing.includes(user?.role);
+  const canBuild = ACCESS.catalog.includes(user?.role);
+  const canPage = ACCESS.content.includes(user?.role); // content editors: a page's words and pictures only
+  if (id && (canBuild || (canPage && id !== 'new'))) return <ServiceEditor slug={id} pageOnly={!canBuild} />;
   return (
     <div className="space-y-6">
       <div role="tablist" aria-label="Product" className="flex flex-wrap gap-2">
@@ -135,6 +134,7 @@ export function Services({id}) {
       )}
       <p className="text-sm text-muted">
         {canBuild && 'Open a service to set the questions it asks before and after payment. '}
+        {canPage && !canBuild && 'Open a service to change its page’s words and pictures. '}
         {canEdit
           ? 'A new price applies to new orders at once; orders already placed keep theirs.'
           : 'Finance and superadmins can change prices.'}
@@ -146,7 +146,7 @@ export function Services({id}) {
           {
             label: 'Service',
             cell: (s) =>
-              canBuild ? (
+              canBuild || canPage ? (
                 <Link to={`/admin/services/${s.slug}`} className="underline-offset-4 hover:underline">
                   {s.name}
                   {s.custom && <span className="text-muted"> · made in admin</span>}

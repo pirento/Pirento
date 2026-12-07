@@ -2,7 +2,7 @@
 // Pirento AI reads a short summary of a person's own Green.
 import {Router} from 'express';
 import {z} from 'zod';
-import {conflict, requireInternal, validate} from '@pirento/shared/server';
+import {conflict, exportRoute, requireInternal, validate} from '@pirento/shared/server';
 import {Claim} from '../models/Claim.js';
 import {Holding} from '../models/Holding.js';
 import {Trade} from '../models/Trade.js';
@@ -14,6 +14,15 @@ import {growing} from '../lib/trees.js';
 
 export const internalRoutes = Router();
 internalRoutes.use('/internal', requireInternal);
+
+/** The person's own records for their data download (auth's /auth/me/export). */
+exportRoute(internalRoutes, (userId) => ({
+  holding: Holding.find({userId}),
+  trades: Trade.find({userId}),
+  claims: Claim.find({userId}),
+  priceAlerts: PriceAlert.find({userId}),
+  limitOrders: LimitOrder.find({userId}),
+}));
 
 internalRoutes.post('/internal/forget', validate(z.object({userId: z.string().min(1).max(40)})), async (req, res) => {
   const {userId} = req.body;

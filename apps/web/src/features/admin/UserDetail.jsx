@@ -1,4 +1,5 @@
-// One account for staff: profile, orders, wallet and Bharat ID, plus role and suspension for superadmins.
+// One account for staff: profile, orders, wallet, Bharat ID, the account across Pirento with the team's notes and tags,
+// plus role and suspension for superadmins.
 import {useState} from 'react';
 import {Link} from 'react-router-dom';
 import {PRODUCTS, statusLabel} from '@pirento/shared';
@@ -11,6 +12,7 @@ import {formatDate, inr} from '../../lib/format';
 import {DataTable} from './DataTable';
 import {ACCESS_OF, ROLES, roleLabel} from './adminNav';
 import {WalletAdjust} from './WalletAdjust';
+import {UserCrm} from './UserCrm';
 
 /** A panel that only loads when this role may read it. */
 const useIf = (allowed, path) => useApi(allowed ? path : null);
@@ -212,6 +214,8 @@ export function UserDetail({id, me}) {
           </div>
         </section>
       )}
+
+      {may('users') && <UserCrm id={id} user={u} me={me} onSaved={user.reload} />}
     </div>
   );
 }

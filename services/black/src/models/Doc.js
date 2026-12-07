@@ -2,7 +2,7 @@
 // once paid the code, the e-stamp, the Digio signing and the finished PDF (sealed with BLACK_FILE_KEY).
 import mongoose from 'mongoose';
 
-const file = {_id: false, iv: String, tag: String, data: Buffer, blobKey: String};
+const file = {_id: false, iv: Buffer, tag: Buffer, data: Buffer, blobKey: String};
 
 export const Doc = mongoose.model(
   'BlackDoc',
@@ -33,6 +33,7 @@ export const Doc = mongoose.model(
       sha256: String,
       reason: String, // why it failed
       paidAt: Date,
+      tries: {type: Number, default: 0}, // tries to pay; each one moves money under its own refs
       readyAt: Date,
       checkAt: {type: Date, index: true}, // when the hourly job asks Digio next
     },

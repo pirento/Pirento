@@ -3,7 +3,7 @@
 import {Router} from 'express';
 import {z} from 'zod';
 import {walletSaleOf} from '@pirento/shared';
-import {callService, conflict, requireInternal, validate} from '@pirento/shared/server';
+import {callService, conflict, exportRoute, requireInternal, validate} from '@pirento/shared/server';
 import {config} from '../config.js';
 import {query} from '../lib/db.js';
 import {balanceOf, move, transfer} from '../lib/move.js';
@@ -11,6 +11,18 @@ import {paidFromWallet} from '../lib/notices.js';
 
 export const internalRoutes = Router();
 internalRoutes.use('/internal', requireInternal);
+
+/** The person's own records for their data download (auth's /auth/me/export). */
+exportRoute(internalRoutes, (userId) => ({
+  transactions: query(
+    'SELECT type, amount, balance_after, note, ref, created_at FROM transactions WHERE user_id = $1 ORDER BY id',
+    [userId],
+  ).then((r) => r.rows),
+  withdrawals: query(
+    'SELECT id, amount, upi, status, utr, reason, created_at FROM withdrawals WHERE user_id = $1 ORDER BY created_at',
+    [userId],
+  ).then((r) => r.rows),
+}));
 
 /** Account deletion: withdrawal requests keep their amounts, but lose the email and UPI ID. */
 internalRoutes.post('/internal/forget', validate(z.object({userId: z.string().min(1).max(40)})), async (req, res) => {
@@ -46,6 +58,16 @@ for (const type of ['debit', 'credit']) {
       if (sale && !sale.monthly) {
         callService(config.ordersUrl, '/internal/invoices/sale', {ref, userId, amount, note}).catch((err) =>
           console.error('sale invoice', ref, err.message),
+        );
+      }
+    }
+    // A sale paid back in full gets its credit note; orders' hourly sweep catches any this misses.
+    if (type === 'credit' && ref.startsWith('refund-')) {
+      const sold = ref.slice('refund-'.length);
+      const sale = walletSaleOf(sold);
+      if (sale && !sale.monthly) {
+        callService(config.ordersUrl, '/internal/invoices/sale-refund', {ref: sold}).catch((err) =>
+          console.error('sale credit note', sold, err.message),
         );
       }
     }

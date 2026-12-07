@@ -1,10 +1,12 @@
 // Admin → Intern programme: prices of the 3/6/9/12-month places (superadmin), who is enrolled and their mark,
 // live classes with their recordings, and practice tasks the AI could not grade.
 import {useState} from 'react';
+import {ACCESS} from '@pirento/shared';
 import {Button} from '../../components/ui/Button';
 import {Field} from '../../components/ui/Field';
 import {Tag} from '../../components/ui/Tag';
 import {api} from '../../lib/api/client';
+import {DataTable} from './DataTable';
 import {useApi} from '../../lib/api/useApi';
 import {useSession} from '../../lib/api/session';
 import {formatDate, formatDay, inr} from '../../lib/format';
@@ -168,6 +170,7 @@ function Mentoring({e, onChange}) {
 }
 
 function Enrolment({e, onChange}) {
+  const {user} = useSession();
   const [open, setOpen] = useState(false);
   const detail = useApi(open ? `/learning/staff/program/enrolments/${e._id}` : null);
   const [note, setNote] = useState('');
@@ -208,7 +211,8 @@ function Enrolment({e, onChange}) {
             {detail.data.tasks.length} practice tasks · {detail.data.work.length} pieces of paid work
           </p>
         )}
-        {e.status === 'active' && (
+        {/* Ending a place is the Intern desk's call, not a mentor's. */}
+        {e.status === 'active' && ACCESS.openings.includes(user?.role) && (
           <Button variant="outline" icon={null} onClick={finish}>
             Finish now and issue the certificate
           </Button>
@@ -341,7 +345,39 @@ function Grade({t, onDone}) {
   );
 }
 
-const TABS = {prices: 'Prices', enrolments: 'Enrolments', classes: 'Live classes', grading: 'Tasks to grade'};
+const TABS = {
+  prices: 'Prices',
+  enrolments: 'Enrolments',
+  mentors: 'Mentors',
+  classes: 'Live classes',
+  grading: 'Tasks to grade',
+};
+
+/** Each mentor's load, so the team spreads interns fairly; the last 30 days' check-ins. */
+function Mentors() {
+  const load = useApi('/learning/staff/intern/mentors');
+  if (load.error) return <p className="text-muted">⚠ {load.error.message}</p>;
+  if (!load.data) return null;
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-muted">
+        {load.data.unmentored} running intern{load.data.unmentored === 1 ? '' : 's'} without a mentor.
+      </p>
+      <DataTable
+        rows={load.data.mentors}
+        rowKey={(m) => m.email}
+        empty="No mentors yet."
+        columns={[
+          {label: 'Mentor', cell: (m) => m.email},
+          {label: 'Interns', right: true, cell: (m) => m.interns},
+          {label: 'Check-ins ahead', right: true, cell: (m) => m.ahead},
+          {label: 'Done, 30 days', right: true, cell: (m) => m.done},
+          {label: 'Missed, 30 days', right: true, cell: (m) => m.missed},
+        ]}
+      />
+    </div>
+  );
+}
 
 export function Programme() {
   const {user} = useSession();
@@ -382,6 +418,7 @@ export function Programme() {
           </div>
         </div>
       )}
+      {tab === 'mentors' && <Mentors />}
       {tab === 'classes' && <Classes tracks={tracks.data} />}
       {tab === 'grading' && (
         <div>

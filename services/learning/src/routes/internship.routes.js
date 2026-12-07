@@ -2,10 +2,9 @@
 // reports, the experience letter once it is done, and rating the company. The team's side is in routes/team.js.
 import {Router} from 'express';
 import {z} from 'zod';
-import {ApiError, conflict, isId, notFound, requireAuth, validate} from '@pirento/shared/server';
+import {ApiError, conflict, isId, linesPdf, notFound, requireAuth, validate} from '@pirento/shared/server';
 import {config, digioOn} from '../config.js';
 import {documentStatus, signRequest, signedDocument} from '../lib/digio.js';
-import {linesPdf} from '../lib/pdf.js';
 import {Application} from '../models/Application.js';
 import {Opening} from '../models/Opening.js';
 

@@ -1,13 +1,15 @@
 // The public market: today's price, its history and whether trading is open. No sign-in needed.
 import {Router} from 'express';
+import {isStopped} from '@pirento/shared/server';
 import {config} from '../config.js';
 import {market} from '../models/Market.js';
 import {PricePoint} from '../models/PricePoint.js';
 
 export const marketRoutes = Router();
 
-/** Whether buying and selling is open now: switched on for this server, opened by the team, and priced. */
-export const tradingOpen = (m) => Boolean(config.tradingOn && m.open && m.price);
+/** Trading runs when the environment allows it, the team opened and priced the market, and admin has not stopped it. */
+export const tradingOpen = async (m) =>
+  Boolean(config.tradingOn && m.open && m.price) && !(await isStopped('green-trading'));
 
 marketRoutes.get('/market', async (_req, res) => {
   const [m, points] = await Promise.all([
@@ -19,7 +21,7 @@ marketRoutes.get('/market', async (_req, res) => {
   res.json({
     data: {
       price: m.price ?? null,
-      open: tradingOpen(m),
+      open: await tradingOpen(m),
       tradingOn: config.tradingOn,
       changePct: m.price && before ? Math.round(((m.price - before) / before) * 10_000) / 100 : null,
       history,

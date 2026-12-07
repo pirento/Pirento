@@ -45,6 +45,20 @@ export async function callService(baseUrl, path, body, {timeoutMs = 10_000} = {}
 }
 
 /**
+ * Whether a superadmin stopped this money flow in admin → System (a `KILL_SWITCHES` id). Asked of the catalog
+ * service each time (it caches); if it cannot answer the flow goes on, as a paused checkout does.
+ */
+export async function isStopped(id) {
+  const s = await callService(
+    env('CATALOG_URL', 'http://127.0.0.1:4003'),
+    '/internal/settings',
+    {},
+    {timeoutMs: 3000},
+  ).catch(() => null);
+  return Boolean(s?.stopped?.includes(id));
+}
+
+/**
  * Lets a request through only when the signed-in person holds an issued (approved) Bharat ID.
  * Pirento One and Pirento Vault open only after one. Use after requireAuth.
  */

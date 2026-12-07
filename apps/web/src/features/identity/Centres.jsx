@@ -1,6 +1,7 @@
 // Admin → Enrolment centres: make a centre, see what its QR started, and download its QR or a printable poster.
 import {useRef, useState} from 'react';
 import {QRCodeSVG} from 'qrcode.react';
+import {ACCESS} from '@pirento/shared';
 import {Button} from '../../components/ui/Button';
 import {Field} from '../../components/ui/Field';
 import {Tag} from '../../components/ui/Tag';
@@ -9,7 +10,7 @@ import {api} from '../../lib/api/client';
 import {useApi} from '../../lib/api/useApi';
 import {useSession} from '../../lib/api/session';
 
-const CAN_EDIT = ['staff', 'superadmin']; // ACCESS.identity: reviewers make and close centres
+const CAN_EDIT = ACCESS.identity; // reviewers make and close centres
 
 export const startUrl = (code) => `${window.location.origin}/bharat-id/start?centre=${code}`;
 

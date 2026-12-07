@@ -19,6 +19,8 @@ import {NoticeDelivery} from '../models/NoticeDelivery.js';
 import {NoticeSetting} from '../models/NoticeSetting.js';
 import {Broadcast} from '../models/Broadcast.js';
 import {User} from '../models/User.js';
+import {PushSub} from '../models/PushSub.js';
+import {pushHostOk, vapid} from '../lib/push.js';
 import {WA_TEMPLATE, channelReady, deliver, eventSettings, forgetSettings} from '../lib/notices.js';
 
 export const noticeRoutes = Router();
@@ -144,3 +146,26 @@ noticeRoutes.post(
     res.status(201).json({data: b});
   },
 );
+
+/** The public VAPID key a browser subscribes with, or null while browser push is off. */
+noticeRoutes.get('/push/key', (_req, res) => {
+  res.json({data: {key: vapid()?.pub ?? null}});
+});
+
+const pushBody = z.object({endpoint: z.string().max(1000).refine(pushHostOk, 'Not a browser push address')});
+
+/** Saves this browser's push subscription for the signed-in person (only the endpoint; pushes carry no payload). */
+noticeRoutes.post('/me/push', requireAuth, validate(pushBody), async (req, res) => {
+  if (!vapid()) throw conflict('PUSH_OFF', 'Browser notifications are not switched on yet');
+  await PushSub.updateOne(
+    {endpoint: req.body.endpoint},
+    {$set: {userId: req.user.sub}, $setOnInsert: {endpoint: req.body.endpoint}},
+    {upsert: true},
+  );
+  res.json({data: {on: true}});
+});
+
+noticeRoutes.delete('/me/push', requireAuth, validate(pushBody), async (req, res) => {
+  await PushSub.deleteOne({endpoint: req.body.endpoint, userId: req.user.sub});
+  res.json({data: {on: false}});
+});

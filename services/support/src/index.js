@@ -3,6 +3,7 @@
 import {createApp, finish, requireAuth, start} from '@pirento/shared/server';
 import {config} from './config.js';
 import {staffRoutes} from './routes/staff.routes.js';
+import {templateRoutes} from './routes/templates.routes.js';
 import {ticketRoutes} from './routes/ticket.routes.js';
 import {internalRoutes} from './routes/internal.routes.js';
 import {publicEnquiryRoutes, staffEnquiryRoutes} from './routes/enquiry.routes.js';
@@ -18,7 +19,7 @@ app.use(publicEnquiryRoutes);
 app.use(whatsappWebhook);
 app.use(requireAuth);
 // /staff/queue must be matched before the ticket routes' /:id.
-app.use(whatsappStaff, staffRoutes, staffEnquiryRoutes, ticketRoutes);
+app.use(whatsappStaff, staffRoutes, templateRoutes, staffEnquiryRoutes, ticketRoutes);
 
 start(finish(app), {name: 'support', port: config.port, mongoUri: config.mongoUri});
 startNoticeJobs(); // tickets waiting 24 hours for an answer

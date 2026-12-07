@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Offline — Pirento</title>
+    <style>
+      /* System colours only: this page is shown with no network, so no site stylesheet or font is loaded. */
+      :root {
+        color-scheme: light dark;
+      }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: 16px;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        background: Canvas;
+        color: CanvasText;
+      }
+      main {
+        max-width: 26rem;
+        text-align: center;
+      }
+      img {
+        width: 56px;
+        height: 56px;
+      }
+      button {
+        margin-top: 1rem;
+        padding: 0.6rem 1.4rem;
+        border-radius: 999px;
+        border: 1px solid CanvasText;
+        background: Canvas;
+        color: CanvasText;
+        font: inherit;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="/brand/icon-192.png" alt="Pirento" />
+      <h1>You are offline</h1>
+      <p>Pirento needs the internet for your account, wallet and orders. Connect again, then try once more.</p>
+      <button type="button" onclick="location.reload()">Try again</button>
+    </main>
+  </body>
+</html>

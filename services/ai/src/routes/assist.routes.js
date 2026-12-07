@@ -4,7 +4,7 @@
 import {Router} from 'express';
 import {z} from 'zod';
 import {ID_SECTIONS, SERVICES, emi, serviceQuestions} from '@pirento/shared';
-import {ACCESS, ApiError, callService, notFound, requireAuth} from '@pirento/shared/server';
+import {ACCESS, ApiError, STAFF, callService, notFound, requireAuth} from '@pirento/shared/server';
 import {config} from '../config.js';
 import {readSettings} from '../models/Settings.js';
 import {knowledgeText} from '../lib/knowledge.js';
@@ -371,7 +371,7 @@ export const ASSISTS = {
   },
   adminAnswer: {
     // 24 (staff): only the areas this role may see
-    staff: ['support', 'finance', 'staff', 'superadmin'],
+    staff: STAFF,
     input: z.object({question: text(600).min(3)}),
     gather: async (req, b) => {
       const role = req.user.role;

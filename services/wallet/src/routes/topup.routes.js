@@ -6,6 +6,7 @@ import {
   checkoutSignatureOk,
   createRazorpayOrder,
   razorpayConfig,
+  isStopped,
   requireAuth,
   validate,
   webhookSignatureOk,
@@ -61,6 +62,8 @@ topupRoutes.post(
   async (req, res) => {
     const cfg = razorpayConfig();
     if (!cfg) throw new ApiError(503, 'PAYMENTS_UNAVAILABLE', 'Card and UPI top-ups are not switched on yet');
+    if (await isStopped('wallet-topups'))
+      throw new ApiError(503, 'PAYMENTS_UNAVAILABLE', 'Top-ups are paused for now. Please try again later.');
     const amount = toPaise(req.body.amount);
     if (amount < MIN) throw new ApiError(400, 'INVALID_AMOUNT', 'Add at least ₹1');
     const id = newId();

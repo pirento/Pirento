@@ -168,10 +168,19 @@ function Chase({b, onChange}) {
 /** Bills to chase: due within 3 days, overdue or defaulted, oldest first. */
 function Collections() {
   const list = useApi('/capital/staff/collections');
+  const buckets = useApi('/capital/staff/collections/buckets');
   if (list.error) return <p className="body">⚠ {list.error.message}</p>;
   if (!list.data) return null;
   return (
     <div className="space-y-4">
+      {buckets.data && (
+        <StatsRow
+          stats={buckets.data.map((b) => ({
+            value: `${inr(b.total / 100)} · ${b.bills}`,
+            label: `${b.days} days past due`,
+          }))}
+        />
+      )}
       <p className="text-sm text-muted">
         Call politely, never threaten, and only the customer. Note what was said and any date they promise.
       </p>
@@ -597,19 +606,25 @@ const PANES = {
   settings: Settings,
 };
 
+// Collections staff work only the bills (ACCESS.collections); everyone else in Capital sees every tab.
+const BILLS_WORK = ['collections', 'bills'];
+
 export function CapitalAdmin() {
   const [params, setParams] = useSearchParams();
-  const tab = PANES[params.get('tab')] ? params.get('tab') : 'overview';
+  const {user} = useSession();
+  const tabs = user?.role === 'collections' ? TABS.filter(([id]) => BILLS_WORK.includes(id)) : TABS;
+  const first = tabs[0][0];
+  const tab = tabs.some(([id]) => id === params.get('tab')) ? params.get('tab') : first;
   const Pane = PANES[tab];
   return (
     <div className="mt-8 space-y-8">
       <div className="no-scrollbar flex gap-2 overflow-x-auto" role="tablist">
-        {TABS.map(([id, label]) => (
+        {tabs.map(([id, label]) => (
           <button
             key={id}
             role="tab"
             aria-selected={tab === id}
-            onClick={() => setParams(id === 'overview' ? {} : {tab: id})}
+            onClick={() => setParams(id === first ? {} : {tab: id})}
             className={`shrink-0 ${chip(tab === id)}`}
           >
             {label}

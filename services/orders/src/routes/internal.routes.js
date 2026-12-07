@@ -8,9 +8,9 @@ import {GreenTeam} from '../models/GreenTeam.js';
 import {remindEvents, runPlans, tellAnniversaries, tellChecksDue} from '../lib/greenPlus.js';
 import {z} from 'zod';
 import {GREEN_DONATION} from '@pirento/shared';
-import {dropFiles, isId, notFound, requireInternal, validate} from '@pirento/shared/server';
+import {dropFiles, exportRoute, isId, notFound, requireInternal, validate} from '@pirento/shared/server';
 import {orderFacts} from '../lib/facts.js';
-import {issueSaleInvoice} from '../lib/invoices.js';
+import {creditSaleRefund, issueSaleInvoice} from '../lib/invoices.js';
 import {ConsultSlot} from '../models/ConsultSlot.js';
 import {CourtCase} from '../models/CourtCase.js';
 import {DiyDoc} from '../models/DiyDoc.js';
@@ -28,6 +28,15 @@ import {GiftReminder} from '../models/GiftReminder.js';
 export const internalRoutes = Router();
 internalRoutes.use('/internal', requireInternal);
 
+/** The person's own records for their data download (auth's /auth/me/export). */
+exportRoute(internalRoutes, (userId) => ({
+  orders: Order.find({userId}),
+  invoices: Invoice.find({userId}),
+  shipments: Shipment.find({userId}),
+  courtCases: CourtCase.find({userId}),
+  documents: DiyDoc.find({userId}),
+}));
+
 /** The wallet reports a sale paid from it (a plan, a place, carbon credits): its invoice, issued once per ref. */
 internalRoutes.post(
   '/internal/invoices/sale',
@@ -44,6 +53,16 @@ internalRoutes.post(
     const invoice = await issueSaleInvoice(req.body);
     if (!invoice) throw notFound('Not a sale that is invoiced');
     res.json({data: {invoiceNo: invoice.invoiceNo}});
+  },
+);
+
+/** The wallet paid a sale back (`refund-<ref>`): its invoice gets a credit note. */
+internalRoutes.post(
+  '/internal/invoices/sale-refund',
+  validate(z.object({ref: z.string().min(1).max(120)})),
+  async (req, res) => {
+    const note = await creditSaleRefund(req.body.ref);
+    res.json({data: {creditNote: note?.creditNote?.no ?? null}});
   },
 );
 

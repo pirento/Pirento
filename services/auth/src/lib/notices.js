@@ -4,7 +4,7 @@
 // always needs their opt-in, as Meta requires. Team events go on the bell and email only (texts for critical alerts), a
 // text that may wait is held through quiet hours, and a failure on one channel never stops the others or the caller.
 import {NOTICE_CHANNELS, NOTICE_EVENTS, noticeEvent, quietUntil, renderNotice} from '@pirento/shared';
-import {ACCESS, cached, env, forget, sendWhatsApp, whatsappOn} from '@pirento/shared/server';
+import {ACCESS, NO_TEAM_NOTICES, cached, env, forget, sendWhatsApp, whatsappOn} from '@pirento/shared/server';
 import {Notice} from '../models/Notice.js';
 import {NoticeDelivery} from '../models/NoticeDelivery.js';
 import {NoticeOnce} from '../models/NoticeOnce.js';
@@ -12,6 +12,7 @@ import {NoticeQueue} from '../models/NoticeQueue.js';
 import {NoticeSetting} from '../models/NoticeSetting.js';
 import {User} from '../models/User.js';
 import {sendNoticeEmail} from './email.js';
+import {pushTo} from './push.js';
 import {phoneCodesOn, sendSms} from './sms.js';
 
 const SETTINGS_KEY = 'auth:notice-settings';
@@ -101,6 +102,8 @@ export async function deliver(user, row, {now = new Date()} = {}) {
     {...base, channel: 'dashboard', status: notice ? 'sent' : 'skipped', reason: notice ? '' : route.dashboard},
   ];
   const wait = !now || !quietOn() || event.important || event.critical ? null : quietUntil(now);
+  // A bell notice also wakes the person's browsers that allowed push (not in quiet hours unless it matters).
+  if (notice && !wait) pushTo(row.userId).catch(() => {});
   const send = senders(user, r);
   await Promise.all(
     Object.keys(send).map(async (channel) => {
@@ -154,8 +157,8 @@ export async function takeOnce(key) {
  * theirs. Returns how many it went to.
  */
 export async function toStaff(area, row) {
-  const roles = ACCESS[area];
-  if (!roles) throw new Error(`No admin area "${area}"`);
+  if (!ACCESS[area]) throw new Error(`No admin area "${area}"`);
+  const roles = ACCESS[area].filter((r) => !NO_TEAM_NOTICES.includes(r));
   const team = await User.find({role: {$in: roles}, suspended: {$ne: true}}).lean();
   const mine = team.filter(
     (u) => !(u.role === 'staff' && u.products?.length && row.product && !u.products.includes(row.product)),

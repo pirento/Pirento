@@ -30,7 +30,13 @@ export const SHIPPABLE = ['giftox'];
  */
 export function checkoutQuestions(product, slug, own, {bulk = false} = {}) {
   return [
-    {id: 'phone', label: 'Phone number', placeholder: '10-digit mobile number', pattern: '^[6-9]\\d{9}$'},
+    {
+      id: 'phone',
+      label: 'Phone number',
+      placeholder: '10-digit mobile number',
+      pattern: '^[6-9]\\d{9}$',
+      fromId: 'contact.mobile', // filled from the person's issued Bharat ID when empty
+    },
     ...(product === 'giftox' ? giftQuestions(slug, {bulk}) : []),
     ...(product === 'green' ? greenGiftQuestions() : []),
     ...(own ?? intakeQuestions(product, slug)),
@@ -122,3 +128,17 @@ export function checkAnswers(questions, input) {
   }
   return {answers};
 }
+
+/**
+ * Working the team promises from a service's delivery time ("7-10 days", "Same day", "90+ days"), counted from
+ * payment: the longer end. Anything else (a consultation, a monthly retainer) has no due date.
+ */
+export function dueDays(deliveryTime) {
+  const t = String(deliveryTime ?? '').toLowerCase();
+  if (/^same day/.test(t)) return 1;
+  const m = /^(\d+)\s*(?:-\s*(\d+)|\+)?\s*days?\b/.exec(t);
+  return m ? Number(m[2] ?? m[1]) : null;
+}
+/** Paid or in progress past its due date. */
+export const isOverdue = (order, now = new Date()) =>
+  ['paid', 'in_progress'].includes(order.status) && Boolean(order.dueAt) && new Date(order.dueAt) < now;

@@ -31,8 +31,16 @@ import {programmeFinished, taskGraded, workAssigned, workPaid, workPayFailed, wo
 
 export const programStaffRoutes = Router();
 const staff = Router();
-staff.use(requireAuth, requireRole(...ACCESS.openings));
+staff.use(requireAuth, requireRole(...ACCESS.mentoring));
 programStaffRoutes.use('/staff/program', staff);
+// Paid work and ending a place stay with the Intern desk (ACCESS.openings); mentors work their own interns.
+const opsOnly = requireRole(...ACCESS.openings);
+staff.use('/work', opsOnly);
+const isMentor = (req) => req.user.role === 'mentor';
+/** A mentor opens their own interns and the ones nobody mentors yet (to take them). */
+const mentorMay = (req, e) => !isMentor(req) || !e.mentor?.id || e.mentor.id === req.user.sub;
+const myInterns = async (req) =>
+  (await Enrolment.find({'mentor.id': req.user.sub}, {_id: 1}).lean()).map((e) => String(e._id));
 
 const WALLET_URL = env('WALLET_URL', 'http://127.0.0.1:4002');
 
@@ -67,12 +75,13 @@ staff.put(
 staff.get('/enrolments', async (req, res) => {
   const filter = {...searchFilter(req.query.q, null, ['email', 'profile.fullName'])};
   if (req.query.status === 'active' || req.query.status === 'finished') filter.status = req.query.status;
+  if (isMentor(req)) filter.$or = [{'mentor.id': req.user.sub}, {'mentor.id': {$exists: false}}];
   res.json({data: await Enrolment.find(filter, {resume: 0}).sort({createdAt: -1}).limit(300)});
 });
 
 staff.get('/enrolments/:id', async (req, res) => {
   const e = isId(req.params.id) && (await Enrolment.findById(req.params.id));
-  if (!e) throw notFound('Enrolment not found');
+  if (!e || !mentorMay(req, e)) throw notFound('Enrolment not found');
   const [score, tasks, work] = await Promise.all([
     e.status === 'active' ? scoreOf(e) : e.score,
     Assignment.find({enrolmentId: String(e._id)})
@@ -84,7 +93,7 @@ staff.get('/enrolments/:id', async (req, res) => {
 });
 
 /** Ends a place early (or on time), fixing the mark and issuing the certificate when it passes. */
-staff.post('/enrolments/:id/finish', async (req, res) => {
+staff.post('/enrolments/:id/finish', opsOnly, async (req, res) => {
   const e = isId(req.params.id) && (await Enrolment.findOne({_id: req.params.id, status: 'active'}));
   if (!e) throw notFound('No running enrolment here');
   const done = await finish(e);
@@ -97,7 +106,8 @@ staff.post('/enrolments/:id/finish', async (req, res) => {
 
 staff.get('/tasks', async (req, res) => {
   const status = ['submitted', 'graded'].includes(req.query.status) ? req.query.status : 'submitted';
-  res.json({data: await Assignment.find({status}).sort({submittedAt: 1}).limit(200)});
+  const filter = {status, ...(isMentor(req) && {enrolmentId: {$in: await myInterns(req)}})};
+  res.json({data: await Assignment.find(filter).sort({submittedAt: 1}).limit(200)});
 });
 
 staff.patch(
@@ -107,7 +117,11 @@ staff.patch(
     const doc =
       isId(req.params.id) &&
       (await Assignment.findOneAndUpdate(
-        {_id: req.params.id, status: {$in: ['submitted', 'graded']}},
+        {
+          _id: req.params.id,
+          status: {$in: ['submitted', 'graded']},
+          ...(isMentor(req) && {enrolmentId: {$in: await myInterns(req)}}),
+        },
         {$set: {...req.body, status: 'graded', gradedBy: req.user.email}},
         {new: true},
       ));

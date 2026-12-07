@@ -3,7 +3,7 @@
 // paid Vault plans bought from the wallet.
 import {Router} from 'express';
 import {vaultKind} from '@pirento/shared';
-import {ApiError, callService, notFound} from '@pirento/shared/server';
+import {ApiError, callService, linesPdf, notFound} from '@pirento/shared/server';
 import {config} from '../config.js';
 import {Person} from '../models/Person.js';
 import {Record} from '../models/Record.js';
@@ -15,7 +15,6 @@ import {contactsOf} from '../lib/contacts.js';
 import {limitsOf, runningPlan} from '../lib/limits.js';
 import {logAction} from '../lib/log.js';
 import {planBought} from '../lib/notices.js';
-import {linesPdf} from '../lib/pdf.js';
 import {lockEverywhere, requireFresh, requireUnlock} from '../lib/unlock.js';
 import {openFields} from './record.routes.js';
 

@@ -2,7 +2,7 @@
 // and planting; to Pirento One partners; and to the team about work waiting for them. Call sites name what
 // happened; the words and links live here. None of these ever fails the caller (see @pirento/shared/server).
 import {GIFTOX, SALE_HOLD_DAYS, getProduct, oneLine} from '@pirento/shared';
-import {alertTeam, callService, clearStaffNotices, indiaDay, notify, notifyStaff} from '@pirento/shared/server';
+import {callService, clearStaffNotices, indiaDay, notify, notifyStaff} from '@pirento/shared/server';
 import {config} from '../config.js';
 
 const rupees = (paise) => `₹${Math.round(paise / 100).toLocaleString('en-IN')}`;
@@ -187,6 +187,21 @@ export const newOrder = (order) =>
     key: `order-${order._id}`,
   });
 
+/** Past its due date: the staffer on it hears, or every orders staffer while nobody has taken it. Told once. */
+export function orderOverdue(order) {
+  const msg = {
+    event: 'staff.order-overdue',
+    brand: 'Pirento admin',
+    label: label(order),
+    big: 'Past its due date',
+    note: `${order.serviceName} was due ${order.dueAt.toLocaleDateString('en-IN', {day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata'})}.`,
+    link: staffLink(order),
+  };
+  return order.assignee?.id
+    ? notify(order.assignee.id, msg)
+    : notifyStaff('orders', {...msg, product: order.product, once: `order-overdue-${order._id}`});
+}
+
 export const orderTaken = (order) => clearStaffNotices(`order-${order._id}`);
 
 export const orderAssigned = (order, assignee, by) =>
@@ -261,8 +276,16 @@ export const morningDigest = (day, d) =>
     once: `digest-${day}`,
   });
 
-/** Blue Dart or Razorpay is failing: once an hour to the superadmins. */
-export const providerDown = (source, message) => alertTeam(source, message);
+/** Finance's morning report: yesterday's invoices, their GST, credit notes and refunds still to send. */
+export const financeDaily = (day, f) =>
+  notifyStaff('payments', {
+    event: 'staff.finance-daily',
+    label: `Invoiced ${day}`,
+    big: `${rupees(f.total)} · ${f.invoices} invoice${f.invoices === 1 ? '' : 's'}`,
+    note: `GST ${rupees(f.tax)}. ${f.credits} credit note${f.credits === 1 ? '' : 's'}, ${rupees(f.credited)}. ${f.refunds} refund${f.refunds === 1 ? '' : 's'} waiting.`,
+    link: '/admin/numbers',
+    once: `finance-${day}`,
+  });
 
 // ── Pirento Legal's desk ──
 

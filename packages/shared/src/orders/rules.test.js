@@ -1,7 +1,7 @@
 // Tests for rules.js.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {checkoutQuestions, needsDetails, validateFulfilment, validateIntake} from './rules.js';
+import {checkoutQuestions, dueDays, isOverdue, needsDetails, validateFulfilment, validateIntake} from './rules.js';
 
 const svc = (product, slug, extra) => ({product, slug, ...extra});
 
@@ -68,4 +68,21 @@ test('an order waits on after-payment answers only while live and unanswered', (
   assert.equal(needsDetails({...order, detailsAt: new Date()}), false);
   assert.equal(needsDetails({...order, status: 'pending_payment'}), false);
   assert.equal(needsDetails({...order, afterQuestions: []}), false);
+});
+
+test('dueDays takes the longer end of a delivery time, or none', () => {
+  assert.equal(dueDays('7-10 days'), 10);
+  assert.equal(dueDays('2-3 days filing'), 3);
+  assert.equal(dueDays('Same day'), 1);
+  assert.equal(dueDays('90+ days'), 90);
+  assert.equal(dueDays('Consultation'), null);
+  assert.equal(dueDays('Monthly retainer'), null);
+  assert.equal(dueDays(null), null);
+});
+
+test('isOverdue only for live work past its date', () => {
+  const now = new Date('2026-06-10');
+  assert.equal(isOverdue({status: 'paid', dueAt: '2026-06-09'}, now), true);
+  assert.equal(isOverdue({status: 'completed', dueAt: '2026-06-09'}, now), false);
+  assert.equal(isOverdue({status: 'in_progress'}, now), false);
 });

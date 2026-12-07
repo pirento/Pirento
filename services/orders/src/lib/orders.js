@@ -1,10 +1,20 @@
 // Finding orders the caller may see or act on, and moving them to paid.
 import crypto from 'node:crypto';
-import {serviceQuestions} from '@pirento/shared';
-import {canUse, isId, nextSeq, notFound, productScope, razorpayConfig, refundPayment} from '@pirento/shared/server';
+import {dueDays, serviceQuestions} from '@pirento/shared';
+import {
+  SEES_ALL_WORK,
+  canUse,
+  isId,
+  nextSeq,
+  notFound,
+  productScope,
+  razorpayConfig,
+  refundPayment,
+} from '@pirento/shared/server';
 import {CODE_PREFIX} from '../config.js';
 import {Order} from '../models/Order.js';
 import {Partner} from '../models/Partner.js';
+import {liveService} from './catalog.js';
 import {takeUse} from './coupons.js';
 import {issueInvoice} from './invoices.js';
 import {autoShip} from './shipments.js';
@@ -24,8 +34,8 @@ export const questionsOf = (service) => ({
   afterQuestions: service.afterQuestions ?? [],
 });
 
-/** Finance and superadmins see every order; operations staff see theirs and the unassigned ones. */
-export const seesAllWork = (req) => ['finance', 'superadmin'].includes(req.user?.role);
+/** Finance, superadmins and team leads see every order; operations staff see theirs and the unassigned ones. */
+export const seesAllWork = (req) => SEES_ALL_WORK.includes(req.user?.role);
 
 const inScope = (req, order) => productScope(req)?.includes(order.product) ?? true;
 
@@ -34,6 +44,7 @@ const staffCanSee = (req, order) => {
   if (!inScope(req, order)) return false;
   if (req.user?.role === 'support') return true;
   if (!canUse(req, 'orders')) return false;
+  if (req.user.role === 'expert') return order.assignee?.id === req.user.sub; // experts open only what is handed to them
   return seesAllWork(req) || !order.assignee?.id || order.assignee.id === req.user.sub;
 };
 
@@ -55,6 +66,15 @@ export async function findOwn(req) {
  * Moves an order from pending_payment to paid, exactly once, and counts its discount code.
  * Returns null when the order was not pending any more (already paid, or cancelled).
  */
+/** The due date from the service's delivery time as it sells now; a service with none gets none. */
+async function setDue(order) {
+  const days = dueDays((await liveService(order.serviceSlug)).deliveryTime);
+  if (!days) return;
+  const dueAt = new Date(order.paidAt.getTime() + days * 86_400_000);
+  await Order.updateOne({_id: order._id, dueAt: {$exists: false}}, {$set: {dueAt}});
+  order.dueAt = dueAt;
+}
+
 export async function markPaid(id, payment, note) {
   const paid = await Order.findOneAndUpdate(
     {_id: id, status: 'pending_payment'},
@@ -68,6 +88,7 @@ export async function markPaid(id, payment, note) {
       await takeStock(paid).catch((err) => console.error('gift stock', paid.orderNo, err.message));
       sendAddressLinks(paid).catch((err) => console.error('gift links', paid.orderNo, err.message));
     }
+    setDue(paid).catch((err) => console.error('due date', paid.orderNo, err.message));
     // Trees planted for someone: their page, and an SMS when the buyer gave their mobile.
     sendGreenGift(paid).catch((err) => console.error('green gift', paid.orderNo, err.message));
     // The invoice first, so a parcel booked right after can carry its number; both in the background.

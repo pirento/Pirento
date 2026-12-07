@@ -79,7 +79,9 @@ import {CommandPalette, openCommandPalette} from './CommandPalette';
 import {AskAi} from '../../features/ai/AskAi';
 import {useSession} from '../../lib/api/session';
 import {siteName, useProductSite} from '../../lib/site';
-import {isStaffRole, sectionsFor} from '../../features/admin/adminNav';
+import {isStaffRole, roleLabel, sectionsFor} from '../../features/admin/adminNav';
+import {useCounts} from '../../features/admin/useCounts';
+import {useIdleSignOut} from '../../lib/idle';
 import {ThemeToggle} from './ThemeToggle';
 import {NoticeBell} from './NoticeBell';
 import {SINGLE_PAGE_SECTIONS, bharatIdBusiness, capitalBusiness, productDashboards} from '../../data/site';
@@ -182,16 +184,19 @@ export const useInApp = () => useContext(InApp);
 function useAppNav() {
   const {pathname} = useLocation();
   const {user} = useSession();
+  const counts = useCounts(isStaffRole(user?.role) ? user.role : null);
   const product = useProductSite();
 
   // Staff always get the admin sidebar, also on pages both sides use (a ticket, an order).
   if (pathname.startsWith('/admin') || isStaffRole(user?.role)) {
     return {
       title: 'Pirento Admin',
-      // One sidebar group per section group (Work, People, Money…), keeping their order.
+      // Shown under the logo, so every staffer sees which admin they are signed in as.
+      role: isStaffRole(user?.role) ? roleLabel(user.role) : null,
+      // One sidebar group per section group (Home, Orders and help … Settings), in adminNav's order.
       groups: Object.entries(Object.groupBy(sectionsFor(user?.role), (s) => s.group)).map(([label, items]) => ({
         label,
-        items: items.map((s) => ({...s, to: `/admin/${s.id}`})),
+        items: items.map((s) => ({...s, to: `/admin/${s.id}`, count: counts[s.id]})),
       })),
     };
   }
@@ -228,39 +233,46 @@ function useAppNav() {
       icon: SECTION_ICONS[s.icon],
     });
     const website = {label: `${product.short} website`, to: `/${product.slug}`, icon: Home};
-    // A long dashboard (Pirento Black) names a group on each section; the rest are one group.
-    if (sections[0].group) {
-      const groups = Object.entries(
-        Object.groupBy(
-          sections.map((s, i) => ({...item(s, i), g: s.group})),
-          (s) => s.g,
-        ),
-      );
-      return {
-        title: product.name,
-        groups: groups.map(([label, items], i) => ({
-          label,
-          items: i === groups.length - 1 ? [...items, website] : items,
-        })),
-      };
-    }
-    return {title: product.name, groups: [{label: product.short, items: [...sections.map(item), website]}]};
+    // Every dashboard names a group on each section (data/site.js), shown as headings like Pirento Black's.
+    const groups = Object.entries(
+      Object.groupBy(
+        sections.map((s, i) => ({...item(s, i), g: s.group})),
+        (s) => s.g,
+      ),
+    );
+    return {
+      title: product.name,
+      groups: groups.map(([label, items], i) => ({
+        label,
+        items: i === groups.length - 1 ? [...items, website] : items,
+      })),
+    };
   }
   // The Pirento dashboard is the account's own place: money, records, support and settings for every product.
   // It does not list the products; each one is reached from its own site and keeps its own dashboard.
   return {
     title: 'Pirento Ecosystem',
     groups: [
+      {label: 'Home', items: [{label: 'Overview', to: '/dashboard', icon: LayoutDashboard}]},
       {
-        label: 'Account',
+        label: 'Money',
         items: [
-          {label: 'Overview', to: '/dashboard', icon: LayoutDashboard},
+          {label: 'Wallet', to: '/wallet', icon: WalletIcon},
           {label: 'Payments', to: '/payments', icon: ArrowLeftRight},
           {label: 'Receipts', to: '/receipts', icon: Receipt},
-          {label: 'Orders', to: '/orders', icon: ShoppingBag},
           {label: 'Subscriptions', to: '/subscriptions', icon: RefreshCw},
-          {label: 'Wallet', to: '/wallet', icon: WalletIcon},
+        ],
+      },
+      {
+        label: 'Orders and help',
+        items: [
+          {label: 'Orders', to: '/orders', icon: ShoppingBag},
           {label: 'Support', to: '/support', icon: LifeBuoy},
+        ],
+      },
+      {
+        label: 'Settings',
+        items: [
           {label: 'Notifications', to: '/notifications', icon: Bell},
           {label: 'Account', to: '/account', icon: UserRound},
         ],
@@ -273,7 +285,7 @@ function Sidebar({onNavigate}) {
   const {user, signOut} = useSession();
   const staff = isStaffRole(user?.role);
   const inAdmin = useLocation().pathname.startsWith('/admin');
-  const {title, groups} = useAppNav();
+  const {title, groups, role} = useAppNav();
   const product = useProductSite();
   const {pathname} = useLocation();
   const navRef = useRef(null);
@@ -306,15 +318,24 @@ function Sidebar({onNavigate}) {
             {title}
           </>
         ) : (
-          // Pirento's own shells (ecosystem, admin): the logo, then which one this is.
+          // Pirento's own shells: the logo; the ecosystem names itself, admin shows the role badge below instead.
           <>
             <PirentoLogo alt="Pirento" className="h-6 w-auto" />
-            <span className="text-xs font-medium normal-case tracking-normal text-muted">
-              {title.replace('Pirento ', '')}
-            </span>
+            {!role && (
+              <span className="text-xs font-medium normal-case tracking-normal text-muted">
+                {title.replace('Pirento ', '')}
+              </span>
+            )}
           </>
         )}
       </Link>
+      {role && (
+        <p className="mt-4 px-3">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-ink px-3 py-1 text-xs font-medium">
+            <ShieldCheck aria-hidden className="size-3.5" /> {role}
+          </span>
+        </p>
+      )}
 
       <button
         onClick={() => {
@@ -346,6 +367,12 @@ function Sidebar({onNavigate}) {
                   >
                     {item.icon && <item.icon aria-hidden className="size-4 shrink-0" />}
                     <span className="truncate">{item.label}</span>
+                    {item.count > 0 && (
+                      <span className="ml-auto rounded-full bg-stone px-2 text-xs text-ink tabular-nums">
+                        <span className="sr-only">, waiting: </span>
+                        {item.count > 99 ? '99+' : item.count}
+                      </span>
+                    )}
                   </NavLink>
                 </li>
               ))}
@@ -395,8 +422,11 @@ export function AppLayout({children}) {
   const {pathname} = useLocation();
   const product = useProductSite();
   const business = isBusiness(pathname);
-  const {user} = useSession();
-  useEffect(() => setOpen(false), [pathname]);
+  const {user, signOut} = useSession();
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
+  useIdleSignOut(isStaffRole(user?.role), signOut);
 
   return (
     <InApp.Provider value={true}>

@@ -64,6 +64,9 @@
   --color-accent: var(--accent);
   --color-mark: var(--mark);
   --color-on-accent: var(--on-accent);
+  /* A touch of the site's accent on paper: bands and badges. Inline, so a card that sets its own --accent gets its own tint. */
+  --color-tint: color-mix(in srgb, var(--accent) 7%, var(--paper));
+  --color-tint-strong: color-mix(in srgb, var(--accent) 16%, var(--paper));
   --color-inverse: var(--inverse);
   --color-on-inverse: var(--on-inverse);
   --color-inverse-muted: var(--inverse-muted);
@@ -154,6 +157,20 @@ h3,
 @media (min-width: 1024px) {
   .container-x {
     padding-inline: 48px;
+  }
+}
+
+/* A product home's sections after the hero: every second one is a tinted band (dark ones stay dark), so two
+   coloured bands never touch. Sections that start flush under the one before get their top space back here. */
+@layer utilities {
+  .bands > section:nth-child(even):not(.inverse) {
+    background-color: var(--color-tint);
+  }
+  .bands > section:not(:first-child):not(.inverse) {
+    padding-top: 7rem !important;
+    @media (width >= 48rem) {
+      padding-top: 10rem !important;
+    }
   }
 }
 

@@ -38,6 +38,7 @@ export const TicketQueue = () => (
     ]}
     byProduct={{none: 'Account and wallet'}}
     search="Ticket number, email or subject"
+    assign={{path: (id) => `/support/${id}/assign`, area: 'support'}}
     render={(t) => <TicketRow key={t._id} t={t} />}
   />
 );

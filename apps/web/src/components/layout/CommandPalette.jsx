@@ -1,10 +1,11 @@
 // Ctrl/Cmd+K: jump to any product, page or priced service from anywhere in the app shell, plus Intern lessons
-// and open roles found on the server (OpenSearch when it is set up).
+// and open roles found on the server (OpenSearch when it is set up). Staff also find orders, tickets, accounts
+// and Bharat IDs by number, email or name, each from the queue they may open.
 import {aiActions} from '../../data/site';
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {useNavigate} from 'react-router-dom';
 import {CornerDownLeft, FileText, Search} from 'lucide-react';
-import {PRODUCTS, SERVICES} from '@pirento/shared';
+import {ACCESS, PRODUCTS, SERVICES, isBharatId} from '@pirento/shared';
 import {inr} from '../../lib/format';
 import {api} from '../../lib/api/client';
 import {useSession} from '../../lib/api/session';
@@ -41,6 +42,60 @@ const ITEMS = [
   })),
 ];
 
+const q8 = (term) => encodeURIComponent(term);
+/** The searches a staffer's role may run, each giving palette items; a failed one gives none. */
+function staffSearches(role, term) {
+  const may = (area) => ACCESS[area].includes(role);
+  const run = (path, map) =>
+    api(path).then(
+      (rows) => rows.slice(0, 4).map(map),
+      () => [],
+    );
+  const out = [];
+  if (may('orders'))
+    out.push(
+      run(`/orders/staff/queue?q=${q8(term)}`, (o) => ({
+        label: `Order #${o.orderNo}`,
+        hint: `${o.email} · ${o.status.replace('_', ' ')}`,
+        to: `/orders/${o._id}`,
+        kind: 'Order',
+      })),
+    );
+  if (may('support'))
+    out.push(
+      run(`/support/staff/queue?q=${q8(term)}`, (t) => ({
+        label: `Ticket #${t.ticketNo}: ${t.subject}`,
+        hint: `${t.email} · ${t.status}`,
+        to: `/support/${t._id}`,
+        kind: 'Ticket',
+      })),
+    );
+  if (may('users') && !/^\d+$/.test(term))
+    out.push(
+      api(`/auth/admin/users?q=${q8(term)}`).then(
+        (d) =>
+          d.users.slice(0, 4).map((u) => ({
+            label: u.name || u.email,
+            hint: `${u.email} · ${u.role}`,
+            to: `/admin/users/${u._id}`,
+            kind: 'Account',
+          })),
+        () => [],
+      ),
+    );
+  if (may('identity') && isBharatId(term.replace(/\s/g, '')))
+    out.push(
+      api(`/identity/staff/find?bharatId=${q8(term)}`).then(
+        (b) =>
+          b
+            ? [{label: `Bharat ID ${b.bharatId}`, hint: b.status, to: `/admin/users/${b.userId}`, kind: 'Bharat ID'}]
+            : [],
+        () => [],
+      ),
+    );
+  return out;
+}
+
 export function CommandPalette() {
   const ref = useRef(null);
   const [q, setQ] = useState('');
@@ -61,20 +116,21 @@ export function CommandPalette() {
     }
     let live = true;
     const t = setTimeout(() => {
-      api(`/learning/search?q=${encodeURIComponent(term)}`).then(
-        (hits) => {
-          if (live) setFound(hits.map((h) => ({label: h.title, hint: 'Pirento Intern', to: h.to, kind: h.kind})));
-        },
-        () => {
-          if (live) setFound([]);
-        },
-      );
+      Promise.all([
+        api(`/learning/search?q=${encodeURIComponent(term)}`).then(
+          (hits) => hits.map((h) => ({label: h.title, hint: 'Pirento Intern', to: h.to, kind: h.kind})),
+          () => [],
+        ),
+        ...staffSearches(user?.role, term),
+      ]).then((lists) => {
+        if (live) setFound(lists.flat());
+      });
     }, 250);
     return () => {
       live = false;
       clearTimeout(t);
     };
-  }, [q]);
+  }, [q, user?.role]);
 
   useEffect(() => {
     const open = () => {

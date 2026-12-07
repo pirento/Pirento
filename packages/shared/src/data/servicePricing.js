@@ -89,12 +89,3 @@ export const STATIC_SERVICE_PRICES = {
   },
   'black-ai-audit': {product: 'black', name: 'AI Tax Audit & Review', price: 2499, deliveryTime: '3-5 days'},
 };
-
-export function getStaticServicePrice(slug) {
-  return STATIC_SERVICE_PRICES[slug] ?? null;
-}
-
-export function getLegalServicePrice(slug) {
-  const entry = STATIC_SERVICE_PRICES[slug];
-  return entry && entry.product === 'legal' ? entry : null;
-}

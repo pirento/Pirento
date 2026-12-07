@@ -20,11 +20,26 @@ import {
   hearingSoon,
   invoicesPlain,
   morningDigest,
+  financeDaily,
+  orderOverdue,
   partnerPlanEnding,
   renewalSoon,
 } from './notices.js';
 
 const DAY = 24 * HOUR;
+
+/** Live orders past their due date: each claimed once by a conditional update, then the team is told. */
+export async function tellOverdue(now = new Date()) {
+  const late = await Order.find(
+    {status: {$in: ['paid', 'in_progress']}, dueAt: {$lt: now}, overdueToldAt: {$exists: false}},
+    {orderNo: 1, product: 1, serviceName: 1, dueAt: 1, assignee: 1},
+  ).limit(500);
+  for (const o of late) {
+    const claimed = await Order.updateOne({_id: o._id, overdueToldAt: {$exists: false}}, {$set: {overdueToldAt: now}});
+    if (claimed.modifiedCount) orderOverdue(o);
+  }
+  return late.length;
+}
 
 /** Paid orders still missing the customer's answers: a reminder a day after payment and another on day 3. */
 export async function remindWaiting(now = new Date()) {
@@ -82,6 +97,25 @@ export async function sendDigest(now = new Date()) {
   const tickets = support?.notClosed.reduce((n, c) => n + c.count, 0);
   const d = {sales: sold?.sales ?? 0, orders: sold?.orders ?? 0, unassigned, refunds, parcels, tickets};
   morningDigest(yesterday, d);
+  const [inv, cn] = await Promise.all([
+    Invoice.aggregate([
+      {$match: {issuedAt: {$gte: from, $lt: to}}},
+      {
+        $group: {
+          _id: null,
+          invoices: {$sum: 1},
+          total: {$sum: '$amounts.total'},
+          tax: {$sum: {$add: ['$amounts.cgst', '$amounts.sgst', '$amounts.igst']}},
+        },
+      },
+    ]),
+    Invoice.aggregate([
+      {$match: {'creditNote.at': {$gte: from, $lt: to}}},
+      {$group: {_id: null, credits: {$sum: 1}, credited: {$sum: '$amounts.total'}}},
+    ]),
+  ]);
+  d.finance = {invoices: 0, total: 0, tax: 0, credits: 0, credited: 0, ...inv[0], ...cn[0], refunds};
+  financeDaily(yesterday, d.finance);
   return d;
 }
 
@@ -114,6 +148,7 @@ export function startNoticeJobs() {
   runEvery('legal reminders', 10 * 60_000, () => remindLegal());
   runEvery('order notices', HOUR, async () => {
     await remindWaiting();
+    await tellOverdue();
     await remindPartners();
     await warnPlainInvoices();
     await sendDigest();

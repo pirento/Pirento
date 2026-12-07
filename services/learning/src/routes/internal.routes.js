@@ -1,7 +1,7 @@
 // Called by the auth service when an account is deleted: remove everything this service keeps about it.
 import {Router} from 'express';
 import {z} from 'zod';
-import {requireInternal, validate} from '@pirento/shared/server';
+import {exportRoute, requireInternal, validate} from '@pirento/shared/server';
 import {Application} from '../models/Application.js';
 import {Attempt} from '../models/Attempt.js';
 import {Certificate} from '../models/Certificate.js';
@@ -22,6 +22,20 @@ import {Work} from '../models/Work.js';
 
 export const internalRoutes = Router();
 internalRoutes.use('/internal', requireInternal);
+
+/** The person's own records for their data download (auth's /auth/me/export). */
+exportRoute(internalRoutes, (userId) => ({
+  attempts: Attempt.find({userId}),
+  certificates: Certificate.find({userId}),
+  applications: Application.find({userId}),
+  progress: Progress.find({userId}),
+  enrolments: Enrolment.find({userId}),
+  assignments: Assignment.find({userId}),
+  attendance: Attendance.find({userId}),
+  portfolio: Portfolio.find({userId}),
+  jobAlerts: JobAlert.find({userId}),
+  questions: LessonQuestion.find({userId}),
+}));
 
 internalRoutes.post('/internal/forget', validate(z.object({userId: z.string().min(1).max(40)})), async (req, res) => {
   const {userId} = req.body;

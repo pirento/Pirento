@@ -1,7 +1,7 @@
 // Internal routes: forgetting a deleted account, and the Pirento Intern jobs the learning service asks for.
 import {Router} from 'express';
 import {z} from 'zod';
-import {ApiError, requireInternal, validate} from '@pirento/shared/server';
+import {ApiError, exportRoute, requireInternal, validate} from '@pirento/shared/server';
 import {config} from '../config.js';
 import {Chat} from '../models/Chat.js';
 import {Usage} from '../models/Usage.js';
@@ -19,6 +19,14 @@ import {knowledgeText} from '../lib/knowledge.js';
 
 export const internalRoutes = Router();
 internalRoutes.use('/internal', requireInternal);
+
+/** The person's own records for their data download (auth's /auth/me/export). */
+exportRoute(internalRoutes, (userId) => ({
+  chats: Chat.find({userId}),
+  memory: Memory.find({userId}),
+  plans: Subscription.find({userId}),
+  feedback: Feedback.find({userId}),
+}));
 
 internalRoutes.post('/internal/forget', validate(z.object({userId: z.string().min(1).max(40)})), async (req, res) => {
   const {userId} = req.body;

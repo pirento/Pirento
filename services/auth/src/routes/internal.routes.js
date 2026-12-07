@@ -4,7 +4,7 @@ import {Router} from 'express';
 import {z} from 'zod';
 import {TERMS_VERSION, toPhone} from '@pirento/shared';
 import {ACCESS, conflict, isId, isProduction, requireInternal, validate} from '@pirento/shared/server';
-import {AuditLog} from '../models/AuditLog.js';
+import {writeAudit} from '../lib/audit.js';
 import {User} from '../models/User.js';
 import {deliver, sendDirect, takeOnce, toStaff} from '../lib/notices.js';
 import {Notice} from '../models/Notice.js';
@@ -32,7 +32,7 @@ internalRoutes.post(
     }),
   ),
   async (req, res) => {
-    await AuditLog.create(req.body);
+    await writeAudit(req.body);
     res.json({data: {ok: true}});
   },
 );
@@ -419,7 +419,7 @@ internalRoutes.post(
 /** Active staff in some roles (ids and emails), for sharing work out evenly (support's ticket routing). */
 internalRoutes.post(
   '/internal/staff-of',
-  validate(z.object({roles: z.array(z.string().max(20)).min(1).max(4)})),
+  validate(z.object({roles: z.array(z.string().max(20)).min(1).max(16)})),
   async (req, res) => {
     const staff = await User.find({role: {$in: req.body.roles}, suspended: {$ne: true}}, {email: 1})
       .limit(200)

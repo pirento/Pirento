@@ -46,6 +46,7 @@ Theme on `<html data-mode="light|dark">`, applied by an inline `<head>` script b
 | `--inverse-rule`  | `#24443a` | `#2a4a40` | Borders on dark panels                                   |
 
 - Accent coverage stays under about 5% of any screen.
+- **Tint (Pirento addition):** `bg-tint` (the accent at 7% on paper) and `bg-tint-strong` (16%) colour bands, badges and small cards; they are surfaces, not accent, so they do not count toward the 5%. On a product home every second section after the hero is a tinted band (`.bands` in `index.css`), so two tinted bands never touch; a card that sets its own `--accent` (Goes well with, Pirento One's lines) gets its own product's tint.
 - Success, warning and error states (forms, payment status) reuse ink and accent plus a clear text label and an icon. Do not add new bright colours.
 - `::selection` uses an accent background with ink text. The `theme-color` meta is `#f1f3f0` or `#0b1a16`.
 - Inverse panels stay dark in dark mode.

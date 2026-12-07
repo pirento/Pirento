@@ -1,4 +1,4 @@
-// A finance-only form on the user page: credit or debit a wallet with a reason.
+// A finance-only form on the user page: credit or debit a wallet with a reason. Large ones wait for a second person.
 import {useState} from 'react';
 import {Button} from '../../components/ui/Button';
 import {api} from '../../lib/api/client';
@@ -8,15 +8,25 @@ export function WalletAdjust({userId, onDone}) {
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
+  const [note, setNote] = useState('');
+  // One key per adjustment, so a double click or a retry moves the money once.
+  const [key, setKey] = useState(() => crypto.randomUUID());
   const submit = async (e) => {
     e.preventDefault();
     if (!confirm(`${type === 'credit' ? 'Add' : 'Take'} ₹${amount} ${type === 'credit' ? 'to' : 'from'} this wallet?`))
       return;
     setError('');
+    setNote('');
     try {
-      await api('/wallet/staff/adjust', {method: 'POST', body: {userId, type, amount: Number(amount), reason}});
+      const out = await api('/wallet/staff/adjust', {
+        method: 'POST',
+        body: {userId, type, amount: Number(amount), reason, key},
+      });
       setAmount('');
       setReason('');
+      setKey(crypto.randomUUID());
+      if (out.pending)
+        setNote(`Over ₹${out.limit.toLocaleString('en-IN')}: it waits for a second person in Payments → Approvals.`);
       onDone();
     } catch (err) {
       setError(err.message);
@@ -63,6 +73,11 @@ export function WalletAdjust({userId, onDone}) {
       {error && (
         <p role="alert" className="w-full text-sm">
           ⚠ {error}
+        </p>
+      )}
+      {note && (
+        <p role="status" className="w-full text-sm text-muted">
+          {note}
         </p>
       )}
     </form>

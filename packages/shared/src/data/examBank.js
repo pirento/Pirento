@@ -592,17 +592,6 @@ const BANKS = {
   design: design,
 };
 
-/** Resolves a free-form track label to a bank; unknown tracks get 'general'. */
-export function bankFor(track) {
-  const slug = (track ?? '').toLowerCase().trim().replace(/\s+/g, '-');
-  for (const key of Object.keys(BANKS)) {
-    if (key !== 'general' && (slug.includes(key) || key.includes(slug)) && slug.length >= 4) {
-      return {track: key, questions: BANKS[key]};
-    }
-  }
-  return {track: 'general', questions: BANKS.general};
-}
-
 // Public track list (names only — answers never leave the server).
 export const TRACKS = [
   {slug: 'general', name: 'General'},

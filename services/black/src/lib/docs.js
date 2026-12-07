@@ -180,10 +180,12 @@ export async function payDoc(doc, {stamp: pick, sign}, req) {
   const code = blackCode(crypto.randomBytes(8));
   const claimed = await Doc.findOneAndUpdate(
     {_id: doc._id, status: 'draft'},
-    {$set: {status: 'paying', price, stamp: stamp ?? undefined, code, signers}},
+    {$set: {status: 'paying', price, stamp: stamp ?? undefined, code, signers}, $inc: {tries: 1}},
     {new: true},
   );
   if (!claimed) throw conflict('NOT_DRAFT', 'This document is already paid for');
+  // A try given back (the e-stamp could not be paid) keeps its refs; the next try pays under new ones.
+  const at = claimed.tries > 1 ? `-${claimed.tries}` : '';
   const back = async (why) => {
     await Doc.updateOne(
       {_id: doc._id, status: 'paying'},
@@ -193,18 +195,21 @@ export async function payDoc(doc, {stamp: pick, sign}, req) {
   };
   // The signed-in person pays: themselves, or a professional for a client, whose document goes on their daily bill.
   const payer = req.user.sub;
-  const ref = `black-doc-${doc._id}`;
+  const ref = `black-doc-${doc._id}${at}`;
   if (req.pro) await charge(req, {kind: 'doc', ref, amount: price, note: t.title}).catch(back);
   else await debit(payer, price, ref, `${t.title} · Pirento Black`).catch(back);
   const refund = (why) =>
-    req.pro ? uncharge(ref) : credit(payer, price, `refund-black-doc-${doc._id}`, `${t.title}: ${why}`);
+    req.pro ? uncharge(ref) : credit(payer, price, `refund-black-doc-${doc._id}${at}`, `${t.title}: ${why}`);
   if (stamp) {
-    await debit(payer, stamp.price, `black-stamp-${doc._id}`, `E-stamp ${rupees(stamp.value)} (${stamp.state})`).catch(
-      async (err) => {
-        await refund('not paid in full').catch(() => {});
-        return back(err);
-      },
-    );
+    await debit(
+      payer,
+      stamp.price,
+      `black-stamp-${doc._id}${at}`,
+      `E-stamp ${rupees(stamp.value)} (${stamp.state})`,
+    ).catch(async (err) => {
+      await refund('not paid in full').catch(() => {});
+      return back(err);
+    });
   }
   const blocks = blocksOf(claimed, claimed.draft.paragraphs, new Date());
   // A professional's document carries who drafted it, with their registration, after the signatures.
@@ -236,9 +241,12 @@ export async function payDoc(doc, {stamp: pick, sign}, req) {
   } catch (err) {
     await refund('Digio refused').catch((e) => console.error('black refund', doc.no, e.message));
     if (stamp)
-      await credit(payer, stamp.price, `refund-black-stamp-${doc._id}`, `E-stamp for ${t.title}: Digio refused`).catch(
-        (e) => console.error('black stamp refund', doc.no, e.message),
-      );
+      await credit(
+        payer,
+        stamp.price,
+        `refund-black-stamp-${doc._id}${at}`,
+        `E-stamp for ${t.title}: Digio refused`,
+      ).catch((e) => console.error('black stamp refund', doc.no, e.message));
     await Doc.updateOne({_id: doc._id}, {$set: {status: 'failed', reason: err.message.slice(0, 200)}});
     throw err;
   }

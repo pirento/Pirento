@@ -36,7 +36,13 @@ export async function refresh() {
 }
 
 // On these a 401 means a wrong password or a dead cookie, not an expired token, so they never retry.
-const NO_RETRY = ['/api/auth/refresh', '/api/auth/password/login', '/api/auth/staff/login', '/api/auth/google'];
+const NO_RETRY = [
+  '/api/auth/refresh',
+  '/api/auth/password/login',
+  '/api/auth/staff/login',
+  '/api/auth/staff/login/code',
+  '/api/auth/google',
+];
 
 // Headers every call under a path carries for this tab: a professional's chosen client on Pirento Black.
 const scoped = new Map(); // prefix → {name, value}

@@ -1,4 +1,4 @@
-// The site settings a superadmin can change without a deploy (banner, paused checkouts). One document, _id 'site'.
+// The site settings a superadmin can change without a deploy (banner, paused checkouts, kill switches). One document, _id 'site'.
 import mongoose from 'mongoose';
 import {cached, forgetOnWrite} from '@pirento/shared/server';
 
@@ -11,6 +11,7 @@ const schema = new mongoose.Schema({
     link: {type: String, default: '', maxlength: 200}, // a path on this site, e.g. /legal
   },
   paused: {type: [String], default: []}, // product slugs whose checkout is closed for now
+  stopped: {type: [String], default: []}, // KILL_SWITCHES ids a superadmin stopped
 });
 forgetOnWrite(schema, 'catalog:settings');
 export const Settings = mongoose.model('Settings', schema);
@@ -20,5 +21,6 @@ export const readSettings = () =>
   cached(
     'catalog:settings',
     60,
-    async () => (await Settings.findById('site').lean()) ?? {banner: {on: false, text: '', link: ''}, paused: []},
+    async () =>
+      (await Settings.findById('site').lean()) ?? {banner: {on: false, text: '', link: ''}, paused: [], stopped: []},
   );
