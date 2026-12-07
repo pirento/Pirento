@@ -6407,7 +6407,7 @@ let caHolder; // a CA with an issued Bharat ID, for Pirento Black's professional
 
   // Pirento Pass: a superadmin makes one from an AI plan; a customer buys it from the wallet, once a day.
   const aiPlan = (
-    await call('/ai/staff/plans', {
+    await call('/ai/staff/ai/plans', {
       method: 'POST',
       token: boss,
       body: {name: `Pass AI ${Date.now() % 1e5}`, price: 9900, dailyLimit: 50, months: 1},
@@ -6418,7 +6418,11 @@ let caHolder; // a CA with an issued Bharat ID, for Pirento Black's professional
     token: boss,
     body: {name: 'E2E pass', price: 14900, months: 2, aiPlanId: aiPlan?._id ?? '', vaultPlanId: ''},
   });
-  check('a superadmin makes a pass from an AI plan', pass.data?.ai?.name === aiPlan?.name, pass);
+  check(
+    'a superadmin makes a pass from an AI plan',
+    Boolean(aiPlan?.name) && pass.data?.ai?.name === aiPlan.name,
+    pass,
+  );
   check(
     'a pass needs a real plan',
     (
