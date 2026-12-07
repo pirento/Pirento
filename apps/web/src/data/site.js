@@ -178,6 +178,7 @@ export const home = {
   marquee: 'Ten products, one account',
   // Under each family stack: how to move it.
   stackHint: 'Swipe left for the next card',
+  stackBack: 'Swipe right to go back',
   ecosystem: {
     label: 'Ecosystem',
     title: 'Ten products, / grouped by need.',

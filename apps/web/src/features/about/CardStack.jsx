@@ -4,7 +4,7 @@
 // cards simply sit in a grid.
 import {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import gsap from 'gsap';
-import {ArrowLeft} from 'lucide-react';
+import {ArrowLeft, ArrowRight} from 'lucide-react';
 import {home} from '../../data/site';
 import {reducedMotion} from '../../lib/motion';
 import {FamilyCard} from './FamilyCard';
@@ -288,10 +288,18 @@ function Deck({items, label}) {
             {two(active + 1)} / {two(count)}
           </span>
           <span aria-hidden className="h-px w-8 bg-rule" />
-          <span className="flex items-center gap-1.5">
-            <ArrowLeft aria-hidden className="size-3.5" />
-            {home.stackHint}
-          </span>
+          {/* The deck stops at the last card, so there the hint points back instead of on. */}
+          {active < count - 1 ? (
+            <span className="flex items-center gap-1.5">
+              <ArrowLeft aria-hidden className="size-3.5" />
+              {home.stackHint}
+            </span>
+          ) : (
+            <span className="flex items-center gap-1.5">
+              {home.stackBack}
+              <ArrowRight aria-hidden className="size-3.5" />
+            </span>
+          )}
         </div>
         <p className="sr-only" aria-live="polite">
           {items[active].name}, {active + 1} of {count}
