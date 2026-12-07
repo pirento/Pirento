@@ -111,6 +111,63 @@ export function Numbers() {
           </>
         )}
       </section>
+
+      {revenue && <Customers />}
     </div>
+  );
+}
+
+/** Who came back and what they bought together, from the last year of invoices (money roles only). */
+function Customers() {
+  const {data, error} = useApi('/orders/staff/numbers/customers');
+  const longest = Math.max(0, ...(data?.cohorts ?? []).map((c) => c.back.length));
+  const name = (slug) => getProduct(slug)?.name ?? slug;
+  return (
+    <section className="space-y-6">
+      <Label n={5}>Customers</Label>
+      {error && <p role="alert">⚠ {error.message}</p>}
+      {data && (
+        <>
+          <StatsRow
+            stats={[
+              {value: String(data.buyers), label: 'buyers in the last year'},
+              {value: pct(data.repeat, data.buyers), label: 'bought in more than one month'},
+              {value: pct(data.multiProduct, data.buyers), label: 'bought from more than one product'},
+            ]}
+          />
+          <p className="text-sm text-muted">
+            Each row is the month people first bought; the columns show what share of them bought again 1, 2 … months
+            later. Counted from issued invoices only.
+          </p>
+          <DataTable
+            rows={data.cohorts}
+            rowKey={(r) => r.month}
+            csvName="cohorts.csv"
+            empty="No first purchases in the last six months."
+            columns={[
+              {label: 'First bought', cell: (r) => r.month},
+              {label: 'People', right: true, cell: (r) => r.people},
+              ...Array.from({length: longest}, (_, i) => ({
+                label: `+${i + 1} mo`,
+                right: true,
+                cell: (r) => (i < r.back.length ? pct(r.back[i], r.people) : ''),
+                csv: (r) => (i < r.back.length ? r.back[i] : ''),
+              })),
+            ]}
+          />
+          <p className="eyebrow">Bought together</p>
+          <DataTable
+            rows={data.pairs}
+            rowKey={(r) => r.products.join('+')}
+            csvName="bought-together.csv"
+            empty="No one bought from two products yet."
+            columns={[
+              {label: 'Products', cell: (r) => r.products.map(name).join(' + ')},
+              {label: 'People', right: true, cell: (r) => r.people},
+            ]}
+          />
+        </>
+      )}
+    </section>
   );
 }
