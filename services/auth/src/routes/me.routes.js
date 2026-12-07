@@ -8,6 +8,7 @@ import {MIN_PASSWORD, hashPassword, verifyPassword} from '../lib/password.js';
 import {DeletionRequest} from '../models/DeletionRequest.js';
 import {User} from '../models/User.js';
 import {Notice} from '../models/Notice.js';
+import {FamilyLink} from '../models/FamilyLink.js';
 import {deletionNotice, deletionToDecide, passwordChanged} from '../lib/accountNotices.js';
 
 export const meRoutes = Router();
@@ -198,9 +199,10 @@ meRoutes.put(
  */
 meRoutes.get('/me/export', async (req, res) => {
   const userId = req.user.sub;
-  const [user, notices] = await Promise.all([
+  const [user, notices, family] = await Promise.all([
     User.findById(userId).select('+signIns +staffNotes +tags'),
     Notice.find({userId}).sort({createdAt: -1}).limit(500).lean(),
+    FamilyLink.find({$or: [{ownerId: userId}, {memberId: userId}]}).lean(),
   ]);
   if (!user) throw notFound('Account not found');
   const parts = await Promise.all(
@@ -222,6 +224,7 @@ meRoutes.get('/me/export', async (req, res) => {
         exportedAt: new Date(),
         account: scrub(user.toJSON()),
         notices: scrub(notices),
+        family: scrub(family),
         ...Object.fromEntries(parts),
         vault: 'Pirento Vault is not in this file: open it with your Bharat ID PIN to see or download what it holds.',
       },

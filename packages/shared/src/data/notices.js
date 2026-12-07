@@ -50,6 +50,20 @@ export const NOTICE_EVENTS = [
     sample: {brand: 'Pirento Legal', label: 'Order #100231', big: 'Paid · ₹999', note: 'Invoice PIR/26-27/00012.'},
   },
   {
+    id: 'family.invite',
+    product: 'account',
+    title: 'Asked to join someone’s family',
+    channels: quiet,
+    sample: {brand: 'Pirento', label: 'Family', big: 'Asha asked you to join their family', note: 'Accept to share.'},
+  },
+  {
+    id: 'family.money',
+    product: 'wallet',
+    title: 'Money from family',
+    channels: usual,
+    sample: {brand: 'Pirento', label: 'Wallet', big: '₹1,000 from Asha', note: 'It is in your Pirento wallet.'},
+  },
+  {
     id: 'referral.reward',
     product: 'orders',
     title: 'A friend’s first order is done: your code',

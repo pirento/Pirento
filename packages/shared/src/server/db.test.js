@@ -24,7 +24,11 @@ test('createWithin keeps a row under the limit and takes back one over it, even 
   const Model = {
     create: async (doc) => (rows.push({...doc, _id: rows.length + 1}), rows.at(-1)),
     countDocuments: async () => rows.length,
-    deleteOne: async ({_id}) => rows.splice(rows.findIndex((r) => r._id === _id), 1),
+    deleteOne: async ({_id}) =>
+      rows.splice(
+        rows.findIndex((r) => r._id === _id),
+        1,
+      ),
   };
   assert.ok(await createWithin(Model, {}, 2, {n: 1}));
   // Two at once: both are saved before either counts, so both see 3 and both go back.

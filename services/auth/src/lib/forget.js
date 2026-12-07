@@ -6,6 +6,7 @@ import {endAllSessions} from './session.js';
 import {NoticeDelivery} from '../models/NoticeDelivery.js';
 import {Notice} from '../models/Notice.js';
 import {NoticeQueue} from '../models/NoticeQueue.js';
+import {FamilyLink} from '../models/FamilyLink.js';
 import {PushSub} from '../models/PushSub.js';
 
 /**
@@ -45,5 +46,6 @@ export async function forgetUser(user) {
   await NoticeDelivery.deleteMany({userId: String(user._id)});
   await NoticeQueue.deleteMany({userId: String(user._id)});
   await PushSub.deleteMany({userId: String(user._id)});
+  await FamilyLink.deleteMany({$or: [{ownerId: String(user._id)}, {memberId: String(user._id)}]});
   return user;
 }
