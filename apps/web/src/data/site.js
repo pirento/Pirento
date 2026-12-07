@@ -2300,6 +2300,30 @@ export const whatsappCopy = {
 };
 
 // Invoices (features/orders/InvoiceDoc.jsx, admin → Invoices, the account's billing details).
+/** Account → Family: invite by mobile; a member shares only their name, masked mobile and Bharat ID status. */
+export const familyCopy = {
+  title: 'Family',
+  intro: (r) =>
+    `Invite up to ${r.maxMembers} people by the mobile on their Pirento account. Once they accept you see whether their Bharat ID is issued and can send them wallet money (up to ₹${r.maxSendRupees.toLocaleString('en-IN')} at a time). Nothing else of their account is shared.`,
+  phone: 'Their mobile',
+  relation: 'Who they are to you (optional)',
+  invite: 'Invite',
+  invited: 'Invitation sent.',
+  none: 'No one in your family list yet.',
+  asked: (name) => `${name} asked you to join their family`,
+  accept: 'Accept',
+  decline: 'Turn down',
+  remove: 'Remove',
+  leave: 'Leave',
+  waiting: 'Waiting for them to accept',
+  bharatId: {true: 'Bharat ID issued', false: 'No Bharat ID yet', null: 'Bharat ID status unknown'},
+  send: 'Send money',
+  amount: 'Amount (₹)',
+  sent: (rupees, name) => `₹${rupees} sent to ${name}.`,
+  confirm: (rupees, name) => `Send ₹${rupees} from your wallet to ${name}?`,
+  inFamilyOf: (name) => `In ${name}'s family`,
+};
+
 export const invoiceCopy = {
   taxTitle: 'Tax invoice',
   plainTitle: 'Invoice',
