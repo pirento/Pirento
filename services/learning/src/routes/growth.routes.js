@@ -4,7 +4,17 @@ import crypto from 'node:crypto';
 import {Router} from 'express';
 import {z} from 'zod';
 import {handleProblem, shortName, standingOf} from '@pirento/shared';
-import {badInput, cached, conflict, indiaDay, isId, notFound, requireAuth, validate} from '@pirento/shared/server';
+import {
+  badInput,
+  cached,
+  conflict,
+  createWithin,
+  indiaDay,
+  isId,
+  notFound,
+  requireAuth,
+  validate,
+} from '@pirento/shared/server';
 import {httpUrl} from '../lib/urls.js';
 import {ask} from '../lib/ai.js';
 import {countsFor, standingFor} from '../lib/standing.js';
@@ -152,9 +162,9 @@ me.get('/alerts', async (req, res) => {
 
 me.post('/alerts', validate(alertBody), async (req, res) => {
   if (!Object.values(req.body).some(Boolean)) throw badInput('Choose at least one thing to match');
-  // shortcut: count then create may let a double click save a fourth; harmless, it is only a saved search.
-  if ((await JobAlert.countDocuments({userId: req.user.sub})) >= 3) throw badInput('Up to 3 job alerts');
-  res.status(201).json({data: await JobAlert.create({...req.body, userId: req.user.sub})});
+  const alert = await createWithin(JobAlert, {userId: req.user.sub}, 3, {...req.body, userId: req.user.sub});
+  if (!alert) throw badInput('Up to 3 job alerts');
+  res.status(201).json({data: alert});
 });
 
 me.delete('/alerts/:id', async (req, res) => {

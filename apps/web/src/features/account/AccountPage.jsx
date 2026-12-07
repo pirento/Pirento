@@ -15,6 +15,7 @@ import {DeleteAccount} from './DeleteAccount';
 import {PasswordCard} from './PasswordCard';
 import {SecurityCard} from './SecurityCard';
 import {BillingCard} from './BillingCard';
+import {FamilyCard} from './FamilyCard';
 
 /** Pick a user ID once (accounts made by email code have none). */
 function UserIdForm({me, onDone}) {
@@ -135,6 +136,7 @@ export function Account() {
       {me.data && <PasswordCard n={2} me={me.data} onDone={me.reload} />}
       {me.data && <SecurityCard n={3} me={me.data} />}
       {me.data && <BillingCard n={4} />}
+      {me.data && <FamilyCard n={5} />}
     </div>
   );
 }

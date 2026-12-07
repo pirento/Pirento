@@ -105,6 +105,17 @@ export const commissionPaid = (order, c) =>
     link: '/one/dashboard',
   });
 
+/** A friend's first order with this person's invite code is done: their own one-time code. */
+export const referralReward = (userId, c) =>
+  notify(userId, {
+    event: 'referral.reward',
+    brand: 'Pirento',
+    label: `Code ${c.code}`,
+    big: `₹${c.value} off your next order`,
+    note: `A friend's first order is done. Use it on an order of ₹${c.minAmount} or more by ${c.expiresAt.toLocaleDateString('en-IN', {timeZone: 'Asia/Kolkata'})}.`,
+    link: '/subscriptions#invite',
+  });
+
 // Wallet sales (plans, places, credits) by a member's client: held a few days, then paid.
 export const saleCommissionHeld = (row) =>
   notify(row.userId, {
@@ -143,6 +154,26 @@ export const partnerPlanEnding = (partner) =>
     note: `Buy it again to keep ${partner.plan.commissionPct}% on referred orders.`,
     link: '/one/dashboard/plans',
     once: `partner-expiring-${partner.userId}-${new Date(partner.plan.until).toISOString().slice(0, 10)}`,
+  });
+
+export const memberRemoved = (partner) =>
+  notify(partner.userId, {
+    event: 'partner.membership',
+    brand: 'Pirento One',
+    label: `Member ${partner.code}`,
+    big: 'Taken off Pirento One',
+    note: `${partner.removed.reason} Your links and certificate stop working; write to support if this is a mistake.`,
+    link: '/one/dashboard',
+  });
+
+export const memberRestored = (partner) =>
+  notify(partner.userId, {
+    event: 'partner.membership',
+    brand: 'Pirento One',
+    label: `Member ${partner.code}`,
+    big: 'Back on Pirento One',
+    note: 'Your links, bookings and certificate work again.',
+    link: '/one/dashboard',
   });
 
 // ── Parcels (Giftox, and parcels the team books by hand) ──

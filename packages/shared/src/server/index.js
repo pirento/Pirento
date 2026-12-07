@@ -9,7 +9,7 @@ export {safeEqual, requireInternal, callService, audit, requireBharatId, isStopp
 export {notify, notifyStaff, clearStaffNotices, alertTeam} from './notices.js';
 export {validate} from './validate.js';
 export {sendWhatsApp, waId, whatsappNumber, whatsappOn, whatsappSignatureOk} from './whatsapp.js';
-export {start, nextSeq, isId, searchFilter} from './db.js';
+export {start, nextSeq, isId, searchFilter, createWithin} from './db.js';
 export {indiaDay, lastIndiaMonth} from './time.js';
 export {HOUR, MINUTE, runEvery} from './jobs.js';
 export {keyFrom, encrypt, decrypt, deviceHash} from './crypto.js';

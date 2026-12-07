@@ -204,6 +204,23 @@ export function OneAdmin() {
   const {user} = useSession();
   const finance = ACCESS.partners.includes(user?.role); // the auditor reads these; the server refuses its changes
   const board = useApi('/orders/staff/one/leaderboard');
+  const [note, setNote] = useState('');
+  // Taking a member off stops new clients, bookings and commission, and their certificate shows as no longer valid.
+  const setMember = async (r) => {
+    setNote('');
+    const reason = r.removed ? '' : window.prompt(`Why is ${r.code} taken off Pirento One? The member sees this.`);
+    if (reason === null || (!r.removed && reason.trim().length < 3)) return;
+    if (r.removed && !window.confirm(`Put ${r.code} back on Pirento One?`)) return;
+    try {
+      await api(`/orders/staff/one/members/${r.code}/${r.removed ? 'restore' : 'remove'}`, {
+        method: 'POST',
+        body: r.removed ? {} : {reason: reason.trim()},
+      });
+      board.reload();
+    } catch (err) {
+      setNote(err.message);
+    }
+  };
   return (
     <div className="space-y-10">
       <h2 className="text-2xl">Pirento One selling</h2>
@@ -235,8 +252,27 @@ export function OneAdmin() {
           {label: 'Held', right: true, cell: (r) => (r.saleHeld ? money(r.saleHeld) : '—')},
           {label: 'Quizzes', right: true, cell: (r) => r.trained},
           {label: 'PAN', cell: (r) => (r.pan ? 'Yes' : 'No')},
+          {
+            label: 'Status',
+            csv: (r) => (r.removed ? `Taken off: ${r.removed.reason}` : 'Active'),
+            cell: (r) => (
+              <span className="flex items-center justify-end gap-3 whitespace-nowrap">
+                <span title={r.removed?.reason}>{r.removed ? 'Taken off' : 'Active'}</span>
+                {finance && (
+                  <button onClick={() => setMember(r)} className="text-sm underline">
+                    {r.removed ? 'Restore' : 'Remove'}
+                  </button>
+                )}
+              </span>
+            ),
+          },
         ]}
       />
+      {note && (
+        <p role="alert" className="text-sm">
+          ⚠ {note}
+        </p>
+      )}
       {finance && (
         <>
           <h3 className="text-xl">TDS report</h3>

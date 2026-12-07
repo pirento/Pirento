@@ -3,7 +3,19 @@
 import crypto from 'node:crypto';
 import {Router} from 'express';
 import {z} from 'zod';
-import {GIFTOX, NO_COMMISSION, ONE_LINES, packageOf, panProblem, rateOf, validateIntake} from '@pirento/shared';
+import {
+  BRAND,
+  GIFTOX,
+  NO_COMMISSION,
+  ONE_LINES,
+  PRODUCT_COLOURS,
+  oneCertNo,
+  packageOf,
+  panProblem,
+  parseOneCert,
+  rateOf,
+  validateIntake,
+} from '@pirento/shared';
 import {
   ApiError,
   badInput,
@@ -13,6 +25,7 @@ import {
   encrypt,
   indiaDay,
   isId,
+  notFound,
   requireAuth,
   requireBharatId,
   validate,
@@ -62,6 +75,43 @@ partnerRoutes.post(
   },
 );
 
+/**
+ * Anyone checks a member certificate (PO-…) on Verify: the name and last four of the member's Bharat ID, since when,
+ * the products they passed the quiz for, and whether it holds (still a member, Bharat ID still live). Never money.
+ */
+partnerRoutes.get('/one/certificates/:ref', async (req, res) => {
+  const code = parseOneCert(req.params.ref);
+  const partner =
+    code && (await Partner.findOne({code}, {userId: 1, code: 1, createdAt: 1, trained: 1, removed: 1}).lean());
+  if (!partner) throw notFound('No Pirento One member has this certificate number');
+  const id = await callService(config.identityUrl, '/internal/issued', {userId: partner.userId});
+  res.json({
+    data: {
+      number: oneCertNo(partner.code),
+      code: partner.code,
+      name: id.name,
+      last4: id.last4,
+      since: partner.createdAt,
+      trained: partner.trained.map((t) => t.product),
+      valid: id.issued && !partner.removed?.at,
+      ended: partner.removed?.at ? 'removed' : id.issued ? null : 'bharat-id', // why it no longer holds
+    },
+  });
+});
+
+/**
+ * A member's badge for their own website: an SVG that says whether the certificate holds today, to be wrapped in a
+ * link to /verify/<number>. Read live, kept an hour by browsers; it names only the certificate number.
+ */
+partnerRoutes.get('/one/badge/:ref', async (req, res) => {
+  const code = parseOneCert(req.params.ref);
+  const partner = code && (await Partner.findOne({code}, {userId: 1, code: 1, removed: 1}).lean());
+  const id = partner && (await callService(config.identityUrl, '/internal/issued', {userId: partner.userId}));
+  const valid = Boolean(partner && id?.issued && !partner.removed?.at);
+  res.set({'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'public, max-age=3600'});
+  res.send(oneBadge(partner ? oneCertNo(partner.code) : 'Not found', valid));
+});
+
 partnerRoutes.use('/partner', requireAuth, requireBharatId); // Pirento One opens once a Bharat ID is issued
 
 /** The caller's member record, made on first use. Joining twice returns the same code. */
@@ -87,6 +137,15 @@ const mustBeMember = async (req) => {
   return partner;
 };
 
+const REMOVED = 'Our team has taken you off Pirento One. Write to support if you think this is a mistake.';
+
+/** A member the team has not taken off: only they find clients, book, train or buy a plan. */
+const mustBeActive = async (req) => {
+  const partner = await mustBeMember(req);
+  if (partner.removed?.at) throw new ApiError(403, 'MEMBER_REMOVED', REMOVED);
+  return partner;
+};
+
 /** Joining puts you on the free plan. */
 partnerRoutes.post('/partner/join', async (req, res) => {
   const partner = await partnerOf(req);
@@ -98,7 +157,9 @@ partnerRoutes.post(
   '/partner/plan',
   validate(z.object({planId: z.string().refine(isId, 'Not a plan')})),
   async (req, res) => {
-    const partner = await buyPlan(await partnerOf(req), req.body.planId);
+    const member = await partnerOf(req);
+    if (member.removed?.at) throw new ApiError(403, 'MEMBER_REMOVED', REMOVED);
+    const partner = await buyPlan(member, req.body.planId);
     res.json({data: {code: partner.code, plan: await planOf(partner)}});
   },
 );
@@ -139,6 +200,8 @@ partnerRoutes.get('/partner/me', async (req, res) => {
   res.json({
     data: {
       code: partner.code,
+      since: partner.createdAt,
+      removed: partner.removed?.at ? {at: partner.removed.at, reason: partner.removed.reason} : null,
       plan,
       // What each line earns on this plan today, with the level bonus where the line earns at all.
       rates: ONE_LINES.map((l) => {
@@ -191,7 +254,7 @@ partnerRoutes.put(
 // ── Product quizzes ──
 
 partnerRoutes.get('/partner/training', async (req, res) => {
-  const partner = await mustBeMember(req);
+  const partner = await mustBeActive(req);
   const passed = new Set(partner.trained.map((t) => t.product));
   res.json({data: trainable.map((t) => ({...publicQuiz(quizOf(t.slug)), passed: passed.has(t.slug)}))});
 });
@@ -200,7 +263,7 @@ partnerRoutes.post(
   '/partner/training/:slug',
   validate(z.object({answers: z.array(z.number().int().min(0).max(9)).max(10)})),
   async (req, res) => {
-    await mustBeMember(req);
+    await mustBeActive(req);
     const quiz = quizOf(String(req.params.slug));
     if (!quiz) throw badInput('No quiz for this product');
     const ok = passes(quiz, req.body.answers);
@@ -235,7 +298,7 @@ partnerRoutes.post(
     }),
   ),
   async (req, res) => {
-    const partner = await mustBeMember(req);
+    const partner = await mustBeActive(req);
     const service = await liveService(req.body.serviceSlug);
     if (!service?.price) throw new ApiError(400, 'NOT_FOR_SALE', 'This service cannot be bought online yet');
     if (NO_COMMISSION.includes(service.product)) throw badInput('Pirento One does not sell this product');
@@ -306,3 +369,16 @@ partnerRoutes.post(
     });
   },
 );
+
+/** The badge drawn in Pirento One's own colours (brand register); `number` is a PO- code or "Not found". */
+function oneBadge(number, valid) {
+  const {dark, accent} = PRODUCT_COLOURS.one;
+  const line = valid ? 'Verified member' : 'Not valid today';
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="220" height="56" viewBox="0 0 220 56" role="img" aria-label="Pirento One: ${line}, ${number}">
+<rect width="220" height="56" rx="12" fill="${dark}"/>
+<circle cx="28" cy="28" r="12" fill="${valid ? accent : BRAND.neutral}"/>
+<path d="M22 28l4 4 8-8" stroke="${dark}" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"${valid ? '' : ' opacity="0"'}/>
+<text x="50" y="24" fill="${BRAND.white}" font-family="system-ui, sans-serif" font-size="13" font-weight="600">Pirento One · ${line}</text>
+<text x="50" y="42" fill="${BRAND.neutral}" font-family="system-ui, sans-serif" font-size="11">${number} · check on pirento.com</text>
+</svg>`;
+}

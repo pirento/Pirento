@@ -1981,6 +1981,47 @@ check(
   'join is idempotent',
   (await call('/orders/partner/join', {method: 'POST', token: user})).data?.code === partner.code,
 );
+{
+  // The member certificate: PO- and the code, read on Verify; finance takes a member off and puts them back.
+  const certNo = `PO-${partner.code.slice(1)}`;
+  const cert = (await call(`/orders/one/certificates/${certNo.toLowerCase()}`)).data;
+  check(
+    'One certificate verifies with the name and Bharat ID last 4, no money',
+    cert?.valid === true && cert.name && cert.last4 === appr.bharatId.slice(-4) && !('plan' in cert),
+    cert,
+  );
+  check('an unknown One certificate is 404', (await call('/orders/one/certificates/PO-000000')).status === 404);
+  check(
+    'a customer cannot take a member off',
+    (
+      await call(`/orders/staff/one/members/${partner.code}/remove`, {
+        method: 'POST',
+        token: user,
+        body: {reason: 'x'.repeat(5)},
+      })
+    ).status === 403,
+  );
+  const off = await call(`/orders/staff/one/members/${partner.code}/remove`, {
+    method: 'POST',
+    token: boss,
+    body: {reason: 'Shared a wrong price with a client.'},
+  });
+  check('finance takes a member off', off.status === 200, off);
+  check(
+    'a removed member shows as no longer valid',
+    (await call(`/orders/one/certificates/${certNo}`)).data?.ended === 'removed',
+  );
+  check(
+    'a removed member cannot book',
+    (await call('/orders/partner/training', {token: user})).error?.code === 'MEMBER_REMOVED',
+  );
+  check(
+    'a member is restored once',
+    (await call(`/orders/staff/one/members/${partner.code}/restore`, {method: 'POST', token: boss})).status === 200 &&
+      (await call(`/orders/staff/one/members/${partner.code}/restore`, {method: 'POST', token: boss})).status === 409,
+  );
+  check('restored certificate is valid again', (await call(`/orders/one/certificates/${certNo}`)).data?.valid === true);
+}
 const gift = {
   phone: '9876500000',
   recipientName: 'Ravi',
@@ -6343,6 +6384,177 @@ let caHolder; // a CA with an issued Bharat ID, for Pirento Black's professional
   check(
     'a team lead reads tickets but not payments',
     (await code('lead', '/support/staff/queue')) === 200 && (await code('lead', '/orders/staff/invoices')) === 403,
+  );
+}
+
+// ── Ecosystem: status, launch checklist, Vault papers, Pirento Pass, referral, family, WhatsApp badge ──
+{
+  const status = await call('/status');
+  check(
+    'the status page lists each service',
+    Array.isArray(status.data?.services) && status.data.services.length > 3,
+    status,
+  );
+  check('the launch checklist is staff only', (await call('/launch', {token: user})).status === 403);
+  const launch = await call('/launch', {token: boss});
+  check(
+    'the launch checklist says set or not, never a value',
+    launch.data?.env && !JSON.stringify(launch.data).includes('change-me-now'),
+    launch,
+  );
+  const papers = await call('/vault/papers', {token: user});
+  check('Vault lists papers from across Pirento', Array.isArray(papers.data?.papers), papers);
+
+  // Pirento Pass: a superadmin makes one from an AI plan; a customer buys it from the wallet, once a day.
+  const aiPlan = (
+    await call('/ai/staff/ai/plans', {
+      method: 'POST',
+      token: boss,
+      body: {name: `Pass AI ${Date.now() % 1e5}`, price: 9900, dailyLimit: 50, months: 1},
+    })
+  ).data;
+  const pass = await call('/orders/staff/passes', {
+    method: 'POST',
+    token: boss,
+    body: {name: 'E2E pass', price: 14900, months: 2, aiPlanId: aiPlan?._id ?? '', vaultPlanId: ''},
+  });
+  check(
+    'a superadmin makes a pass from an AI plan',
+    Boolean(aiPlan?.name) && pass.data?.ai?.name === aiPlan.name,
+    pass,
+  );
+  check(
+    'a pass needs a real plan',
+    (
+      await call('/orders/staff/passes', {
+        method: 'POST',
+        token: boss,
+        body: {name: 'Bad', price: 100, months: 1, aiPlanId: '000000000000000000000000'},
+      })
+    ).status === 400,
+  );
+  const passer = await login(`pass${Date.now()}@example.com`);
+  await call('/wallet/topup', {method: 'POST', token: passer, body: {amount: 149}});
+  const bought = await Promise.all(
+    [1, 2].map(() => call(`/orders/pass/${pass.data?._id}/buy`, {method: 'POST', token: passer})),
+  );
+  check(
+    'buying a pass gives its AI plan',
+    bought.some((b) => b.data?.ai?.given === true),
+    bought,
+  );
+  check('two quick buys charge once', (await call('/wallet', {token: passer})).data?.balance === 0);
+  const usage = await call('/ai/usage', {token: passer});
+  check('the AI plan from the pass is running', Boolean(usage.data?.plan), usage);
+  await call(`/orders/staff/passes/${pass.data?._id}`, {
+    method: 'PUT',
+    token: boss,
+    body: {name: 'E2E pass', price: 14900, months: 2, aiPlanId: aiPlan?._id, vaultPlanId: '', active: false},
+  });
+  check('a retired pass is not on offer', !(await call('/orders/passes')).data?.some((p) => p._id === pass.data?._id));
+
+  // Referral: a friend's first order takes the invite code; the inviter gets a code once that order is done.
+  const inviter = await login(`inv${Date.now()}@example.com`);
+  const friend = await login(`friend${Date.now()}@example.com`);
+  const ref = (await call('/orders/referral/me', {token: inviter})).data;
+  check('each customer has an invite code', /^INV[A-Z0-9]{6}$/.test(ref?.code ?? ''), ref);
+  const own = await call('/orders', {
+    method: 'POST',
+    token: inviter,
+    body: {serviceSlug: 'gst-registration', intake, coupon: ref.code},
+  });
+  check('an invite code does not work for its owner', own.status === 400, own);
+  const fo = (
+    await call('/orders', {
+      method: 'POST',
+      token: friend,
+      body: {serviceSlug: 'gst-registration', intake, coupon: ref.code},
+    })
+  ).data;
+  check('a friend gets the invite discount', fo?.discount > 0, fo);
+  await call('/wallet/topup', {method: 'POST', token: friend, body: {amount: fo.amount / 100}});
+  await call(`/orders/${fo._id}/pay/wallet`, {method: 'POST', token: friend});
+  await call(`/orders/staff/${fo._id}`, {method: 'PATCH', token: boss, body: {status: 'in_progress', note: ''}});
+  await call(`/orders/staff/${fo._id}`, {method: 'PATCH', token: boss, body: {status: 'completed', note: 'Done'}});
+  let earned;
+  for (let i = 0; i < 20 && !earned?.length; i++) {
+    earned = (await call('/orders/referral/me', {token: inviter})).data?.rewards;
+    if (!earned?.length) await new Promise((r) => setTimeout(r, 150));
+  }
+  check('the inviter earns a one-time code', earned?.length === 1 && /^THX/.test(earned[0].code), earned);
+  const again = await call('/orders', {
+    method: 'POST',
+    token: friend,
+    body: {serviceSlug: 'gst-registration', intake, coupon: ref.code},
+  });
+  check('an invite code works on a first order only', again.status === 400, again);
+  const theirs = await call('/orders', {
+    method: 'POST',
+    token: friend,
+    body: {serviceSlug: 'gst-registration', intake, coupon: earned?.[0]?.code},
+  });
+  check('an earned code works only for its owner', theirs.status === 400, theirs);
+
+  // Family: invite by mobile, accept, send money once per key.
+  const famOwner = await login(`fam${Date.now()}@example.com`);
+  // The member signs up with a mobile, as anyone does.
+  const mobile = `8${String(Date.now()).slice(-9)}`;
+  const kin = {name: 'Kin Verma', email: `kin${Date.now()}@example.com`, phone: mobile};
+  const codes = (await call('/auth/register/start', {method: 'POST', body: kin})).data?.devCodes;
+  const {ticket: kinTicket} =
+    (
+      await call('/auth/register/verify', {
+        method: 'POST',
+        body: {...kin, emailCode: codes?.email, phoneCode: codes?.phone},
+      })
+    ).data ?? {};
+  const famMember = (
+    await call('/auth/register', {
+      method: 'POST',
+      body: {
+        ticket: kinTicket,
+        username: `kin${String(Date.now()).slice(-8)}`,
+        password: 'goodpass123',
+        acceptTerms: true,
+      },
+    })
+  ).data?.token;
+  const inv = await call('/auth/me/family', {
+    method: 'POST',
+    token: famOwner,
+    body: {phone: mobile, relation: 'Sister'},
+  });
+  check('family: invite by mobile', inv.status === 201, inv);
+  const theirList = (await call('/auth/me/family', {token: famMember})).data?.links ?? [];
+  const link = theirList.find((l) => l.role === 'member');
+  check('family: the member sees the invitation', link?.status === 'invited', theirList);
+  const early = await call(`/auth/me/family/${link?._id}/send`, {
+    method: 'POST',
+    token: famOwner,
+    body: {amount: 10, key: crypto.randomUUID()},
+  });
+  check('family: no money before they accept', early.status === 404, early);
+  await call(`/auth/me/family/${link?._id}/accept`, {method: 'POST', token: famMember});
+  const ownerView = (await call('/auth/me/family', {token: famOwner})).data?.links?.[0];
+  check(
+    'family: the owner sees the Bharat ID status once joined',
+    ownerView?.status === 'joined' && 'bharatId' in ownerView,
+    ownerView,
+  );
+  await call('/wallet/topup', {method: 'POST', token: famOwner, body: {amount: 50}});
+  const key = crypto.randomUUID();
+  await Promise.all(
+    [1, 2].map(() =>
+      call(`/auth/me/family/${link?._id}/send`, {method: 'POST', token: famOwner, body: {amount: 20, key}}),
+    ),
+  );
+  check('family: money moves once per key', (await call('/wallet', {token: famMember})).data?.balance === 2000);
+
+  // Start a business reads orders; the One badge is an SVG.
+  const badge = await fetch(`${B}/orders/one/badge/PO-000000`);
+  check(
+    'a badge for an unknown member says not valid',
+    badge.headers.get('content-type')?.includes('svg') && (await badge.text()).includes('Not valid'),
   );
 }
 

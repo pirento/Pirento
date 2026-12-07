@@ -65,7 +65,7 @@ customerRoutes.post(
     if (!pack) throw badInput('Choose one of the packages on offer');
     const full = pack.price * 100 * req.body.quantity; // the price is always the server's
     const coupon = req.body.coupon || undefined;
-    const discount = coupon ? await discountOf(coupon, service.product, full) : 0;
+    const discount = coupon ? await discountOf(coupon, service.product, full, req.user.sub) : 0;
     if (service.product === 'giftox') {
       await mustHaveStock({serviceSlug: service.slug, serviceName: service.name, quantity: req.body.quantity});
     }

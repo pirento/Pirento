@@ -139,9 +139,11 @@ export {
   ONE_LINES,
   SALE_HOLD_DAYS,
   levelOf,
+  oneCertNo,
   oneLine,
   oneLink,
   panProblem,
+  parseOneCert,
   rateOf,
   saleKeyOf,
   shareOf,
@@ -192,7 +194,7 @@ export {
   quietUntil,
   renderNotice,
 } from './data/notices.js';
-export {WA_MENU, WA_TEXT, WA_WORDS, waIntent} from './data/whatsapp.js';
+export {WA_MENU, WA_TEXT, WA_WORDS, bookMatches, waIntent} from './data/whatsapp.js';
 export * from './data/giftox.js';
 export * from './data/greenPlus.js';
 export * from './data/black.js';
@@ -208,3 +210,7 @@ export * from './data/blackPro.js';
 export * from './data/blackLedger.js';
 export * from './data/blackDue.js';
 export {KILL_SWITCHES, SWITCH_IDS} from './data/switches.js';
+export {REFERRAL} from './data/referral.js';
+export {FAMILY} from './data/family.js';
+export {START_STEPS, journeyProgress, stepState} from './data/startBusiness.js';
+export {LAUNCH_CHECKS, LAUNCH_ENV, LAUNCH_GROUPS, LAUNCH_TICKS, launchState} from './data/launch.js';

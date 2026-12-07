@@ -23,6 +23,19 @@ export const accountRoutes = Router();
 // Fields safe to print: who holds it, never an account number, a password or an amount.
 const WHERE = ['bank', 'branch', 'provider', 'fund', 'broker', 'insurer', 'tpa', 'office', 'original', 'executor'];
 
+/**
+ * From Pirento: every certificate and paper the person has in the other products, in one list with links. Only
+ * titles, numbers and links come here; the files stay where they are, so no unlock is asked. A product that does
+ * not answer is left out.
+ */
+accountRoutes.get('/papers', async (req, res) => {
+  const ask = (url) =>
+    callService(url, '/internal/papers', {userId: req.user.sub}, {timeoutMs: 4000}).catch(() => null);
+  const parts = await Promise.all([config.ordersUrl, config.learningUrl, config.blackUrl].map(ask));
+  const papers = parts.flatMap((p) => p ?? []).sort((a, b) => new Date(b.at ?? 0) - new Date(a.at ?? 0));
+  res.json({data: {papers, missing: parts.filter((p) => !p).length}});
+});
+
 /** The emergency kit as a one-page PDF. */
 accountRoutes.get('/kit', requireUnlock, async (req, res) => {
   const userId = req.user.sub;
@@ -91,18 +104,9 @@ accountRoutes.get('/plans', async (req, res) => {
 
 /** Buys a plan from the wallet. The ref is per person, plan and day, so a retry is charged and applied once. */
 accountRoutes.post('/plans/:id/buy', requireFresh, async (req, res) => {
-  const plan = await VaultPlan.findOne({_id: req.params.id, active: true})
-    .lean()
-    .catch(() => null);
-  if (!plan) throw notFound('This plan is not on offer');
   const userId = req.user.sub;
-  const usage = await VaultUsage.findOne({userId}).lean();
-  const running = runningPlan(usage);
-  if (running && running.id !== String(plan._id)) {
-    throw new ApiError(409, 'PLAN_RUNNING', `Your ${running.name} plan runs until it ends; buy another after that.`);
-  }
-  const now = new Date();
-  const ref = `vault-plan-${userId}-${plan._id}-${now.toISOString().slice(0, 10)}`;
+  const {plan, usage} = await planFor(userId, req.params.id);
+  const ref = `vault-plan-${userId}-${plan._id}-${new Date().toISOString().slice(0, 10)}`;
   if (usage?.lastPurchase !== ref) {
     await callService(config.walletUrl, '/internal/debit', {
       userId,
@@ -110,32 +114,53 @@ accountRoutes.post('/plans/:id/buy', requireFresh, async (req, res) => {
       ref,
       note: `Pirento Vault · ${plan.name} plan, ${plan.months} month${plan.months === 1 ? '' : 's'}`.slice(0, 140),
     });
-    // The same plan bought again adds its months to what is left.
-    const from = running ? new Date(running.until) : now;
-    const until = new Date(from);
-    until.setMonth(until.getMonth() + plan.months);
-    const set = {
-      plan: {
-        id: String(plan._id),
-        name: plan.name,
-        until,
-        storageMb: plan.storageMb,
-        nominees: plan.nominees,
-        family: plan.family,
-      },
-      lastPurchase: ref,
-    };
-    const done = await VaultUsage.updateOne(
-      {userId, lastPurchase: {$ne: ref}},
-      {$set: set, $setOnInsert: {used: 0}},
-      {upsert: true},
-    ).catch((err) => {
-      if (err.code !== 11000) throw err;
-    });
-    if (done?.modifiedCount || done?.upsertedCount) {
-      await logAction(userId, 'plan.buy', {target: plan.name, pin: true});
-      planBought(userId, set.plan);
-    }
+    await applyPlan(userId, plan, ref, plan.months);
   }
   res.json({data: await limitsOf(userId)});
 });
+
+/** The plan on offer and the person's usage, refused when another plan is running. */
+export async function planFor(userId, planId) {
+  const plan = await VaultPlan.findOne({_id: planId, active: true})
+    .lean()
+    .catch(() => null);
+  if (!plan) throw notFound('This plan is not on offer');
+  const usage = await VaultUsage.findOne({userId}).lean();
+  const running = runningPlan(usage);
+  if (running && running.id !== String(plan._id)) {
+    throw new ApiError(409, 'PLAN_RUNNING', `Your ${running.name} plan runs until it ends; buy another after that.`);
+  }
+  return {plan, usage};
+}
+
+/** Applies a paid plan for `months` once per ref (a purchase here, or a Pirento Pass); the same plan adds on. */
+export async function applyPlan(userId, plan, ref, months) {
+  const usage = await VaultUsage.findOne({userId}).lean();
+  if (usage?.lastPurchase === ref) return;
+  const running = runningPlan(usage);
+  const from = running ? new Date(running.until) : new Date();
+  const until = new Date(from);
+  until.setMonth(until.getMonth() + months);
+  const set = {
+    plan: {
+      id: String(plan._id),
+      name: plan.name,
+      until,
+      storageMb: plan.storageMb,
+      nominees: plan.nominees,
+      family: plan.family,
+    },
+    lastPurchase: ref,
+  };
+  const done = await VaultUsage.updateOne(
+    {userId, lastPurchase: {$ne: ref}},
+    {$set: set, $setOnInsert: {used: 0}},
+    {upsert: true},
+  ).catch((err) => {
+    if (err.code !== 11000) throw err;
+  });
+  if (done?.modifiedCount || done?.upsertedCount) {
+    await logAction(userId, 'plan.buy', {target: plan.name, pin: true});
+    planBought(userId, set.plan);
+  }
+}

@@ -5,6 +5,7 @@ import {exportRoute, requireInternal, validate} from '@pirento/shared/server';
 import {Application} from '../models/Application.js';
 import {Attempt} from '../models/Attempt.js';
 import {Certificate} from '../models/Certificate.js';
+import {trackName} from '../lib/certificate.js';
 import {CheckIn} from '../models/CheckIn.js';
 import {College, CollegeMember} from '../models/College.js';
 import {JobAlert} from '../models/JobAlert.js';
@@ -115,4 +116,20 @@ internalRoutes.post('/internal/staff-summary', validate(z.object({}).passthrough
   ]);
   const map = (rows) => Object.fromEntries(rows.map((r) => [r._id, r.n]));
   res.json({data: {places: map(places), paidWork: map(work), practiceTasksToGrade: toGrade, applications: map(apps)}});
+});
+
+/** Vault → From Pirento: the person's Intern certificates, as titles, codes and a link. */
+internalRoutes.post('/internal/papers', validate(z.object({userId: z.string()})), async (req, res) => {
+  const certs = await Certificate.find({userId: req.body.userId}, {code: 1, kind: 1, title: 1, track: 1, issuedAt: 1})
+    .sort({issuedAt: -1})
+    .lean();
+  res.json({
+    data: certs.map((c) => ({
+      kind: 'Intern certificate',
+      title: c.title ?? trackName(c.track),
+      number: c.code,
+      link: '/intern/dashboard/certificates',
+      at: c.issuedAt,
+    })),
+  });
 });

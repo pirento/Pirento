@@ -3,6 +3,7 @@ import {Router} from 'express';
 import {ACCESS, canUse, requireAuth, requireRole} from '@pirento/shared/server';
 import {Order} from '../models/Order.js';
 import {Invoice} from '../models/Invoice.js';
+import {customerNumbers} from '../lib/retention.js';
 
 export const numbersRoutes = Router();
 const DAY = 86_400_000;
@@ -86,4 +87,25 @@ numbersRoutes.get('/staff/numbers', requireAuth, requireRole(...ACCESS.numbers),
         : null,
     },
   });
+});
+
+/** Customers (money roles): the last 12 months of issued invoices, grouped by person, then cohorts and pairs. */
+numbersRoutes.get('/staff/numbers/customers', requireAuth, requireRole(...ACCESS.payments), async (_req, res) => {
+  const since = new Date(Date.now() - 365 * DAY);
+  // shortcut: one group per buyer in memory, fine to some hundred thousand buyers a year; then a nightly rollup.
+  // First purchase ever (so an old customer returning is not counted as new), months and products in the last year.
+  const inYear = (v) => ({$cond: [{$gte: ['$issuedAt', since]}, v, '$$REMOVE']});
+  const buyers = await Invoice.aggregate([
+    {$match: {status: 'issued', userId: {$exists: true}}},
+    {
+      $group: {
+        _id: '$userId',
+        first: {$min: '$issuedAt'},
+        months: {$addToSet: inYear({$dateToString: {format: '%Y-%m', date: '$issuedAt'}})},
+        products: {$addToSet: inYear('$product')},
+      },
+    },
+    {$match: {'months.0': {$exists: true}}},
+  ]).allowDiskUse(true);
+  res.json({data: customerNumbers(buyers)});
 });

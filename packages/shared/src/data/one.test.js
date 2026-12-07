@@ -1,7 +1,7 @@
 // Tests for one.js: rates per line, Capital left out, sale lines, levels, TDS and the PAN check.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {levelOf, oneLink, panProblem, rateOf, saleKeyOf, shareOf, tdsOf} from './one.js';
+import {levelOf, oneCertNo, oneLink, panProblem, parseOneCert, rateOf, saleKeyOf, shareOf, tdsOf} from './one.js';
 
 test('a line takes its own rate, else the plan default, never Capital', () => {
   const plan = {commissionPct: 10, rates: {ai: 20, legal: 0}};
@@ -43,4 +43,12 @@ test('PAN shape and links', () => {
   assert.notEqual(panProblem('abcde1234f'), '');
   assert.equal(oneLink('https://x', '/ai', 'P1A2B3C'), 'https://x/ai?ref=P1A2B3C');
   assert.equal(oneLink('https://x', '/a?b=1', 'P1'), 'https://x/a?b=1&ref=P1');
+});
+
+test('a member certificate number goes to its code and back', () => {
+  assert.equal(oneCertNo('P1A2B3C'), 'PO-1A2B3C');
+  assert.equal(parseOneCert('po-1a2b3c'), 'P1A2B3C');
+  assert.equal(parseOneCert(' PO1A2B3C '), 'P1A2B3C');
+  assert.equal(parseOneCert('PG-100021'), null);
+  assert.equal(parseOneCert('PO-1A2B3'), null);
 });

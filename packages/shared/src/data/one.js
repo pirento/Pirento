@@ -28,6 +28,19 @@ export const SALE_HOLD_DAYS = 7;
 
 export const oneLine = (key) => ONE_LINES.find((l) => l.key === key) ?? null;
 
+/** A member's certificate number, from their public member code: P1A2B3C → PO-1A2B3C. */
+export const oneCertNo = (code) => `PO-${String(code).slice(1)}`;
+
+/** The member code a typed certificate number names (PO-1A2B3C, dash optional, any case), or null. */
+export function parseOneCert(ref) {
+  const m = /^PO-?([0-9A-F]{6})$/.exec(
+    String(ref ?? '')
+      .trim()
+      .toUpperCase(),
+  );
+  return m ? `P${m[1]}` : null;
+}
+
 /** The line a wallet sale belongs to, from its ledger or invoice ref; null for what earns nothing. */
 export function saleKeyOf(ref) {
   const r = String(ref ?? '');

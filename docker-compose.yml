@@ -93,6 +93,7 @@ services:
       WALLET_URL: http://wallet:4002
       CATALOG_URL: http://catalog:4003 # paused checkouts
       SUPPORT_URL: http://support:4008 # open tickets for the morning summary
+      VAULT_URL: http://vault:4007 # the Vault plan of a Pirento Pass
       ORDERS_FILE_KEY: ${ORDERS_FILE_KEY:?set ORDERS_FILE_KEY in .env}
       RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
       RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
@@ -155,6 +156,9 @@ services:
       MONGO_URI: mongodb://mongo:27017/pirento_vault
       WALLET_URL: http://wallet:4002 # Vault plans
       AI_URL: http://ai:4009 # reads a death certificate, and a scanned policy into a record
+      ORDERS_URL: http://orders:4004 # From Pirento: certificates and the team's files
+      LEARNING_URL: http://learning:4006 # From Pirento: Intern certificates
+      BLACK_URL: http://black:4012 # From Pirento: finished Black papers
       VAULT_ENCRYPTION_KEY: ${VAULT_ENCRYPTION_KEY:?set VAULT_ENCRYPTION_KEY in .env}
     depends_on: [mongo]
 

@@ -7,7 +7,7 @@ import {GreenSeat} from '../models/GreenSeat.js';
 import {GreenTeam} from '../models/GreenTeam.js';
 import {remindEvents, runPlans, tellAnniversaries, tellChecksDue} from '../lib/greenPlus.js';
 import {z} from 'zod';
-import {GREEN_DONATION} from '@pirento/shared';
+import {DIY_TEMPLATES, GREEN_DONATION, greenCertNo, hasGreenCert, oneCertNo} from '@pirento/shared';
 import {dropFiles, exportRoute, isId, notFound, requireInternal, validate} from '@pirento/shared/server';
 import {orderFacts} from '../lib/facts.js';
 import {creditSaleRefund, issueSaleInvoice} from '../lib/invoices.js';
@@ -24,6 +24,8 @@ import {SaleCommission} from '../models/SaleCommission.js';
 import {sweepSaleCommissions} from '../lib/one.js';
 import {remindGiftDates} from '../lib/giftox.js';
 import {GiftReminder} from '../models/GiftReminder.js';
+import {PassBuy} from '../models/Pass.js';
+import {Coupon} from '../models/Coupon.js';
 
 export const internalRoutes = Router();
 internalRoutes.use('/internal', requireInternal);
@@ -35,6 +37,9 @@ exportRoute(internalRoutes, (userId) => ({
   shipments: Shipment.find({userId}),
   courtCases: CourtCase.find({userId}),
   documents: DiyDoc.find({userId}),
+  oneMembership: Partner.find({userId}), // the PAN leaves sealed: scrub drops it
+  passes: PassBuy.find({userId}),
+  referralCodes: Coupon.find({$or: [{referrerId: userId}, {ownerId: userId}]}),
 }));
 
 /** The wallet reports a sale paid from it (a plan, a place, carbon credits): its invoice, issued once per ref. */
@@ -85,6 +90,8 @@ internalRoutes.post('/internal/forget', validate(z.object({userId: z.string().mi
       {arrayFilters: [{'mine.from': 'customer'}]},
     ),
     OrderFile.deleteMany({userId}),
+    PassBuy.deleteMany({userId}), // the invoice stays, as a tax record
+    Coupon.deleteMany({$or: [{referrerId: userId}, {ownerId: userId}]}), // their invite code and earned codes
     // Invoices are tax records and stay, like the orders; the email and mobile on them go.
     Invoice.updateMany(
       {userId},
@@ -311,3 +318,61 @@ internalRoutes.post(
     });
   },
 );
+
+/**
+ * Vault → From Pirento: the person's own papers here, as titles and links only (never the files): Green
+ * certificates, the One member certificate, signed do-it-yourself documents and the team's files on their orders.
+ */
+internalRoutes.post('/internal/papers', validate(z.object({userId: z.string()})), async (req, res) => {
+  const {userId} = req.body;
+  const [green, partner, diy, files] = await Promise.all([
+    Order.find({userId, product: 'green', 'fulfilment.site': {$exists: true}, status: {$ne: 'cancelled'}}).lean(),
+    Partner.findOne({userId}, {code: 1, createdAt: 1, removed: 1}).lean(),
+    DiyDoc.find({userId, status: 'signed'}, {template: 1, updatedAt: 1}).lean(),
+    OrderFile.find({userId, from: 'team'}, {orderId: 1, name: 1, createdAt: 1}).sort({createdAt: -1}).limit(100).lean(),
+  ]);
+  const orders = files.length
+    ? await Order.find({_id: {$in: [...new Set(files.map((f) => f.orderId))]}}, {product: 1, orderNo: 1}).lean()
+    : [];
+  const orderOf = new Map(orders.map((o) => [String(o._id), o]));
+  res.json({
+    data: [
+      ...green.filter(hasGreenCert).map((o) => ({
+        kind: 'Green certificate',
+        title: o.serviceName,
+        number: greenCertNo(o),
+        link: `/green/dashboard/certificates/${o._id}`,
+        at: o.fulfilment.at,
+      })),
+      ...(partner && !partner.removed?.at
+        ? [
+            {
+              kind: 'Pirento One',
+              title: 'Member certificate',
+              number: oneCertNo(partner.code),
+              link: '/one/dashboard/certificate',
+              at: partner.createdAt,
+            },
+          ]
+        : []),
+      ...diy.map((d) => ({
+        kind: 'Pirento Legal',
+        title: DIY_TEMPLATES.find((t) => t.id === d.template)?.title ?? d.template,
+        link: '/legal/dashboard/make',
+        at: d.updatedAt,
+      })),
+      ...files
+        .filter((f) => orderOf.has(f.orderId))
+        .map((f) => {
+          const o = orderOf.get(f.orderId);
+          return {
+            kind: 'From the team',
+            title: f.name,
+            number: `Order #${o.orderNo}`,
+            link: `/${o.product}/dashboard/orders/${f.orderId}`,
+            at: f.createdAt,
+          };
+        }),
+    ],
+  });
+});

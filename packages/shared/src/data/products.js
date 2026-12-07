@@ -13,8 +13,8 @@ const bharatIdFirst = (name) => ({
 });
 
 const signIn = {
-  title: 'Sign in with email',
-  body: 'A 6-digit code, no password. One account works on every Pirento site.',
+  title: 'Sign in with a code',
+  body: 'A 6-digit code to your mobile or email, no password. One account works on every Pirento site.',
 };
 
 // Each product's own site: its status pill, how it works, and its questions.
@@ -29,7 +29,12 @@ const SITE = {
         body: 'Every service shows its price and usual time before you start.',
         time: 'A few minutes',
       },
-      {...signIn, time: 'About a minute'},
+      {
+        // Checkout takes a signed-out visitor: one code proves the mobile or email and makes the account.
+        title: 'Confirm your mobile or email',
+        body: 'No account needed first: a 6-digit code confirms it and we make your account.',
+        time: 'About a minute',
+      },
       {
         title: 'Answer a few questions',
         body: 'Your state, your setup and what you need. It takes a minute.',
@@ -48,11 +53,27 @@ const SITE = {
       },
       {
         q: 'Who does the work?',
-        a: 'Our team picks up your order, updates it in your dashboard and closes it with a completion code.',
+        a: 'Our team picks up your order and updates it in your dashboard. When a lawyer, CA or CS works on it, their name, qualification and registration show on your order.',
       },
       {
         q: 'Can I talk to someone first?',
         a: 'Yes. Book a 30-minute talk with a lawyer, CA or CS, or write to support.',
+      },
+      {
+        q: 'Can I pay in parts?',
+        a: 'For bigger matters, after a consultation our team may quote the work in up to six parts. You pay each part when it opens.',
+      },
+      {
+        q: 'Can I cancel?',
+        a: 'Before you pay, yes, from the order. After paying, ask the team on the order; if they cancel it, the money goes back the way you paid: to your wallet, or to your card or UPI.',
+      },
+      {
+        q: 'Do I get an invoice?',
+        a: 'Yes. Every paid order gets an invoice, under Receipts in your dashboard.',
+      },
+      {
+        q: 'Who sees my documents?',
+        a: 'Papers you add to an order are stored encrypted. Only you and our team can open them.',
       },
     ],
   },

@@ -9,12 +9,13 @@ import {ReceiptList} from '../orders/ReceiptList';
 import {useApi} from '../../lib/api/useApi';
 import {usePageMotion} from '../../lib/motion';
 import {usePageMeta} from '../../lib/page';
-import {financialYear, getProduct} from '@pirento/shared';
+import {REFERRAL, financialYear, getProduct} from '@pirento/shared';
 import {hub} from '../../data/site';
 import {formatDate, inr} from '../../lib/format';
 import {paymentHistory} from './payments';
 import {Download, FileText, Printer} from 'lucide-react';
-import {authFetch} from '../../lib/api/client';
+import {api, authFetch} from '../../lib/api/client';
+import {Button} from '../../components/ui/Button';
 import {chip} from '../../components/ui/chip';
 import {Link} from 'react-router-dom';
 
@@ -266,6 +267,128 @@ export function Subscriptions() {
       <DashSection n={1} id="subscriptions" label={hub.subscriptions.label} title={hub.subscriptions.heading}>
         <p className="max-w-2xl text-muted">{hub.subscriptions.empty}</p>
       </DashSection>
+      <Passes />
+      <Invite />
     </HubPage>
+  );
+}
+
+/** Pirento Pass: the passes on offer and the person's own, bought from the wallet. */
+function Passes() {
+  const t = hub.subscriptions.pass;
+  const offers = useApi('/orders/passes');
+  const mine = useApi('/orders/pass/me');
+  const [note, setNote] = useState('');
+  const buy = async (p) => {
+    if (!confirm(t.confirm(p.name, inr(p.price / 100)))) return;
+    setNote('');
+    try {
+      await api(`/orders/pass/${p._id}/buy`, {method: 'POST'});
+      setNote(t.done(p.name));
+      mine.reload();
+    } catch (err) {
+      setNote(`⚠ ${err.message}`);
+    }
+  };
+  const parts = (p) =>
+    [p.ai?.name && t.gives(p.ai.name, 'Pirento AI'), p.vault?.name && t.gives(p.vault.name, 'Pirento Vault')].filter(
+      Boolean,
+    );
+  return (
+    <DashSection n={2} id="pass" label={t.label} title={t.title}>
+      <p className="max-w-2xl text-muted">{t.intro}</p>
+      {offers.data?.length === 0 && <p className="mt-6 text-muted">{t.none}</p>}
+      <ul className="mt-8 grid gap-4 md:grid-cols-3">
+        {offers.data?.map((p) => (
+          <li key={p._id} className="rounded-2xl border border-rule bg-paper p-6" data-reveal>
+            <p className="text-2xl">{p.name}</p>
+            <p className="mt-1 text-sm text-muted">{t.months(p.months)}</p>
+            <ul className="mt-4 space-y-1 text-sm">
+              {parts(p).map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+            {p.vault?.name && <p className="mt-3 text-xs text-muted">{t.vaultNote}</p>}
+            <Button variant="accent" className="mt-6" onClick={() => buy(p)}>
+              {t.buy(inr(p.price / 100))}
+            </Button>
+          </li>
+        ))}
+      </ul>
+      {note && (
+        <p className="mt-6 text-sm" role="status">
+          {note}
+        </p>
+      )}
+      {mine.data?.length > 0 && (
+        <div className="mt-10">
+          <p className="eyebrow">{t.yours}</p>
+          <ul className="mt-4 divide-y divide-rule border-y border-rule">
+            {mine.data.map((b) => (
+              <li key={b._id} className="flex flex-wrap items-center justify-between gap-2 py-4 text-sm">
+                <span>
+                  {b.name} · {t.months(b.months)}
+                </span>
+                <span className="text-muted">
+                  {t.bought(formatDate(b.createdAt))} · {inr(b.amount / 100)}
+                </span>
+                {(!b.ai?.given || !b.vault?.given) && <span className="w-full text-muted">{t.waiting}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </DashSection>
+  );
+}
+
+/** Customer referral: the person's invite code and link, and the codes they earned from friends' first orders. */
+function Invite() {
+  const t = hub.subscriptions.invite;
+  const me = useApi('/orders/referral/me');
+  const [copied, setCopied] = useState(false);
+  const d = me.data;
+  const link = d?.code ? `${window.location.origin}/?invite=${d.code}` : '';
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(t.share(d.code, link));
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+  return (
+    <DashSection n={3} id="invite" label={t.label} title={t.title}>
+      <p className="max-w-2xl text-muted">{t.intro(REFERRAL)}</p>
+      {d && !d.on && <p className="mt-6 text-muted">{t.off}</p>}
+      {d?.on && (
+        <>
+          <div className="mt-8 flex flex-wrap items-center gap-4 rounded-2xl border border-rule p-6">
+            <div className="min-w-0">
+              <p className="eyebrow">{t.code}</p>
+              <p className="mt-2 font-mono text-2xl tracking-widest">{d.code}</p>
+              <p className="mt-1 text-sm text-muted">{t.friends(d.friends)}</p>
+            </div>
+            <Button variant="outline" className="ml-auto" onClick={copy}>
+              {copied ? t.copied : t.copy}
+            </Button>
+          </div>
+          {d.rewards.length > 0 && (
+            <div className="mt-8">
+              <p className="eyebrow">{t.earned}</p>
+              <ul className="mt-4 divide-y divide-rule border-y border-rule">
+                {d.rewards.map((c) => (
+                  <li key={c.code} className="flex flex-wrap items-center justify-between gap-2 py-4 text-sm">
+                    <span className="font-mono">{c.code}</span>
+                    <span>{t.reward(c)}</span>
+                    <span className="text-muted">{c.used ? t.used : t.until(formatDate(c.expiresAt))}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </>
+      )}
+    </DashSection>
   );
 }

@@ -119,6 +119,8 @@ export const footer = {
     {label: 'The Pirento family', to: '/about#family'},
     {label: 'Support', to: '/support'},
     {label: 'Verify a record', to: '/verify'},
+    {label: 'Start a business', to: '/start-business'},
+    {label: 'Service status', to: '/status'},
   ],
   legal: [
     {label: 'Terms and Conditions', to: '/terms'},
@@ -176,6 +178,7 @@ export const home = {
   marquee: 'Ten products, one account',
   // Under each family stack: how to move it.
   stackHint: 'Swipe left for the next card',
+  stackBack: 'Swipe right to go back',
   ecosystem: {
     label: 'Ecosystem',
     title: 'Ten products, / grouped by need.',
@@ -198,7 +201,7 @@ export const home = {
     title: 'Simple from / the first click.',
     steps: [
       {title: 'Pick a service', body: 'Browse the catalog. Every price is shown before you start.'},
-      {title: 'Sign in with email', body: 'A 6-digit code, no password to remember.'},
+      {title: 'Sign in with a code', body: 'A 6-digit code to your mobile or email, no password to remember.'},
       {title: 'Share your details', body: 'Our team picks up the work and keeps you updated.'},
       {title: 'Track every step', body: 'Orders, payments and documents stay in your account.'},
     ],
@@ -439,6 +442,7 @@ export const productDashboards = {
       {id: 'files', label: 'Documents', icon: 'files'},
       {id: 'passwords', label: 'Passwords', icon: 'passwords'},
       {id: 'linked', label: 'Linked accounts', icon: 'linked'},
+      {id: 'papers', label: 'From Pirento', icon: 'certificates'},
     ),
     ...g(
       'Plan ahead',
@@ -462,7 +466,12 @@ export const productDashboards = {
       {id: 'referrals', label: 'Referrals', icon: 'referrals'},
       {id: 'earnings', label: 'Earnings', icon: 'earnings'},
     ),
-    ...g('Grow', {id: 'training', label: 'Training', icon: 'training'}, {id: 'plans', label: 'Plans', icon: 'plans'}),
+    ...g(
+      'Grow',
+      {id: 'training', label: 'Training', icon: 'training'},
+      {id: 'plans', label: 'Plans', icon: 'plans'},
+      {id: 'certificate', label: 'Certificate', icon: 'certificates'},
+    ),
     ...ACCOUNT(),
   ],
   capital: [
@@ -1411,6 +1420,29 @@ export const appDashboards = {
       paid: 'Paid from your Pirento wallet. A renewal adds to the time left.',
       empty: 'No plans are on offer yet.',
     },
+    certificate: {
+      title: 'Your member / certificate.',
+      intro: 'Show it to a client who asks who you are. Anyone can check it on Verify by its number or QR.',
+      issuer: 'Pirento One',
+      heading: 'Member certificate',
+      certifies: 'This certifies that',
+      line: 'is a member of Pirento One and may share Pirento links and book Pirento services for clients.',
+      trained: 'Passed the product training for',
+      noTraining: 'No product training passed yet.',
+      verify: 'Check this certificate at',
+      note: 'A member earns a commission from Pirento on what their clients pay. A member is not Pirento staff and cannot take payment for Pirento; every client pays Pirento directly.',
+      print: 'Download as PDF',
+      removed: (day, reason) =>
+        `Pirento One took you off on ${day}: ${reason} Your certificate shows as no longer valid. Write to support if this is a mistake.`,
+      bharatId: 'Your Bharat ID is not live, so the certificate shows as no longer valid until it is.',
+      badge: {
+        title: 'Badge for your website',
+        intro:
+          'Paste this where clients see you. It shows whether your certificate holds today and opens it on Verify.',
+        copy: 'Copy the code',
+        copied: 'Copied',
+      },
+    },
   },
   'bharat-id': {
     hello: 'One identity, / checked once.',
@@ -1721,6 +1753,15 @@ export const vaultCopy = {
     empty: 'No dates ahead. Add a renewal or due date to a record, or an expiry to a document.',
     open: 'Open',
   },
+  papers: {
+    title: 'Everything from / Pirento, here.',
+    intro:
+      'Your certificates and finished papers from every Pirento product, in one list. Each opens where it lives; nothing is copied.',
+    empty: 'Nothing yet. Certificates and papers from Green, Intern, Pirento One, Legal and Black show here.',
+    missing: 'Some products did not answer just now, so this list may be short. Look again in a minute.',
+    open: 'Open',
+    check: 'Check',
+  },
   family: {
     title: 'Share with / family now.',
     intro:
@@ -1790,6 +1831,79 @@ export const vaultCopy = {
 };
 
 // The verify page's line for a card scanned with its signed QR.
+// The public status page (/status): each part of Pirento up or down, from the gateway's health checks.
+/** /start-business: the steps to open a business, across Pirento; facts on each service page, prices from the catalogue. */
+export const startBusiness = {
+  label: 'Start a business',
+  title: 'Start your business, / one step at a time.',
+  hl: 'one step',
+  intro:
+    'The usual steps to open a small business in India, in order, each one a Pirento service. Signed in, each step shows how far you are.',
+  progress: (done, of) => `${done} of ${of} steps done`,
+  signIn: 'Sign in to see your progress',
+  state: {done: 'Done', started: 'Under way', todo: 'To do'},
+  optional: 'If you need it',
+  open: 'Open',
+  // Plain facts only: what each step is, never a promise of how long the government takes.
+  steps: {
+    'bharat-id': {
+      title: 'Get your Bharat ID',
+      line: 'One checked identity for every Pirento service; Pirento One, Vault and Capital open with it.',
+    },
+    register: {
+      title: 'Choose and register your business',
+      line: 'Sole proprietorship, partnership, LLP or private limited company: compare them side by side, then register one.',
+    },
+    gst: {
+      title: 'GST registration',
+      line: 'Needed once your turnover passes the limit, or to sell across states or on marketplaces.',
+    },
+    udyam: {
+      title: 'Udyam (MSME) registration',
+      line: 'The government’s record of a small business, asked for by many schemes and loans.',
+    },
+    trademark: {
+      title: 'Protect your brand name',
+      line: 'File a trademark for your name or logo, after a search.',
+    },
+    accounts: {
+      title: 'Set up your accounts with a CA',
+      line: 'Talk to a chartered accountant about books, GST returns and income tax from the first month.',
+    },
+    capital: {
+      title: 'Give udhar with Pirento Capital for Business',
+      line: 'Once you sell, see a customer’s risk before giving udhar and get paid each month.',
+    },
+  },
+  note: 'Each step is its own order with its own price. Pirento does not decide what the government approves or how fast.',
+};
+
+export const statusPage = {
+  label: 'Status',
+  title: 'Is Pirento / working?',
+  intro: 'Each part of Pirento, checked every half minute. If something is down, the team already knows.',
+  allUp: 'Everything is working.',
+  someDown: (n) => `${n} part${n === 1 ? ' is' : 's are'} not answering. The team is on it.`,
+  checked: (time) => `Checked at ${time}`,
+  failed: 'The status check itself did not answer. Try again in a minute.',
+  up: 'Working',
+  down: 'Not answering',
+  names: {
+    auth: 'Sign-in and notifications',
+    wallet: 'Wallet and payments',
+    catalog: 'Services and prices',
+    orders: 'Orders, Legal, Giftox and Pirento One',
+    identity: 'Bharat ID',
+    learning: 'Pirento Intern',
+    vault: 'Pirento Vault',
+    support: 'Support and WhatsApp',
+    ai: 'Pirento AI',
+    green: 'Pirento Green market',
+    capital: 'Pirento Capital',
+    black: 'Pirento Black',
+  },
+};
+
 export const verifyCopy = {
   qrOk: (made, status) =>
     `This card's QR was signed by Pirento on ${made}. ${status === 'live' ? 'The ID is live today.' : `The ID is ${status} today.`} Apps can check the signature offline with Pirento's public key.`,
@@ -1976,6 +2090,11 @@ export const legalHome = {
     reach: (hours, phone) => `We answer ${hours} · WhatsApp ${phone}`,
   },
   // The shared home sections, worded for Legal.
+  // The features section's own line, so it does not repeat the hero's.
+  intros: {
+    features:
+      'Fixed-price registrations, filings and notices done by our team. Court work and advice start with a paid consultation.',
+  },
   titles: {
     features: 'What our team / handles.',
     who: 'Who comes / to us.',
@@ -1995,6 +2114,7 @@ export const legalHome = {
     price: 'Our price from',
     time: 'Usually takes',
     open: 'See this service',
+    swipe: (n) => `Swipe sideways to compare all ${n}`,
   },
   documents: {
     label: 'Documents',
@@ -2194,6 +2314,30 @@ export const whatsappCopy = {
 };
 
 // Invoices (features/orders/InvoiceDoc.jsx, admin → Invoices, the account's billing details).
+/** Account → Family: invite by mobile; a member shares only their name, masked mobile and Bharat ID status. */
+export const familyCopy = {
+  title: 'Family',
+  intro: (r) =>
+    `Invite up to ${r.maxMembers} people by the mobile on their Pirento account. Once they accept you see whether their Bharat ID is issued and can send them wallet money (up to ₹${r.maxSendRupees.toLocaleString('en-IN')} at a time). Nothing else of their account is shared.`,
+  phone: 'Their mobile',
+  relation: 'Who they are to you (optional)',
+  invite: 'Invite',
+  invited: 'Invitation sent.',
+  none: 'No one in your family list yet.',
+  asked: (name) => `${name} asked you to join their family`,
+  accept: 'Accept',
+  decline: 'Turn down',
+  remove: 'Remove',
+  leave: 'Leave',
+  waiting: 'Waiting for them to accept',
+  bharatId: {true: 'Bharat ID issued', false: 'No Bharat ID yet', null: 'Bharat ID status unknown'},
+  send: 'Send money',
+  amount: 'Amount (₹)',
+  sent: (rupees, name) => `₹${rupees} sent to ${name}.`,
+  confirm: (rupees, name) => `Send ₹${rupees} from your wallet to ${name}?`,
+  inFamilyOf: (name) => `In ${name}'s family`,
+};
+
 export const invoiceCopy = {
   taxTitle: 'Tax invoice',
   plainTitle: 'Invoice',
@@ -3307,9 +3451,42 @@ export const hub = {
   subscriptions: {
     title: 'Subscriptions',
     label: 'Plans',
-    heading: 'No plans / to renew.',
-    // True today: every Pirento product is paid per order, so there is nothing recurring to show.
-    empty: 'You have no subscriptions. Pirento products are paid per order, so nothing renews or charges you again.',
+    heading: 'Plans / and passes.',
+    // True today: plans are bought from the wallet for a set number of months; only an AI plan can renew, if you say so.
+    empty:
+      'Pirento products are paid per order. Pirento AI and Vault plans are bought from your wallet for a set number of months; only a Pirento AI plan renews, and only when you switch that on.',
+    pass: {
+      label: 'Pirento Pass',
+      title: 'Pirento AI and Vault / for one price.',
+      intro:
+        'A pass gives a Pirento AI plan and a Pirento Vault plan together, paid once from your wallet. It does not renew.',
+      none: 'No pass is on offer right now.',
+      months: (n) => `${n} month${n === 1 ? '' : 's'}`,
+      gives: (name, product) => `${product} · ${name}`,
+      buy: (price) => `Pay ${price} from wallet`,
+      confirm: (name, price) => `Pay ${price} from your wallet for ${name}?`,
+      done: (name) => `${name} is on. Your plans are in Pirento AI and Vault.`,
+      yours: 'Your passes',
+      bought: (day) => `Bought ${day}`,
+      waiting: 'One plan is still being switched on; open this page again in a minute.',
+      vaultNote: 'The Vault plan needs your issued Bharat ID.',
+    },
+    invite: {
+      label: 'Invite friends',
+      title: 'Bring a friend, / both save.',
+      intro: (r) =>
+        `Your friend gets ${r.friendPercent}% off their first order (up to ₹${r.friendMaxRupees}). When that order is done you get a ₹${r.rewardRupees} code for an order of ₹${r.rewardMinRupees} or more, good for ${r.rewardDays} days. Codes only, never cash.`,
+      off: 'Invites are not open yet.',
+      code: 'Your invite code',
+      copy: 'Copy link',
+      copied: 'Link copied',
+      share: (code, link) => `Use my Pirento invite code ${code} for a discount on your first order: ${link}`,
+      friends: (n) => `${n} friend${n === 1 ? '' : 's'} paid with your code`,
+      earned: 'Codes you earned',
+      reward: (c) => `₹${c.value} off an order of ₹${c.minAmount} or more`,
+      used: 'Used',
+      until: (day) => `Until ${day}`,
+    },
   },
 };
 

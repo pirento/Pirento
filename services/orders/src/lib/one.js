@@ -32,7 +32,7 @@ export async function lockClient({clientId, code, via, device, now = new Date()}
   const existing = await Client.findOne({userId: clientId}).lean();
   if (existing && existing.until > now) return existing;
   const partner = code && (await Partner.findOne({code: String(code).toUpperCase()}).lean());
-  if (!partner || partner.userId === clientId) return null;
+  if (!partner || partner.removed?.at || partner.userId === clientId) return null;
   const row = {
     code: partner.code,
     partnerUserId: partner.userId,
@@ -78,7 +78,7 @@ export async function levelNow(partner, now = new Date(), settings) {
 
 /** A member's share of `amount` on one line today: the plan's rate plus the level bonus, then TDS. Null if none. */
 export async function shareFor(partner, key, amount, now = new Date()) {
-  if (!oneLine(key) || !amount) return null;
+  if (!oneLine(key) || !amount || partner.removed?.at) return null; // a removed member earns nothing
   const settings = await readOneSettings();
   const base = rateOf(await planOf(partner, now), key);
   if (!base) return null;
