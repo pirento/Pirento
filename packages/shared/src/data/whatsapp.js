@@ -10,6 +10,7 @@ export const WA_MENU = [
   {key: '5', label: 'Wallet balance', ask: 'What is my wallet balance and my last movements?'},
   {key: '6', label: 'Bharat ID status', ask: 'Where does my Bharat ID stand, and what is my next step?'},
   {key: '7', label: 'Talk to a person'},
+  {key: '8', label: 'Book a service'},
 ];
 
 /** Words that do the same as a menu number (typed in English or Hinglish). */
@@ -37,6 +38,15 @@ export const WA_TEXT = {
   fallback: 'I could not answer that just now. Type *MENU* for options, or *7* to talk to a person.',
   limit: 'That is all the AI answers for today on this number. Type *7* to talk to a person.',
   notText: 'I can read text messages for now. Please type your question, or *MENU*.',
+  bookAsk: 'Type *BOOK* and the service, for example *BOOK GST registration*. I will send the link to book and pay.',
+  booked: (list, site) =>
+    [
+      list.length === 1 ? 'Here is the link to book and pay:' : 'Pick one; each link opens it to book and pay:',
+      ...list.map((s) => `*${s.name}*\n${site}/checkout/${s.slug}`),
+      'You sign in on that page; the price there is the one you pay.',
+    ].join('\n\n'),
+  bookNone: (site) =>
+    `I could not find that service. See them all at ${site}/legal/services, or type *7* to talk to a person.`,
 };
 
 /** What a message asks for: a menu command, a word, or free text for the AI. */
@@ -47,7 +57,29 @@ export function waIntent(raw) {
   if (WA_WORDS.start.includes(t)) return {kind: 'start'};
   if (WA_WORDS.human.includes(t)) return {kind: 'human'};
   if (WA_WORDS.menu.includes(t)) return {kind: 'menu'};
+  if (t === '8' || t === 'book') return {kind: 'book', query: ''};
+  const book = t.match(/^(?:book|buk)\s+(.+)/);
+  if (book) return {kind: 'book', query: book[1]};
   const item = WA_MENU.find((m) => m.key === t && m.ask);
   if (item) return {kind: 'ask', text: item.ask};
   return {kind: 'ask', text};
+}
+
+/** Up to three bookable services whose names share the most words with what was typed (none when nothing matches). */
+export function bookMatches(query, services) {
+  const words = String(query)
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length > 2);
+  if (!words.length) return [];
+  return services
+    .filter((s) => s.price)
+    .map((s) => {
+      const name = s.name.toLowerCase();
+      return {s, score: words.filter((w) => name.includes(w)).length};
+    })
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score || a.s.name.length - b.s.name.length)
+    .slice(0, 3)
+    .map((x) => x.s);
 }

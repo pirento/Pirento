@@ -1,4 +1,5 @@
 // One → Certificate: the member's certificate, to print or save as PDF, with the number and QR anyone checks on Verify.
+import {useState} from 'react';
 import {Printer} from 'lucide-react';
 import {QRCodeSVG} from 'qrcode.react';
 import {getProduct, oneCertNo} from '@pirento/shared';
@@ -64,6 +65,34 @@ export function MemberCertificate({me}) {
         <p className="mx-auto mt-8 max-w-xl text-xs text-muted">{copy.note}</p>
         <p className="mt-4 text-xs text-muted">{brand.legalName}</p>
       </article>
+      <Badge number={number} link={link} />
     </div>
+  );
+}
+
+/** The embeddable badge (orders' /one/badge/:ref) with the HTML a member pastes on their own site. */
+function Badge({number, link}) {
+  const [copied, setCopied] = useState(false);
+  const src = `https://pirento.com/api/orders/one/badge/${number}`;
+  const html = `<a href="${link}" target="_blank" rel="noopener"><img src="${src}" width="220" height="56" alt="Pirento One member ${number}"></a>`;
+  const t = copy.badge;
+  const copyCode = async () => {
+    try {
+      await navigator.clipboard.writeText(html);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+  return (
+    <section className="no-print mx-auto mt-10 max-w-3xl rounded-[22px] border border-rule p-6 md:p-8">
+      <p className="eyebrow">{t.title}</p>
+      <p className="mt-3 text-sm text-muted">{t.intro}</p>
+      <img src={`/api/orders/one/badge/${number}`} width="220" height="56" alt="" className="mt-5" />
+      <pre className="mt-5 overflow-x-auto rounded-xl bg-stone p-4 text-xs whitespace-pre-wrap break-all">{html}</pre>
+      <button onClick={copyCode} className="mt-4 text-sm underline underline-offset-4">
+        {copied ? t.copied : t.copy}
+      </button>
+    </section>
   );
 }

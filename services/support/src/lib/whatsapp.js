@@ -2,7 +2,7 @@
 // menu, STOP/START, a hand-over to a person (which opens a ticket), or Pirento AI answers with the person's own
 // account (orders, parcels, invoices, tickets, wallet, Bharat ID). Every message in and out is kept for the team's
 // inbox. Free text is sent only inside WhatsApp's 24-hour window; outside it the approved template carries it.
-import {WA_TEXT, waIntent} from '@pirento/shared';
+import {SERVICES, WA_TEXT, bookMatches, waIntent} from '@pirento/shared';
 import {callService, env, indiaDay, sendWhatsApp} from '@pirento/shared/server';
 import {config} from '../config.js';
 import {Ticket} from '../models/Ticket.js';
@@ -181,6 +181,14 @@ export async function handleInbound({wa, name, text, waMessageId}) {
       });
       reply = intent.kind === 'start' ? WA_TEXT.started : WA_TEXT.stopped;
     }
+  } else if (intent.kind === 'book') {
+    // Built-in names; the checkout page reads admin's live price and off-sale state before anything is paid.
+    const found = bookMatches(intent.query, SERVICES);
+    reply = !intent.query
+      ? WA_TEXT.bookAsk
+      : found.length
+        ? WA_TEXT.booked(found, config.siteUrl)
+        : WA_TEXT.bookNone(config.siteUrl);
   } else if (intent.kind === 'human') {
     reply = await handOver(live);
   } else {

@@ -4,9 +4,11 @@ import crypto from 'node:crypto';
 import {Router} from 'express';
 import {z} from 'zod';
 import {
+  BRAND,
   GIFTOX,
   NO_COMMISSION,
   ONE_LINES,
+  PRODUCT_COLOURS,
   oneCertNo,
   packageOf,
   panProblem,
@@ -95,6 +97,19 @@ partnerRoutes.get('/one/certificates/:ref', async (req, res) => {
       ended: partner.removed?.at ? 'removed' : id.issued ? null : 'bharat-id', // why it no longer holds
     },
   });
+});
+
+/**
+ * A member's badge for their own website: an SVG that says whether the certificate holds today, to be wrapped in a
+ * link to /verify/<number>. Read live, kept an hour by browsers; it names only the certificate number.
+ */
+partnerRoutes.get('/one/badge/:ref', async (req, res) => {
+  const code = parseOneCert(req.params.ref);
+  const partner = code && (await Partner.findOne({code}, {userId: 1, code: 1, removed: 1}).lean());
+  const id = partner && (await callService(config.identityUrl, '/internal/issued', {userId: partner.userId}));
+  const valid = Boolean(partner && id?.issued && !partner.removed?.at);
+  res.set({'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'public, max-age=3600'});
+  res.send(oneBadge(partner ? oneCertNo(partner.code) : 'Not found', valid));
 });
 
 partnerRoutes.use('/partner', requireAuth, requireBharatId); // Pirento One opens once a Bharat ID is issued
@@ -354,3 +369,16 @@ partnerRoutes.post(
     });
   },
 );
+
+/** The badge drawn in Pirento One's own colours (brand register); `number` is a PO- code or "Not found". */
+function oneBadge(number, valid) {
+  const {dark, accent} = PRODUCT_COLOURS.one;
+  const line = valid ? 'Verified member' : 'Not valid today';
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="220" height="56" viewBox="0 0 220 56" role="img" aria-label="Pirento One: ${line}, ${number}">
+<rect width="220" height="56" rx="12" fill="${dark}"/>
+<circle cx="28" cy="28" r="12" fill="${valid ? accent : BRAND.neutral}"/>
+<path d="M22 28l4 4 8-8" stroke="${dark}" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"${valid ? '' : ' opacity="0"'}/>
+<text x="50" y="24" fill="${BRAND.white}" font-family="system-ui, sans-serif" font-size="13" font-weight="600">Pirento One · ${line}</text>
+<text x="50" y="42" fill="${BRAND.neutral}" font-family="system-ui, sans-serif" font-size="11">${number} · check on pirento.com</text>
+</svg>`;
+}
