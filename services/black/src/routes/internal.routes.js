@@ -91,3 +91,20 @@ internalRoutes.post('/internal/run-jobs', validate(z.object({at: z.coerce.date()
   await checkDocs(req.body.at);
   res.json({data: {ran: true}});
 });
+
+/** Vault → From Pirento: the person's own finished Black papers (their firm's books only), with the verify code. */
+internalRoutes.post('/internal/papers', validate(z.object({userId: z.string()})), async (req, res) => {
+  const docs = await Doc.find({userId: req.body.userId, status: 'ready'}, {title: 1, code: 1, updatedAt: 1})
+    .sort({updatedAt: -1})
+    .limit(100)
+    .lean();
+  res.json({
+    data: docs.map((d) => ({
+      kind: 'Pirento Black',
+      title: d.title,
+      number: d.code,
+      link: '/black/dashboard/studio',
+      at: d.updatedAt,
+    })),
+  });
+});

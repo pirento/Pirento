@@ -3,7 +3,7 @@
 import {Router} from 'express';
 import {openTicket} from '../lib/tickets.js';
 import {z} from 'zod';
-import {ApiError, exportRoute, requireInternal, validate} from '@pirento/shared/server';
+import {ApiError, exportRoute, indiaDay, nextSeq, requireInternal, validate} from '@pirento/shared/server';
 import {PRODUCTS} from '@pirento/shared';
 import {PRIORITIES, Ticket} from '../models/Ticket.js';
 import {WaChat} from '../models/WaChat.js';
@@ -83,9 +83,8 @@ internalRoutes.post(
   ),
   async (req, res) => {
     const {userId, email, subject, message, product, via, orderNo, priority} = req.body;
-    const since = new Date(Date.now() - 86_400_000);
-    // shortcut: count then create may let a double click open a 4th; a counter if it ever matters.
-    if ((await Ticket.countDocuments({userId, via, createdAt: {$gte: since}})) >= 3) {
+    // One atomic count per person, door and India day, so two requests at once never open a fourth.
+    if ((await nextSeq(`tickets-${via}-${userId}-${indiaDay()}`)) > 3) {
       throw new ApiError(429, 'TOO_MANY', 'Three requests were already opened this way today');
     }
     const ticket = await openTicket({userId, email, subject, message, product, via, orderNo, priority});

@@ -2,7 +2,7 @@
 import {Router} from 'express';
 import {z} from 'zod';
 import {GREEN_PLUS} from '@pirento/shared';
-import {badInput, conflict, isId, notFound, validate} from '@pirento/shared/server';
+import {badInput, conflict, createWithin, isId, notFound, validate} from '@pirento/shared/server';
 import {credits} from '../lib/credits.js';
 import {LimitOrder} from '../models/LimitOrder.js';
 import {PriceAlert} from '../models/PriceAlert.js';
@@ -20,11 +20,11 @@ watchRoutes.get('/watch', async (req, res) => {
   res.json({data: {alerts, limits}});
 });
 
-// shortcut: count then create may let a double click add one past the limit; harmless.
 watchRoutes.post('/alerts', validate(z.object({dir: z.enum(['above', 'below']), price})), async (req, res) => {
-  if ((await PriceAlert.countDocuments({userId: req.user.sub, active: true})) >= GREEN_PLUS.alertsMax)
-    throw conflict('TOO_MANY', `Up to ${GREEN_PLUS.alertsMax} alerts`);
-  res.status(201).json({data: await PriceAlert.create({...req.body, userId: req.user.sub})});
+  const userId = req.user.sub;
+  const alert = await createWithin(PriceAlert, {userId, active: true}, GREEN_PLUS.alertsMax, {...req.body, userId});
+  if (!alert) throw conflict('TOO_MANY', `Up to ${GREEN_PLUS.alertsMax} alerts`);
+  res.status(201).json({data: alert});
 });
 
 watchRoutes.delete('/alerts/:id', async (req, res) => {
@@ -37,9 +37,10 @@ watchRoutes.post(
   '/limits',
   validate(z.object({side: z.enum(['buy', 'sell']), units: z.number().int().min(1).max(1_000_000), limit: price})),
   async (req, res) => {
-    if ((await LimitOrder.countDocuments({userId: req.user.sub, status: 'open'})) >= GREEN_PLUS.limitsMax)
-      throw conflict('TOO_MANY', `Up to ${GREEN_PLUS.limitsMax} open limit orders`);
-    res.status(201).json({data: await LimitOrder.create({...req.body, userId: req.user.sub})});
+    const userId = req.user.sub;
+    const order = await createWithin(LimitOrder, {userId, status: 'open'}, GREEN_PLUS.limitsMax, {...req.body, userId});
+    if (!order) throw conflict('TOO_MANY', `Up to ${GREEN_PLUS.limitsMax} open limit orders`);
+    res.status(201).json({data: order});
   },
 );
 

@@ -28,6 +28,7 @@ import {
   Truck,
   SlidersHorizontal,
   TicketPercent,
+  Ticket,
   UserCog,
   UserPlus,
   UserX,
@@ -279,6 +280,14 @@ export const ADMIN_SECTIONS = [
     icon: TicketPercent,
     roles: ACCESS.coupons,
     intro: 'Codes customers type at checkout. The server checks every code; the browser never sets a price.',
+  },
+  {
+    id: 'passes',
+    group: 'Money',
+    label: 'Pirento Pass',
+    icon: Ticket,
+    roles: ACCESS.catalog,
+    intro: 'A Pirento AI plan and a Pirento Vault plan sold together for one price, paid from the wallet.',
   },
   {
     id: 'partners',

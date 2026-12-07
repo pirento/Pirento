@@ -38,6 +38,17 @@ export async function nextSeq(name) {
   return doc.seq;
 }
 
+/**
+ * Saves `doc` only while fewer than `max` rows match `filter`: create, then count, and take it back when it went
+ * over. Two clicks at once can both be refused, never both let through. Returns the row, or null when full.
+ */
+export async function createWithin(Model, filter, max, doc) {
+  const row = await Model.create(doc);
+  if ((await Model.countDocuments(filter)) <= max) return row;
+  await Model.deleteOne({_id: row._id});
+  return null;
+}
+
 /** True when `id` could be a Mongo id; saves a query (and a cast error) on junk. */
 export const isId = (id) => mongoose.isValidObjectId(id);
 

@@ -3,6 +3,7 @@ import {Router} from 'express';
 import {z} from 'zod';
 import {dropFiles, isProduction, requireInternal, validate} from '@pirento/shared/server';
 import {runCheckins} from '../lib/checkin.js';
+import {applyPlan, planFor} from './account.routes.js';
 import {Credential} from '../models/Credential.js';
 import {VaultFile} from '../models/VaultFile.js';
 import {VaultUsage} from '../models/VaultUsage.js';
@@ -74,5 +75,28 @@ internalRoutes.post(
         links: {overview: '/vault/dashboard', calendar: '/vault/dashboard/calendar', legacy: '/vault/dashboard/legacy'},
       },
     });
+  },
+);
+
+/**
+ * A Pirento Pass gives this plan: `dry` only checks it may (on offer, no other plan running); otherwise it is
+ * applied once per ref, for the pass's months. The orders service has already taken the money.
+ */
+internalRoutes.post(
+  '/internal/plans/grant',
+  validate(
+    z.object({
+      userId: z.string(),
+      planId: z.string(),
+      months: z.number().int().min(1).max(24),
+      ref: z.string().min(5),
+      dry: z.boolean().default(false),
+    }),
+  ),
+  async (req, res) => {
+    const {userId, planId, months, ref, dry} = req.body;
+    const {plan} = await planFor(userId, planId);
+    if (!dry) await applyPlan(userId, plan, ref, months);
+    res.json({data: {ok: true, name: plan.name}});
   },
 );

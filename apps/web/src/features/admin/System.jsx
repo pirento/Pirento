@@ -1,7 +1,7 @@
-// Admin → System (superadmins): every service's health and timed jobs, and the kill switches that stop a money
-// flow at once (KILL_SWITCHES in @pirento/shared; each service asks the catalog with isStopped).
+// Admin → System (superadmins): every service's health and timed jobs, the kill switches that stop a money flow at
+// once (KILL_SWITCHES in @pirento/shared; each service asks the catalog with isStopped), and the launch checklist.
 import {useState} from 'react';
-import {KILL_SWITCHES} from '@pirento/shared';
+import {KILL_SWITCHES, LAUNCH_CHECKS, LAUNCH_GROUPS, launchState} from '@pirento/shared';
 import {Label} from '../../components/ui/Heading';
 import {Tag} from '../../components/ui/Tag';
 import {api} from '../../lib/api/client';
@@ -69,7 +69,89 @@ export function System() {
           ]}
         />
       </section>
+      <Launch />
     </div>
+  );
+}
+
+const STATE = {
+  done: ['Done', 'rule'],
+  missing: ['Missing', 'accent'],
+  waiting: ['Waiting', 'accent'],
+  off: ['Off', 'rule'],
+  early: ['On before sign-off', 'accent'],
+  unknown: ['No answer', 'accent'],
+};
+
+/** What must be true before each part goes live: sign-offs a superadmin ticks, keys read from each service. */
+function Launch() {
+  const live = useApi('/launch');
+  const ticks = useApi('/catalog/staff/launch');
+  const [error, setError] = useState('');
+  const env = live.data?.env;
+  const list = ticks.data?.ticks ?? [];
+  const tick = async (c, done) => {
+    const note = done ? prompt(`What was received for “${c.label}”? (the lawyer’s letter, the provider’s mail…)`) : '';
+    if (note === null) return;
+    setError('');
+    try {
+      await api(`/catalog/staff/launch/${c.id}`, {method: 'PUT', body: {done, note}});
+      ticks.reload();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+  const states = LAUNCH_CHECKS.map((c) => launchState(c, env, list));
+  return (
+    <section className="space-y-4">
+      <Label n={4}>Launch checklist</Label>
+      <p className="text-sm text-muted">
+        {states.filter((s) => s === 'done').length} of {LAUNCH_CHECKS.length} done. Keys are read from each service as
+        set or not; their values never leave it.
+      </p>
+      {(live.error || ticks.error || error) && (
+        <p role="alert" className="text-sm">
+          ⚠ {error || (live.error ?? ticks.error).message}
+        </p>
+      )}
+      {LAUNCH_GROUPS.map((g) => (
+        <div key={g}>
+          <h3 className="mt-6 mb-3 font-medium">{g}</h3>
+          <ul className="divide-y divide-rule rounded-[18px] border border-rule">
+            {LAUNCH_CHECKS.filter((c) => c.group === g).map((c) => {
+              const state = launchState(c, env, list);
+              const t = list.find((x) => x.id === c.id);
+              const manual = !c.env && !c.flag;
+              const missing = c.env && env?.[c.service] ? c.env.filter((n) => !env[c.service][n]) : [];
+              return (
+                <li key={c.id} className="flex flex-wrap items-center justify-between gap-4 px-4 py-4">
+                  <span className="min-w-0">
+                    <span className="block font-medium">
+                      {c.label} <Tag tone={STATE[state][1]}>{STATE[state][0]}</Tag>
+                    </span>
+                    <span className="block text-sm text-muted">
+                      {c.about ??
+                        (c.flag ? `${c.flag} on the ${c.service} service` : `${c.env.join(', ')} on ${c.service}`)}
+                    </span>
+                    {missing.length > 0 && <span className="block text-sm">Not set: {missing.join(', ')}</span>}
+                    {t && (
+                      <span className="block text-xs text-muted">
+                        Ticked by {t.by} on {new Date(t.at).toLocaleDateString('en-IN')}: {t.note}
+                      </span>
+                    )}
+                  </span>
+                  {manual && (
+                    <button type="button" onClick={() => tick(c, !t)} className="text-sm underline underline-offset-4">
+                      {t ? 'Take back' : 'Mark received'}
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </section>
   );
 }
 

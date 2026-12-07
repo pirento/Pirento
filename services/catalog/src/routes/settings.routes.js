@@ -1,8 +1,17 @@
 // The banner and paused checkouts: read by everyone, changed by a superadmin.
 import {Router} from 'express';
 import {z} from 'zod';
-import {PRODUCTS, SWITCH_IDS} from '@pirento/shared';
-import {ACCESS, audit, requireAuth, requireInternal, requireRole, validate} from '@pirento/shared/server';
+import {LAUNCH_TICKS, PRODUCTS, SWITCH_IDS} from '@pirento/shared';
+import {
+  ACCESS,
+  audit,
+  badInput,
+  notFound,
+  requireAuth,
+  requireInternal,
+  requireRole,
+  validate,
+} from '@pirento/shared/server';
 import {Settings, readSettings} from '../models/Settings.js';
 
 export const settingsRoutes = Router();
@@ -32,6 +41,33 @@ settingsRoutes.put(
     const doc = await Settings.findByIdAndUpdate('site', {stopped}, {upsert: true, new: true}).lean();
     audit(req, 'settings.switches', 'site', `stopped: ${doc.stopped.join(', ') || 'none'}`);
     res.json({data: {stopped: doc.stopped}});
+  },
+);
+
+const launchOnly = [requireAuth, requireRole(...ACCESS.system)];
+settingsRoutes.get('/staff/launch', ...launchOnly, async (_req, res) =>
+  res.json({data: {ticks: (await Settings.findById('site', {launch: 1}).lean())?.launch ?? []}}),
+);
+
+/** Ticks a sign-off with what was received, or takes the tick back; each change is audited. */
+settingsRoutes.put(
+  '/staff/launch/:id',
+  ...launchOnly,
+  validate(z.object({done: z.boolean(), note: z.string().trim().max(300).default('')})),
+  async (req, res) => {
+    const {id} = req.params;
+    if (!LAUNCH_TICKS.includes(id)) throw notFound('No such check');
+    if (req.body.done && req.body.note.length < 3) throw badInput('Say what was received, e.g. the lawyer’s letter');
+    // Pull first, then push, so a tick is never there twice.
+    await Settings.updateOne({_id: 'site'}, {$pull: {launch: {id}}}, {upsert: true});
+    if (req.body.done) {
+      await Settings.updateOne(
+        {_id: 'site'},
+        {$push: {launch: {id, by: req.user.email ?? req.user.sub, at: new Date(), note: req.body.note}}},
+      );
+    }
+    audit(req, req.body.done ? 'launch.tick' : 'launch.untick', id, req.body.note);
+    res.json({data: {ticks: (await Settings.findById('site', {launch: 1}).lean())?.launch ?? []}});
   },
 );
 

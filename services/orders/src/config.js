@@ -11,6 +11,7 @@ export const config = {
   authUrl: env('AUTH_URL', 'http://127.0.0.1:4001'), // who a staff booking is for
   identityUrl: env('IDENTITY_URL', 'http://127.0.0.1:4005'), // the name on a Pirento One member certificate
   aiUrl: env('AI_URL', 'http://127.0.0.1:4009'), // checks a customer's documents before the team does
+  vaultUrl: env('VAULT_URL', 'http://127.0.0.1:4007'), // gives the Vault plan of a Pirento Pass
   supportUrl: env('SUPPORT_URL', 'http://127.0.0.1:4008'), // open tickets, for the superadmins' morning summary
   siteUrl: env('SITE_URL', 'http://localhost:5173'), // links sent to people who may have no account (a gift's recipient)
   /** Encrypts the documents attached to orders. Changing it makes stored documents unreadable. */

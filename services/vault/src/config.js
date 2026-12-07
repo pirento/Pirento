@@ -19,6 +19,10 @@ export const config = {
   /** Where links in reminders and release messages point. */
   siteUrl: env('SITE_URL', 'http://localhost:5173'),
   aiUrl: env('AI_URL', 'http://127.0.0.1:4009'), // reads a death certificate to match it to the owner
+  // From Pirento: the person's certificates and papers in the other products, listed with links.
+  ordersUrl: env('ORDERS_URL', 'http://127.0.0.1:4004'),
+  learningUrl: env('LEARNING_URL', 'http://127.0.0.1:4006'),
+  blackUrl: env('BLACK_URL', 'http://127.0.0.1:4012'),
   /**
    * Digio's Account Aggregator (FIU-TSP): fetches mutual funds, stocks, ETFs and insurance with the owner's consent.
    * Off until the keys and a consent template (made in Digio's FIU dashboard) are set. Only a regulated entity may
