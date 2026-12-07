@@ -16,7 +16,7 @@ import {Linked} from './LinkedPanel';
 import {Legacy} from './LegacyPanel';
 import {NetWorth} from './NetWorthPanel';
 import {Will} from './WillPanel';
-import {Calendar, Family, Plans, Security} from './CarePanels';
+import {Calendar, Family, Papers, Plans, Security} from './CarePanels';
 import {UnlockProvider} from './unlock';
 import {mb} from '../../lib/api/binary';
 import {useApi} from '../../lib/api/useApi';
@@ -35,6 +35,7 @@ const PAGES = {
   legacy: {title: vaultCopy.legacy.title, intro: vaultCopy.legacy.intro, Panel: Legacy},
   calendar: {title: vaultCopy.calendar.title, intro: vaultCopy.calendar.intro, Panel: Calendar},
   family: {title: vaultCopy.family.title, intro: vaultCopy.family.intro, Panel: Family},
+  papers: {title: vaultCopy.papers.title, intro: vaultCopy.papers.intro, Panel: Papers},
   plans: {title: vaultCopy.plans.title, intro: vaultCopy.plans.intro, Panel: Plans},
   security: {title: vaultCopy.security.title, intro: vaultCopy.security.intro, Panel: Security},
 };

@@ -10,6 +10,7 @@ import {Audit} from './Audit';
 import {System} from './System';
 import {Withdrawals} from './Withdrawals';
 import {Coupons} from './Coupons';
+import {Passes} from './Passes';
 import {Team} from './Team';
 import {CapitalAdmin} from './CapitalAdmin';
 import {LegalDeskAdmin} from '../legal/desk/LegalDeskAdmin';
@@ -71,6 +72,7 @@ export const SECTIONS = {
   payments: Payments,
   withdrawals: Withdrawals,
   coupons: Coupons,
+  passes: Passes,
   team: Team,
   capital: CapitalAdmin,
   'legal-desk': LegalDeskAdmin,

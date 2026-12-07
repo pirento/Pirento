@@ -119,6 +119,7 @@ export const footer = {
     {label: 'The Pirento family', to: '/about#family'},
     {label: 'Support', to: '/support'},
     {label: 'Verify a record', to: '/verify'},
+    {label: 'Service status', to: '/status'},
   ],
   legal: [
     {label: 'Terms and Conditions', to: '/terms'},
@@ -439,6 +440,7 @@ export const productDashboards = {
       {id: 'files', label: 'Documents', icon: 'files'},
       {id: 'passwords', label: 'Passwords', icon: 'passwords'},
       {id: 'linked', label: 'Linked accounts', icon: 'linked'},
+      {id: 'papers', label: 'From Pirento', icon: 'certificates'},
     ),
     ...g(
       'Plan ahead',
@@ -1742,6 +1744,15 @@ export const vaultCopy = {
     empty: 'No dates ahead. Add a renewal or due date to a record, or an expiry to a document.',
     open: 'Open',
   },
+  papers: {
+    title: 'Everything from / Pirento, here.',
+    intro:
+      'Your certificates and finished papers from every Pirento product, in one list. Each opens where it lives; nothing is copied.',
+    empty: 'Nothing yet. Certificates and papers from Green, Intern, Pirento One, Legal and Black show here.',
+    missing: 'Some products did not answer just now, so this list may be short. Look again in a minute.',
+    open: 'Open',
+    check: 'Check',
+  },
   family: {
     title: 'Share with / family now.',
     intro:
@@ -1811,6 +1822,33 @@ export const vaultCopy = {
 };
 
 // The verify page's line for a card scanned with its signed QR.
+// The public status page (/status): each part of Pirento up or down, from the gateway's health checks.
+export const statusPage = {
+  label: 'Status',
+  title: 'Is Pirento / working?',
+  intro: 'Each part of Pirento, checked every half minute. If something is down, the team already knows.',
+  allUp: 'Everything is working.',
+  someDown: (n) => `${n} part${n === 1 ? ' is' : 's are'} not answering. The team is on it.`,
+  checked: (time) => `Checked at ${time}`,
+  failed: 'The status check itself did not answer. Try again in a minute.',
+  up: 'Working',
+  down: 'Not answering',
+  names: {
+    auth: 'Sign-in and notifications',
+    wallet: 'Wallet and payments',
+    catalog: 'Services and prices',
+    orders: 'Orders, Legal, Giftox and Pirento One',
+    identity: 'Bharat ID',
+    learning: 'Pirento Intern',
+    vault: 'Pirento Vault',
+    support: 'Support and WhatsApp',
+    ai: 'Pirento AI',
+    green: 'Pirento Green market',
+    capital: 'Pirento Capital',
+    black: 'Pirento Black',
+  },
+};
+
 export const verifyCopy = {
   qrOk: (made, status) =>
     `This card's QR was signed by Pirento on ${made}. ${status === 'live' ? 'The ID is live today.' : `The ID is ${status} today.`} Apps can check the signature offline with Pirento's public key.`,
@@ -3328,9 +3366,26 @@ export const hub = {
   subscriptions: {
     title: 'Subscriptions',
     label: 'Plans',
-    heading: 'No plans / to renew.',
-    // True today: every Pirento product is paid per order, so there is nothing recurring to show.
-    empty: 'You have no subscriptions. Pirento products are paid per order, so nothing renews or charges you again.',
+    heading: 'Plans / and passes.',
+    // True today: plans are bought from the wallet for a set number of months; only an AI plan can renew, if you say so.
+    empty:
+      'Pirento products are paid per order. Pirento AI and Vault plans are bought from your wallet for a set number of months; only a Pirento AI plan renews, and only when you switch that on.',
+    pass: {
+      label: 'Pirento Pass',
+      title: 'Pirento AI and Vault / for one price.',
+      intro:
+        'A pass gives a Pirento AI plan and a Pirento Vault plan together, paid once from your wallet. It does not renew.',
+      none: 'No pass is on offer right now.',
+      months: (n) => `${n} month${n === 1 ? '' : 's'}`,
+      gives: (name, product) => `${product} · ${name}`,
+      buy: (price) => `Pay ${price} from wallet`,
+      confirm: (name, price) => `Pay ${price} from your wallet for ${name}?`,
+      done: (name) => `${name} is on. Your plans are in Pirento AI and Vault.`,
+      yours: 'Your passes',
+      bought: (day) => `Bought ${day}`,
+      waiting: 'One plan is still being switched on; open this page again in a minute.',
+      vaultNote: 'The Vault plan needs your issued Bharat ID.',
+    },
   },
 };
 

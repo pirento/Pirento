@@ -12,6 +12,8 @@ const schema = new mongoose.Schema({
   },
   paused: {type: [String], default: []}, // product slugs whose checkout is closed for now
   stopped: {type: [String], default: []}, // KILL_SWITCHES ids a superadmin stopped
+  // Launch checklist sign-offs a superadmin ticked (LAUNCH_TICKS ids): who, when, and what they hold.
+  launch: {type: [{_id: false, id: String, by: String, at: Date, note: String}], default: []},
 });
 forgetOnWrite(schema, 'catalog:settings');
 export const Settings = mongoose.model('Settings', schema);

@@ -55,6 +55,50 @@ export function Calendar() {
   );
 }
 
+// Codes the Verify page checks: Green, Intern, Black and Pirento One certificates.
+const VERIFIABLE = /^(PG|PF|PC|PB|PO)-/;
+
+/** From Pirento: certificates and papers from every product, each opening where it lives. */
+export function Papers() {
+  const list = useApi('/vault/papers');
+  const c = vaultCopy.papers;
+  const papers = list.data?.papers;
+  return (
+    <div className={box} data-reveal>
+      {list.error && <p role="alert">⚠ {list.error.message}</p>}
+      {list.data?.missing > 0 && <p className="mb-4 text-sm text-muted">{c.missing}</p>}
+      {papers?.length === 0 && <p className="body">{c.empty}</p>}
+      <ul>
+        {papers?.map((p) => (
+          <li
+            key={`${p.link}-${p.number ?? ''}-${p.title}-${p.at}`}
+            className="flex flex-wrap items-center justify-between gap-3 border-b border-rule py-4"
+          >
+            <span className="min-w-0">
+              <span className="block text-xs text-muted">
+                {p.kind}
+                {p.at && ` · ${formatDay(p.at)}`}
+              </span>
+              <span className="font-medium break-words">{p.title}</span>
+              {p.number && <span className="block text-sm text-muted tabular-nums">{p.number}</span>}
+            </span>
+            <span className="flex items-center gap-4 text-sm">
+              {VERIFIABLE.test(p.number ?? '') && (
+                <Link to={`/verify/${p.number}`} className="underline underline-offset-4">
+                  {c.check}
+                </Link>
+              )}
+              <Link to={p.link} className="underline underline-offset-4">
+                {c.open}
+              </Link>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function ShareForm({onDone}) {
   const guard = useUnlock();
   const records = useApi('/vault/records');

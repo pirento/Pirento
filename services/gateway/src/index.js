@@ -9,6 +9,7 @@ import rateLimit, {ipKeyGenerator} from 'express-rate-limit';
 import {RedisStore} from 'rate-limit-redis';
 import {createProxyMiddleware} from 'http-proxy-middleware';
 import {ACCESS, callService, createApp, finish, redis, requireAuth, requireRole, start} from '@pirento/shared/server';
+import {LAUNCH_CHECKS} from '@pirento/shared';
 import {CSP, SERVICES, config} from './config.js';
 
 // No body parsing: the proxy must pass request bodies through byte for byte.
@@ -72,6 +73,35 @@ app.get('/api/system', requireAuth, requireRole(...ACCESS.system), async (_req, 
     }),
   );
   res.json({data: {at: new Date().toISOString(), services}});
+});
+
+// Admin → System → Launch: each service's launch settings, set or not (never the values).
+app.get('/api/launch', requireAuth, requireRole(...ACCESS.system), async (_req, res) => {
+  const names = [...new Set(LAUNCH_CHECKS.map((c) => c.service).filter(Boolean))];
+  const env = Object.fromEntries(
+    await Promise.all(
+      names.map(async (name) => {
+        const url = SERVICES.find((s) => s.name === name)?.url;
+        return [name, url ? await callService(url, '/internal/env', {}, {timeoutMs: 3000}).catch(() => null) : null];
+      }),
+    ),
+  );
+  res.json({data: {env}});
+});
+
+// The public status page: each service up or down, nothing else; kept 30 seconds so a busy page asks rarely.
+let status = {at: 0, data: null};
+app.get('/api/status', async (_req, res) => {
+  if (Date.now() - status.at > 30_000) {
+    const services = await Promise.all(
+      SERVICES.map(async ({name, url}) => ({
+        name,
+        ok: Boolean((await fetch(`${url}/health`, {signal: AbortSignal.timeout(3000)}).catch(() => null))?.ok),
+      })),
+    );
+    status = {at: Date.now(), data: {at: new Date().toISOString(), services}};
+  }
+  res.set('cache-control', 'public, max-age=30').json({data: status.data});
 });
 
 for (const {name, url} of SERVICES) {

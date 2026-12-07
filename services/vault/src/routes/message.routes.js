@@ -4,7 +4,7 @@
 import {Router} from 'express';
 import {z} from 'zod';
 import {BHARAT_ID_NOMINEE} from '@pirento/shared';
-import {badInput, decrypt, encrypt, isId, validate} from '@pirento/shared/server';
+import {badInput, createWithin, decrypt, encrypt, isId, validate} from '@pirento/shared/server';
 import {config} from '../config.js';
 import {Person} from '../models/Person.js';
 import {VaultFile} from '../models/VaultFile.js';
@@ -44,15 +44,14 @@ async function checked(userId, b) {
 
 messageRoutes.post('/messages', requireFresh, validate(body), async (req, res) => {
   await checked(req.user.sub, req.body);
-  // shortcut: count then create may let a double click pass 20 by one; a counter on VaultUsage if it matters.
-  if ((await VaultMessage.countDocuments({userId: req.user.sub})) >= MAX) throw badInput(`Up to ${MAX} messages`);
-  const m = await VaultMessage.create({
+  const m = await createWithin(VaultMessage, {userId: req.user.sub}, MAX, {
     userId: req.user.sub,
     to: req.body.to,
     title: req.body.title,
     body: encrypt(config.key, Buffer.from(req.body.body)),
     fileId: req.body.fileId || undefined,
   });
+  if (!m) throw badInput(`Up to ${MAX} messages`);
   await logAction(req.user.sub, 'message.add', {target: m.title, pin: true});
   res.status(201).json({data: {_id: m._id, to: m.to, title: m.title, fileId: m.fileId}});
 });

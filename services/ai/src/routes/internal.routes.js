@@ -12,7 +12,7 @@ import {Weekly} from '../models/Weekly.js';
 import {AiLog} from '../models/AiLog.js';
 import {Lesson} from '../models/Lesson.js';
 import {JOBS, runJob} from '../lib/jobs.js';
-import {allowanceOf} from '../lib/plans.js';
+import {allowanceOf, applyPlan, planFor} from '../lib/plans.js';
 import {giveBack, takeOne} from '../lib/usage.js';
 import {streamReply} from '../lib/claude.js';
 import {knowledgeText} from '../lib/knowledge.js';
@@ -110,5 +110,28 @@ internalRoutes.post(
       .trim();
     if (!reply || final.stop_reason === 'refusal') throw new ApiError(502, 'AI_NO_ANSWER', 'No answer');
     res.json({data: {reply}});
+  },
+);
+
+/**
+ * A Pirento Pass gives this plan: `dry` only checks it may (on offer, no other plan running); otherwise it is
+ * applied once per ref, for the pass's months. The orders service has already taken the money.
+ */
+internalRoutes.post(
+  '/internal/plans/grant',
+  validate(
+    z.object({
+      userId: z.string(),
+      planId: z.string(),
+      months: z.number().int().min(1).max(24),
+      ref: z.string().min(5),
+      dry: z.boolean().default(false),
+    }),
+  ),
+  async (req, res) => {
+    const {userId, planId, months, ref, dry} = req.body;
+    const {plan} = await planFor(userId, planId);
+    if (!dry) await applyPlan(userId, plan, ref, months);
+    res.json({data: {ok: true, name: plan.name}});
   },
 );

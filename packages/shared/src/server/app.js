@@ -6,6 +6,7 @@ import {ApiError} from './errors.js';
 import {usesMongo} from './db.js';
 import {requireInternal} from './internal.js';
 import {jobRuns} from './jobs.js';
+import {LAUNCH_ENV} from '../data/launch.js';
 
 /**
  * A new Express app with the defaults every Pirento service shares:
@@ -37,6 +38,14 @@ export function createApp(name, {json = true, jsonLimit = '100kb', csp, ready} =
   });
   // How this copy's timed jobs last went, for admin → System.
   app.post('/internal/jobs', requireInternal, (_req, res) => res.json({data: jobRuns()}));
+  // Which launch-checklist settings this copy has: only "on", "set" or "", never a value.
+  app.post('/internal/env', requireInternal, (_req, res) =>
+    res.json({
+      data: Object.fromEntries(
+        LAUNCH_ENV.map((n) => [n, process.env[n] === 'on' ? 'on' : process.env[n] ? 'set' : '']),
+      ),
+    }),
+  );
   return app;
 }
 

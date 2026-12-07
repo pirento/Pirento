@@ -23,6 +23,7 @@ import {
   badInput,
   callService,
   conflict,
+  createWithin,
   isId,
   notFound,
   requireAuth,
@@ -360,11 +361,10 @@ giftoxRoutes.post(
     }),
   ),
   async (req, res) => {
-    // shortcut: count then create may let a double click save one past the limit; harmless.
-    if ((await GiftReminder.countDocuments({userId: req.user.sub})) >= GIFTOX.reminders) {
-      throw conflict('TOO_MANY', `Up to ${GIFTOX.reminders} dates`);
-    }
-    res.status(201).json({data: await GiftReminder.create({...req.body, userId: req.user.sub})});
+    const userId = req.user.sub;
+    const date = await createWithin(GiftReminder, {userId}, GIFTOX.reminders, {...req.body, userId});
+    if (!date) throw conflict('TOO_MANY', `Up to ${GIFTOX.reminders} dates`);
+    res.status(201).json({data: date});
   },
 );
 
