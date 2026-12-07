@@ -4,7 +4,17 @@ import crypto from 'node:crypto';
 import {Router} from 'express';
 import {z} from 'zod';
 import {handleProblem, shortName, standingOf} from '@pirento/shared';
-import {badInput, cached, conflict, createWithin, indiaDay, isId, notFound, requireAuth, validate} from '@pirento/shared/server';
+import {
+  badInput,
+  cached,
+  conflict,
+  createWithin,
+  indiaDay,
+  isId,
+  notFound,
+  requireAuth,
+  validate,
+} from '@pirento/shared/server';
 import {httpUrl} from '../lib/urls.js';
 import {ask} from '../lib/ai.js';
 import {countsFor, standingFor} from '../lib/standing.js';
