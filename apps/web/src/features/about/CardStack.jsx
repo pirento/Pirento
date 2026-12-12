@@ -108,7 +108,13 @@ function Deck({items, label}) {
       }
     });
     ro.observe(stage.current);
+    // Measured before the web fonts arrive, a long card (JBC Seva Trust) grows once they swap in and its foot is cut off.
+    let live = true;
+    document.fonts?.ready.then(() => {
+      if (live) setHeight(0);
+    });
     return () => {
+      live = false;
       ro.disconnect();
     };
   }, []);
