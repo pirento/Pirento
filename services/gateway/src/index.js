@@ -55,11 +55,18 @@ app.use('/api/identity/authorize', limit('authorize', 15 * 60_000, config.otpReq
 
 // Service-to-service routes (/api/<svc>/internal/…) are never reachable from outside.
 const INTERNAL = /^\/api\/[^/]+\/internal(\/|$)/i;
-app.use((req, res, next) =>
-  INTERNAL.test(decodeURIComponent(req.path))
-    ? res.status(404).json({error: {code: 'NOT_FOUND', message: 'Route not found'}})
-    : next(),
-);
+const decodedPath = (req) => {
+  try {
+    return decodeURIComponent(req.path);
+  } catch {
+    return null; // a broken %-escape: refused below rather than thrown as a 500
+  }
+};
+app.use((req, res, next) => {
+  const path = decodedPath(req);
+  if (path === null) return res.status(400).json({error: {code: 'BAD_PATH', message: 'This address is not valid'}});
+  return INTERNAL.test(path) ? res.status(404).json({error: {code: 'NOT_FOUND', message: 'Route not found'}}) : next();
+});
 
 // Admin → System: each service's health and how its timed jobs last went, asked of whichever copy answers.
 // shortcut: one copy per service is asked, so another copy's failing job may not show; read the logs for all.

@@ -101,7 +101,7 @@ numbersRoutes.get('/staff/numbers/customers', requireAuth, requireRole(...ACCESS
       $group: {
         _id: '$userId',
         first: {$min: '$issuedAt'},
-        months: {$addToSet: inYear({$dateToString: {format: '%Y-%m', date: '$issuedAt'}})},
+        months: {$addToSet: inYear({$dateToString: {format: '%Y-%m', date: '$issuedAt', timezone: 'Asia/Kolkata'}})},
         products: {$addToSet: inYear('$product')},
       },
     },

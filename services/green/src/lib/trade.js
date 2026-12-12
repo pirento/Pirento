@@ -1,7 +1,8 @@
 // One buy or sell at today's price, shared by the trade route and by limit orders when the price moves.
 // A buy saves its trade, then debits the wallet by its ref; a sell takes the credits in one conditional update,
 // then credits the wallet (an unpaid sell stays owed and is paid again on the next look).
-import {ApiError, badInput, conflict} from '@pirento/shared/server';
+import {ApiError, MINUTE, badInput, callService, conflict, runEvery} from '@pirento/shared/server';
+import {config} from '../config.js';
 import {Holding} from '../models/Holding.js';
 import {Trade} from '../models/Trade.js';
 import {costOf, credits} from './credits.js';
@@ -21,13 +22,7 @@ export async function trade(userId, side, units, m) {
       await Trade.updateOne({_id: t._id, status: 'pending'}, {$set: {status: 'failed'}});
       throw err;
     }
-    // shortcut: a crash between the debit and here leaves the trade pending with money taken; add a sweep that
-    // re-runs debit (a no-op by ref) and finishes pending trades before going past a demo.
-    const won = await Trade.updateOne({_id: t._id, status: 'pending'}, {$set: {status: 'done'}});
-    if (won.modifiedCount) {
-      await Holding.updateOne({userId}, {$inc: {units, cost: amount}}, {upsert: true});
-      bought(t);
-    }
+    await finishBuy(t);
     return {...t.toObject(), status: 'done'};
   }
 
@@ -45,6 +40,35 @@ export async function trade(userId, side, units, m) {
   await payOwed(userId);
   return Trade.findById(t._id).lean();
 }
+
+/** A paid buy becomes done once, and only that one step adds its credits to the holding. */
+async function finishBuy(t) {
+  const won = await Trade.updateOne({_id: t._id, status: 'pending'}, {$set: {status: 'done'}});
+  if (won.modifiedCount) {
+    await Holding.updateOne({userId: t.userId}, {$inc: {units: t.units, cost: t.amount}}, {upsert: true});
+    bought(t);
+  }
+}
+
+/**
+ * Buys a crash left pending: the wallet's ledger says whether the debit landed. Paid ones get their credits,
+ * unpaid ones fail, so money is never taken without credits. Older than 5 minutes, well past a live request.
+ */
+export async function sweepBuys(now = new Date()) {
+  const stuck = await Trade.find({side: 'buy', status: 'pending', createdAt: {$lt: new Date(now - 5 * MINUTE)}})
+    .limit(100)
+    .lean();
+  if (!stuck.length) return 0;
+  const refs = stuck.map((t) => `green-buy-${t._id}`);
+  const paid = new Set(await callService(config.walletUrl, '/internal/refunded', {refs}));
+  for (const t of stuck) {
+    if (paid.has(`green-buy-${t._id}`)) await finishBuy(t);
+    else await Trade.updateOne({_id: t._id, status: 'pending'}, {$set: {status: 'failed'}});
+  }
+  return stuck.length;
+}
+
+export const startBuySweep = () => runEvery('green pending buys', 10 * MINUTE, sweepBuys);
 
 export const mustBeOpen = (open) => {
   if (!open) throw conflict('MARKET_CLOSED', 'The carbon market is closed just now');

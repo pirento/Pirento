@@ -1,7 +1,9 @@
 // Admin → Numbers, customers: monthly cohorts (who came back) and which products are bought together, counted from
 // issued invoices only, so every sale on any product is in it and nothing is guessed.
 
-const monthOf = (d) => new Date(d).toISOString().slice(0, 7); // UTC month; shortcut: not India time, off by a few hours at month ends
+import {indiaDay} from '@pirento/shared/server';
+
+const monthOf = (d) => indiaDay(new Date(d)).slice(0, 7); // the India month, as the route's months are
 
 /** Months from `a` (YYYY-MM) to `b`. */
 const gap = (a, b) => (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5)) - Number(a.slice(5));

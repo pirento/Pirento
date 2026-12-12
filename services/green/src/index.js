@@ -8,6 +8,7 @@ import {staffRoutes} from './routes/staff.routes.js';
 import {tradeRoutes} from './routes/trade.routes.js';
 import {watchRoutes} from './routes/watch.routes.js';
 import {startNoticeJobs} from './lib/noticeJobs.js';
+import {startBuySweep} from './lib/trade.js';
 
 const app = createApp('green');
 app.use(internalRoutes, marketRoutes);
@@ -16,3 +17,4 @@ app.use(staffRoutes, tradeRoutes, watchRoutes);
 
 start(finish(app), {name: 'green', port: config.port, mongoUri: config.mongoUri});
 startNoticeJobs(); // credits ready to claim, on the 1st of each month
+startBuySweep(); // buys a crash left half done

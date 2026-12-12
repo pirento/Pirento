@@ -9,6 +9,7 @@ import {alertMatches} from '@pirento/shared';
 import {JobAlert} from '../models/JobAlert.js';
 import {Opening} from '../models/Opening.js';
 import {classSoon, jobAlert, programmeEnding, taskDue} from './notices.js';
+import {payOwedReferrals} from './program.js';
 
 /** Classes starting in the next 15 minutes: every running intern of that track (or all, for a class for all). */
 export async function remindClasses(now = new Date()) {
@@ -64,5 +65,6 @@ export function startNoticeJobs() {
     await remindTasks();
     await remindEnding();
     await sendJobAlerts();
+    await payOwedReferrals();
   });
 }

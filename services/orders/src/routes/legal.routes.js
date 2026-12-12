@@ -18,6 +18,7 @@ import {
   requireAuth,
   requireRole,
   validate,
+  createWithin,
 } from '@pirento/shared/server';
 import {config, digioOn} from '../config.js';
 import {liveService} from '../lib/catalog.js';
@@ -348,8 +349,12 @@ legalRoutes.get('/legal/cases', requireAuth, async (req, res) => {
 });
 
 legalRoutes.post('/legal/cases', requireAuth, validate(caseBody), async (req, res) => {
-  if ((await CourtCase.countDocuments({userId: req.user.sub})) >= 50) throw badInput('You can track up to 50 cases');
-  const c = await CourtCase.create({...req.body, userId: req.user.sub, nextHearing: hearingAt(req.body.nextHearing)});
+  const c = await createWithin(CourtCase, {userId: req.user.sub}, 50, {
+    ...req.body,
+    userId: req.user.sub,
+    nextHearing: hearingAt(req.body.nextHearing),
+  });
+  if (!c) throw badInput('You can track up to 50 cases');
   res.status(201).json({data: c});
 });
 
