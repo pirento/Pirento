@@ -82,7 +82,9 @@ jobs:
             curl -sf http://127.0.0.1:4000/health && curl -sf http://127.0.0.1:4002/health && curl -sf http://127.0.0.1:4009/health && curl -sf http://127.0.0.1:4011/health && break
             sleep 2
           done
+          node scripts/providers-check.mjs
           npm run e2e
+          node scripts/load/race.mjs
       - if: failure()
         run: cat dev.log
 

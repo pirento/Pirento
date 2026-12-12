@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import {Router} from 'express';
 import {z} from 'zod';
 import {BHARAT_ID_NOMINEE} from '@pirento/shared';
-import {ApiError, callService, isId, notFound, openFile, validate} from '@pirento/shared/server';
+import {ApiError, callService, isId, notFound, openFile, safeEqual, validate} from '@pirento/shared/server';
 import {config} from '../config.js';
 import {Legacy} from '../models/Legacy.js';
 import {Person} from '../models/Person.js';
@@ -95,7 +95,7 @@ const fileToken = (planId, personId) => {
 };
 function fileTokenOk(planId, personId, t) {
   const [body, mac] = String(t ?? '').split('.');
-  if (!body || !mac || sign(body) !== mac) return false;
+  if (!body || !mac || !safeEqual(sign(body), mac)) return false;
   try {
     const {p, w, until} = JSON.parse(Buffer.from(body, 'base64url').toString());
     return p === String(planId) && (w ?? BHARAT_ID_NOMINEE) === personId && until > Date.now();

@@ -36,6 +36,32 @@ export const LAUNCH_CHECKS = [
     label: 'Pirento Foundation registration',
     about: 'Donation certificates say the registration is pending until it is done.',
   },
+  {
+    id: 'legal-black-formats',
+    group: 'Legal sign-off',
+    label: 'Pirento Black document formats',
+    about: 'A lawyer reads each format’s layout and its notary and registration notes.',
+  },
+  {
+    id: 'legal-tax-rules',
+    group: 'Legal sign-off',
+    label: 'Black tax and due-date rules',
+    about:
+      'A CA checks the tax, presumptive and due-date rules after the latest Budget, then the dates in the files move.',
+  },
+  {
+    id: 'legal-one-tds',
+    group: 'Legal sign-off',
+    label: 'Pirento One TDS',
+    about: 'A CA checks the 194H rate and the yearly threshold before finance turns TDS on.',
+  },
+  {
+    id: 'legal-home-facts',
+    group: 'Legal sign-off',
+    label: 'Pirento Legal home facts',
+    about:
+      'A CA or lawyer checks the business types and due dates on Legal’s home, then its “last checked” date moves.',
+  },
   // Provider confirmed: the request shapes we wrote ourselves, until each provider's docs and sandbox agree.
   {
     id: 'provider-digio-kyc',
@@ -47,7 +73,8 @@ export const LAUNCH_CHECKS = [
     id: 'provider-digio-nach',
     group: 'Provider confirmed',
     label: 'Digio eNACH',
-    about: 'Mandate and debit paths for Capital bills and Black’s daily bill.',
+    about:
+      'Mandate and debit paths for Capital bills and Black’s daily bill, and the mandate category for a services bill.',
   },
   {
     id: 'provider-eri',
@@ -71,7 +98,25 @@ export const LAUNCH_CHECKS = [
     id: 'provider-bluedart',
     group: 'Provider confirmed',
     label: 'Blue Dart',
-    about: 'Waybill and tracking calls on Blue Dart’s test account.',
+    about: 'Waybill and tracking calls on Blue Dart’s test account, and transit days for Giftox’s ship-from date.',
+  },
+  {
+    id: 'provider-apisetu',
+    group: 'Provider confirmed',
+    label: 'API Setu death certificates',
+    about: 'Each issuer’s request body and fields on API Setu’s sandbox.',
+  },
+  {
+    id: 'provider-whatsapp',
+    group: 'Provider confirmed',
+    label: 'WhatsApp update template',
+    about: 'Meta approves the pirento_update template with its four values.',
+  },
+  {
+    id: 'provider-setu',
+    group: 'Provider confirmed',
+    label: 'Setu as the Aadhaar backup',
+    about: 'Setu’s documents and keys, before it stands in when Digio is down.',
   },
   // Keys and settings: read from each service.
   {
@@ -162,6 +207,12 @@ export const LAUNCH_CHECKS = [
     service: 'green',
     flag: 'GREEN_TRADING',
     after: 'legal-green',
+  },
+  {
+    id: 'domains-group',
+    group: 'Keys and settings',
+    label: 'Group sites on their own domains',
+    about: 'The portfolio and Foundation links move from their vercel.app copies to their own domains.',
   },
 ];
 

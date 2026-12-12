@@ -28,6 +28,7 @@ import {
   requireBharatId,
   sealFile,
   validate,
+  createWithin,
 } from '@pirento/shared/server';
 import {config, mandateOn} from '../config.js';
 import {createMandate, mandateStatus} from '../lib/digio.js';
@@ -242,10 +243,15 @@ proRoutes.post('/pro/clients', validate(clientBody), async (req, res) => {
   const pro = await approved(req);
   const problem = proClientProblem(req.body);
   if (problem) throw badInput(problem);
-  if ((await ProClient.countDocuments({proId: pro._id, status: 'active'})) >= MAX_CLIENTS)
-    throw conflict('TOO_MANY', `Up to ${MAX_CLIENTS} client accounts`);
   const _id = new mongoose.Types.ObjectId();
-  const c = await ProClient.create({_id, proId: pro._id, owner: workspaceKey(_id), via: 'made', ...req.body});
+  const c = await createWithin(ProClient, {proId: pro._id, status: 'active'}, MAX_CLIENTS, {
+    _id,
+    proId: pro._id,
+    owner: workspaceKey(_id),
+    via: 'made',
+    ...req.body,
+  });
+  if (!c) throw conflict('TOO_MANY', `Up to ${MAX_CLIENTS} client accounts`);
   res.status(201).json({data: c});
 });
 

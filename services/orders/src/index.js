@@ -24,6 +24,7 @@ import {greenPlusRoutes} from './routes/greenPlus.routes.js';
 import {passRoutes} from './routes/pass.routes.js';
 import {referralRoutes} from './routes/referral.routes.js';
 import {startNoticeJobs} from './lib/noticeJobs.js';
+import {startRollups} from './lib/rollups.js';
 
 const app = createApp('orders');
 // Order matters: the fixed paths (/partner, /staff) must come before /:id.
@@ -53,3 +54,4 @@ start(finish(app), {name: 'orders', port: config.port, mongoUri: config.mongoUri
 startShipmentTracker(); // Blue Dart parcels: where each one is, every hour
 startInvoiceSweep(); // invoices for paid orders that have none yet
 startNoticeJobs(); // reminders, warnings and the morning summary
+startRollups(); // Admin → Numbers, customers, once a day

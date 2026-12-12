@@ -12,6 +12,7 @@ export {sendWhatsApp, waId, whatsappNumber, whatsappOn, whatsappSignatureOk} fro
 export {start, nextSeq, isId, searchFilter, createWithin} from './db.js';
 export {indiaDay, lastIndiaMonth} from './time.js';
 export {HOUR, MINUTE, runEvery} from './jobs.js';
+export {requestId} from './trace.js';
 export {keyFrom, encrypt, decrypt, deviceHash} from './crypto.js';
 export {sealFile, openFile, dropFiles, fileStoreOn} from './files.js';
 export {exportRoute, scrub} from './export.js';

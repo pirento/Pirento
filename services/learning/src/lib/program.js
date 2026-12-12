@@ -70,10 +70,7 @@ export async function eligibility(userId, enrolment) {
  * Buys a place from the wallet. The ref is per person, place number, length and day: a double click pays and
  * enrols once, and a later place (after one finished) gets a new ref.
  */
-/**
- * A friend's first paid place: both get the length's referral credit. The unique referee makes it once.
- * shortcut: a credit that fails stays `paid: false` with no button to send it again; add one if it ever happens.
- */
+/** A friend's first paid place: both get the length's referral credit. The unique referee makes it once. */
 async function payReferral(refereeId, code, enrolment, amount) {
   const owner = await RefCode.findById(code).lean();
   if (!owner || owner.userId === refereeId) return;
@@ -85,18 +82,33 @@ async function payReferral(refereeId, code, enrolment, amount) {
     if (err.code === 11000) return;
     throw err;
   }
+  await sendReferral(r);
+}
+
+/** Credits both sides (each once by its ref), then marks it paid and tells them, once. */
+async function sendReferral(r) {
   const credit = (userId, side) =>
     callService(WALLET_URL, '/internal/credit', {
       userId,
-      amount,
+      amount: r.amount,
       ref: `intern-ref-${r._id}-${side}`,
       note: 'Pirento Intern · referral credit',
     });
-  await credit(owner.userId, 'a');
-  await credit(refereeId, 'b');
-  await Referral.updateOne({_id: r._id}, {$set: {paid: true}});
-  referralPaid(owner.userId, amount, true);
-  referralPaid(refereeId, amount, false);
+  await credit(r.referrerId, 'a');
+  await credit(r.refereeId, 'b');
+  const marked = await Referral.updateOne({_id: r._id, paid: false}, {$set: {paid: true}});
+  if (!marked.modifiedCount) return;
+  referralPaid(r.referrerId, r.amount, true);
+  referralPaid(r.refereeId, r.amount, false);
+}
+
+/** Referral credits whose wallet call failed are sent again by the hourly job (older than 10 minutes). */
+export async function payOwedReferrals(now = new Date()) {
+  const owed = await Referral.find({paid: false, createdAt: {$lt: new Date(now - 10 * 60_000)}})
+    .limit(100)
+    .lean();
+  for (const r of owed) await sendReferral(r).catch((err) => console.error('intern referral still owed', err.message));
+  return owed.length;
 }
 
 export async function buyPlace(user, months, now = new Date(), refCode = '') {

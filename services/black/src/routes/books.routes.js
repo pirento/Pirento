@@ -25,6 +25,7 @@ import {
   openFile,
   sealFile,
   validate,
+  createWithin,
 } from '@pirento/shared/server';
 import {config} from '../config.js';
 import {Business} from '../models/Business.js';
@@ -100,9 +101,12 @@ bookRoutes.get('/books/clients', async (req, res) => {
 });
 
 bookRoutes.post('/books/clients', validate(clientBody), async (req, res) => {
-  if ((await Client.countDocuments({userId: req.owner})) >= BOOKS.maxClients)
-    throw conflict('TOO_MANY', `Up to ${BOOKS.maxClients} clients`);
-  res.status(201).json({data: await Client.create({...cleanClient(req.body), userId: req.owner})});
+  const c = await createWithin(Client, {userId: req.owner}, BOOKS.maxClients, {
+    ...cleanClient(req.body),
+    userId: req.owner,
+  });
+  if (!c) throw conflict('TOO_MANY', `Up to ${BOOKS.maxClients} clients`);
+  res.status(201).json({data: c});
 });
 
 bookRoutes.put('/books/clients/:id', validate(clientBody), async (req, res) => {
