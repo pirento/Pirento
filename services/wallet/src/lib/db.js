@@ -83,6 +83,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS one_open_withdrawal ON withdrawals (user_id) W
 CREATE INDEX IF NOT EXISTS withdrawals_status ON withdrawals (status, created_at);
 CREATE INDEX IF NOT EXISTS withdrawals_user ON withdrawals (user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS withdrawals_payout ON withdrawals (payout_id);
+CREATE INDEX IF NOT EXISTS topups_paid ON topups (paid_at);
+CREATE INDEX IF NOT EXISTS topups_payment ON topups (payment_id);
 -- A finance adjustment over the solo limit waits here for a second person; its key makes the form idempotent.
 CREATE TABLE IF NOT EXISTS adjustments (
   id text PRIMARY KEY,

@@ -8,6 +8,8 @@ const COUNTED = [
   {id: 'orders', path: '/orders/staff/queue?count=1'},
   {id: 'tickets', path: '/support/staff/queue?count=1'},
   {id: 'enquiries', path: '/support/staff/enquiries?count=1'},
+  {id: 'grievances', path: '/support/staff/grievances?count=1'},
+  {id: 'disputes', path: '/orders/staff/disputes?count=1'},
   {id: 'bharat-id', path: '/identity/staff/queue?count=1'},
 ];
 

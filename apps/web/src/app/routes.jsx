@@ -73,6 +73,7 @@ export const ROUTES = [
   {path: '/verify', Page: page(() => import('../features/verify/VerifyPage'), 'Verify')},
   {path: '/start-business', Page: page(() => import('../features/ecosystem/StartBusinessPage'), 'StartBusiness')},
   {path: '/status', Page: page(() => import('../features/ecosystem/StatusPage'), 'Status')},
+  {path: '/grievance', Page: page(() => import('../features/grievance/GrievancePage'), 'Grievance')},
   {path: '/verify/:code', Page: page(() => import('../features/verify/VerifyPage'), 'Verify')},
   {path: '/support', layout: 'app', Page: page(() => import('../features/support/SupportPage'), 'Support')},
   {path: '/support/:id', layout: 'app', Page: page(() => import('../features/support/TicketPage'), 'Ticket')},

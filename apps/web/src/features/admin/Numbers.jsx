@@ -84,6 +84,22 @@ export function Numbers() {
 
       <section className="space-y-6">
         <Label n={4}>Tickets by staffer</Label>
+        {support.data?.firstReply && (
+          <StatsRow
+            stats={[
+              {value: String(support.data.firstReply.opened), label: 'tickets opened'},
+              {
+                value: `${support.data.firstReply.met} · ${pct(support.data.firstReply.met, support.data.firstReply.met + support.data.firstReply.missed)}`,
+                label: 'first answer within target',
+              },
+              {value: String(support.data.firstReply.late), label: 'still owed, past target'},
+              {
+                value: support.data.firstReply.hours === null ? '—' : `${support.data.firstReply.hours} h`,
+                label: 'average first answer',
+              },
+            ]}
+          />
+        )}
         <DataTable
           error={support.error}
           rows={support.data?.team}

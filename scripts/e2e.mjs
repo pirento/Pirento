@@ -6558,5 +6558,208 @@ let caHolder; // a CA with an issued Bharat ID, for Pirento Black's professional
   );
 }
 
+// ── Admin operations: rollouts, view as customer, webhook inbox, first answers, grievances, segments, disputes,
+// reconciliation ──
+{
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  // Rollouts: a superadmin narrows a feature; the public settings carry it; customers cannot change it.
+  const narrowed = await call('/catalog/staff/rollouts', {
+    method: 'PUT',
+    token: boss,
+    body: {rollouts: [{id: 'hindi', mode: 'staff', percent: 0}]},
+  });
+  check('rollout: a superadmin narrows a feature', narrowed.data?.rollouts?.[0]?.mode === 'staff', narrowed);
+  check(
+    'rollout: the public settings carry it',
+    (await call('/catalog/settings')).data?.rollouts?.some((r) => r.id === 'hindi' && r.mode === 'staff'),
+  );
+  check(
+    'rollout: a customer cannot change it',
+    (await call('/catalog/staff/rollouts', {method: 'PUT', token: user, body: {rollouts: []}})).status === 403,
+  );
+  await call('/catalog/staff/rollouts', {method: 'PUT', token: boss, body: {rollouts: []}});
+
+  // View as customer: a 15-minute read-only token, audited; nothing can be changed with it.
+  const me = (await call('/auth/me', {token: user})).data;
+  const bossMe = (await call('/auth/me', {token: boss})).data;
+  const view = await call(`/auth/admin/users/${me._id}/view`, {
+    method: 'POST',
+    token: boss,
+    body: {reason: 'Checking what they see'},
+  });
+  check('view as: a token for the customer', typeof view.data?.token === 'string', view);
+  check('view as: it reads their account', (await call('/auth/me', {token: view.data?.token})).data?._id === me._id);
+  const blocked = await call('/wallet/topup', {method: 'POST', token: view.data?.token, body: {amount: 10}});
+  check('view as: nothing can be changed', blocked.error?.code === 'VIEW_ONLY', blocked);
+  check(
+    'view as: never a staff account',
+    (
+      await call(`/auth/admin/users/${bossMe._id}/view`, {
+        method: 'POST',
+        token: boss,
+        body: {reason: 'Checking what they see'},
+      })
+    ).error?.code === 'NOT_CUSTOMER',
+  );
+  check(
+    'view as: customers cannot',
+    (await call(`/auth/admin/users/${me._id}/view`, {method: 'POST', token: user, body: {reason: 'just looking'}}))
+      .status === 403,
+  );
+  const audited = await call('/auth/admin/audit?action=user.view-as', {token: boss});
+  check(
+    'view as: audited with the reason',
+    JSON.stringify(audited.data ?? '').includes('Checking what they see'),
+    audited,
+  );
+
+  // Webhook inbox: a provider call the service refused is kept, and sent again through the same check.
+  await fetch(`${B}/orders/payments/razorpay/webhook`, {
+    method: 'POST',
+    headers: {'content-type': 'application/json', 'x-razorpay-signature': 'bad'},
+    body: JSON.stringify({event: 'payment.captured', e2e: true}),
+  });
+  let kept;
+  for (let i = 0; i < 20 && !kept; i++) {
+    await wait(150);
+    kept = (await call('/auth/admin/webhooks?service=orders&failed=1', {token: boss})).data?.find(
+      (w) => w.path === '/payments/razorpay/webhook' && w.body.includes('"e2e":true') && !w.replay,
+    );
+  }
+  check('webhook inbox: the refused call is kept', kept?.status === 400 && kept.event === 'payment.captured', kept);
+  check(
+    'webhook inbox: only the signing headers',
+    kept?.headers?.['x-razorpay-signature'] === 'bad' && !('authorization' in (kept?.headers ?? {})),
+    kept,
+  );
+  const replay = await call(`/system/webhooks/${kept?._id}/replay`, {method: 'POST', token: boss});
+  check('webhook inbox: sent again, same answer', replay.data?.status === 400, replay);
+  check('webhook inbox: customers cannot read it', (await call('/auth/admin/webhooks', {token: user})).status === 403);
+
+  // First answer: a staff reply is kept once; Numbers counts it.
+  const tk = (
+    await call('/support', {
+      method: 'POST',
+      token: user,
+      body: {subject: 'First answer check', message: 'Is anyone there?', priority: 'high'},
+    })
+  ).data;
+  check(
+    'first answer: a new ticket is not late yet',
+    !(await call('/support/staff/queue?late=1', {token: boss})).data?.some((x) => x._id === tk?._id),
+  );
+  await call(`/support/${tk?._id}/messages`, {method: 'POST', token: boss, body: {body: 'Yes, looking now.'}});
+  const answered = (await call(`/support/${tk?._id}`, {token: boss})).data;
+  check('first answer: kept on the ticket', Boolean(answered?.firstReplyAt), answered);
+  await call(`/support/${tk?._id}/messages`, {method: 'POST', token: boss, body: {body: 'And again.'}});
+  check(
+    'first answer: kept once',
+    (await call(`/support/${tk?._id}`, {token: boss})).data?.firstReplyAt === answered?.firstReplyAt,
+  );
+  const sn = (await call('/support/staff/numbers?days=7', {token: boss})).data?.firstReply;
+  check('first answer: Numbers counts it', sn?.met >= 1 && sn.targets?.high === 4, sn);
+
+  // Grievances: anyone writes; the team acknowledges then decides, each move once.
+  const gBody = {
+    name: 'Asha Verma',
+    email: `griev${Date.now()}@example.com`,
+    topic: 'order',
+    text: 'My refund for the order never reached my bank account.',
+  };
+  const g = await call('/support/grievances', {method: 'POST', body: gBody});
+  check('grievance: received with a number', g.status === 201 && g.data?.grievanceNo > 700_000, g);
+  check(
+    'grievance: deadlines of 24 hours and 15 days',
+    new Date(g.data?.ackDueAt) - Date.now() > 23 * 3_600_000 && new Date(g.data?.dueAt) - Date.now() > 14 * 86_400_000,
+  );
+  check(
+    'grievance: too short is refused',
+    (await call('/support/grievances', {method: 'POST', body: {...gBody, text: 'bad'}})).status === 400,
+  );
+  const gBot = await call('/support/grievances', {method: 'POST', body: {...gBody, website: 'x.example'}});
+  check('grievance: a bot learns nothing', gBot.status === 201 && !gBot.data?.grievanceNo);
+  check(
+    'grievance: customers cannot read the desk',
+    (await call('/support/staff/grievances', {token: user})).status === 403,
+  );
+  const gRow = (await call(`/support/staff/grievances?q=${g.data?.grievanceNo}`, {token: boss})).data?.[0];
+  check('grievance: on the desk', gRow?.status === 'received', gRow);
+  const ack = await call(`/support/staff/grievances/${gRow?._id}/acknowledge`, {method: 'POST', token: boss, body: {}});
+  check('grievance: acknowledged', ack.data?.status === 'acknowledged' && ack.data.acknowledgedAt, ack);
+  check(
+    'grievance: acknowledged once',
+    (await call(`/support/staff/grievances/${gRow?._id}/acknowledge`, {method: 'POST', token: boss, body: {}}))
+      .status === 409,
+  );
+  check(
+    'grievance: a decision needs words',
+    (await call(`/support/staff/grievances/${gRow?._id}/resolve`, {method: 'POST', token: boss, body: {answer: 'ok'}}))
+      .status === 400,
+  );
+  const done = await call(`/support/staff/grievances/${gRow?._id}/resolve`, {
+    method: 'POST',
+    token: boss,
+    body: {answer: 'The refund was sent again today; it reaches your bank in 5 to 7 days.'},
+  });
+  check('grievance: resolved with the answer', done.data?.status === 'resolved' && done.data.answer, done);
+  const officer = await call('/catalog/staff/officer', {
+    method: 'PUT',
+    token: boss,
+    body: {name: 'Test Officer', title: 'Grievance officer', email: 'grievance@example.com'},
+  });
+  check(
+    'grievance: the officer shows on the public settings',
+    officer.status === 200 && (await call('/catalog/settings')).data?.officer?.name === 'Test Officer',
+    officer,
+  );
+
+  // Segmented announcements: the team sees how many a segment reaches before sending.
+  const all = (
+    await call('/auth/staff/notices/broadcasts/count', {method: 'POST', token: boss, body: {audience: 'customers'}})
+  ).data?.count;
+  const legalBuyers = await call('/auth/staff/notices/broadcasts/count', {
+    method: 'POST',
+    token: boss,
+    body: {audience: 'customers', segment: {product: 'legal'}},
+  });
+  const withId = (
+    await call('/auth/staff/notices/broadcasts/count', {
+      method: 'POST',
+      token: boss,
+      body: {audience: 'customers', segment: {bharatId: 'issued'}},
+    })
+  ).data?.count;
+  const withoutId = (
+    await call('/auth/staff/notices/broadcasts/count', {
+      method: 'POST',
+      token: boss,
+      body: {audience: 'customers', segment: {bharatId: 'none'}},
+    })
+  ).data?.count;
+  check(
+    'segments: buyers of a product are some of the customers',
+    legalBuyers.data?.count >= 1 && legalBuyers.data.count <= all,
+    legalBuyers,
+  );
+  check('segments: with and without a Bharat ID add up', withId + withoutId === all, {all, withId, withoutId});
+  check(
+    'segments: customers cannot count',
+    (await call('/auth/staff/notices/broadcasts/count', {method: 'POST', token: user, body: {audience: 'customers'}}))
+      .status === 403,
+  );
+
+  // Disputes and reconciliation: finance only; without Razorpay keys there is nothing to reconcile.
+  check('disputes: finance reads the list', Array.isArray((await call('/orders/staff/disputes', {token: boss})).data));
+  check('disputes: customers cannot', (await call('/orders/staff/disputes', {token: user})).status === 403);
+  const recon = await call('/orders/staff/recon', {token: boss});
+  check('reconcile: lists the days', Array.isArray(recon.data?.runs), recon);
+  if (!recon.data?.on)
+    check(
+      'reconcile: refused while card payments are off',
+      (await call('/orders/staff/recon/run', {method: 'POST', token: boss, body: {day: '2026-01-01'}})).error?.code ===
+        'RAZORPAY_OFF',
+    );
+}
+
 console.log(`${ok} passed, ${bad} failed`);
 process.exitCode = bad ? 1 : 0;

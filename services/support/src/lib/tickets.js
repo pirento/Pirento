@@ -23,3 +23,6 @@ export async function openTicket({userId, email, subject, message, product, orde
   if (via !== 'whatsapp') ticketNew(ticket);
   return ticket;
 }
+
+/** The team's first answer on a ticket, kept once (a conditional update), for the first-answer target. */
+export const firstReply = (id) => Ticket.updateOne({_id: id, firstReplyAt: null}, {$set: {firstReplyAt: new Date()}});

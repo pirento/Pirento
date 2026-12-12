@@ -8,6 +8,7 @@ import {Notice} from '../models/Notice.js';
 import {NoticeQueue} from '../models/NoticeQueue.js';
 import {FamilyLink} from '../models/FamilyLink.js';
 import {PushSub} from '../models/PushSub.js';
+import {WebhookLog} from '../models/WebhookLog.js';
 
 /**
  * Deletes an account across the ecosystem. Every service that keeps personal
@@ -22,6 +23,12 @@ export async function forgetUser(user) {
   for (const url of config.forgetUrls())
     await callService(url, '/internal/forget', {userId: String(user._id), email: user.email});
 
+  // A provider's webhook may carry their email or mobile (a payment's contact, a WhatsApp message).
+  const marks = [user.email, user.phone && String(user.phone).replace(/\D/g, '').slice(-10)].filter(Boolean);
+  if (marks.length)
+    await WebhookLog.deleteMany({
+      $or: marks.map((m) => ({body: {$regex: m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}})),
+    });
   await clearFailures([`user:${user.email}`, `user:${user.username}`, `staff:${user.staffId}`]);
   user.email = `deleted-${user._id}@deleted.invalid`;
   user.name = '';

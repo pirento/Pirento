@@ -5,6 +5,7 @@ import {Button} from '../../components/ui/Button';
 import {aiActions as copy} from '../../data/site';
 import {api} from '../../lib/api/client';
 import {inr} from '../../lib/format';
+import {useRollout} from '../../lib/rollout';
 
 function Card({a, onNavigate}) {
   const [state, setState] = useState('');
@@ -63,7 +64,8 @@ function Card({a, onNavigate}) {
 }
 
 export function ActionCards({actions, onNavigate}) {
-  if (!actions?.length) return null;
+  const open = useRollout('ai-actions');
+  if (!open || !actions?.length) return null;
   return (
     <ul className="mt-3 max-w-[85%] space-y-2" aria-label={copy.label}>
       {actions.map((a, i) => (

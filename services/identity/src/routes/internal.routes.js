@@ -210,3 +210,9 @@ internalRoutes.post('/internal/staff-summary', validate(z.object({}).passthrough
   const counts = await Identity.aggregate([{$group: {_id: '$status', n: {$sum: 1}}}]);
   res.json({data: {applicationsByStatus: Object.fromEntries(counts.map((c) => [c._id, c.n]))}});
 });
+
+/** Admin → Notifications → Broadcast to holders (or not) of an issued Bharat ID: every holder's account id. */
+// shortcut: one answer with every holder's id, fine to ~100k holders; page it past that.
+internalRoutes.post('/internal/holders', async (_req, res) => {
+  res.json({data: await Identity.distinct('userId', {status: 'approved'})});
+});

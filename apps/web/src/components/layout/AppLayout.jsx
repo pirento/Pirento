@@ -84,6 +84,7 @@ import {useCounts} from '../../features/admin/useCounts';
 import {useIdleSignOut} from '../../lib/idle';
 import {ThemeToggle} from './ThemeToggle';
 import {NoticeBell} from './NoticeBell';
+import {ViewBar} from './ViewBar';
 import {SINGLE_PAGE_SECTIONS, bharatIdBusiness, capitalBusiness, productDashboards} from '../../data/site';
 
 const SECTION_ICONS = {
@@ -430,6 +431,7 @@ export function AppLayout({children}) {
 
   return (
     <InApp.Provider value={true}>
+      <ViewBar />
       <div className="min-h-dvh bg-paper lg:grid lg:grid-cols-[17rem_minmax(0,1fr)]">
         {/* Desktop: a fixed sidebar. Phones: a top bar that opens it as a drawer. */}
         <aside

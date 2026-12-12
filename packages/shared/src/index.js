@@ -210,6 +210,16 @@ export * from './data/blackPro.js';
 export * from './data/blackLedger.js';
 export * from './data/blackDue.js';
 export {KILL_SWITCHES, SWITCH_IDS} from './data/switches.js';
+export {
+  GRIEVANCE,
+  GRIEVANCE_MOVES,
+  GRIEVANCE_STATUSES,
+  GRIEVANCE_TOPICS,
+  GRIEVANCE_TOPIC_IDS,
+  grievanceDue,
+} from './data/grievance.js';
+export {FIRST_REPLY_HOURS, replyDueAt, replyState} from './data/supportSla.js';
+export {ROLLOUTS, ROLLOUT_IDS, ROLLOUT_MODES, bucketOf, rolledOut} from './data/rollouts.js';
 export {REFERRAL} from './data/referral.js';
 export {FAMILY} from './data/family.js';
 export {START_STEPS, journeyProgress, stepState} from './data/startBusiness.js';

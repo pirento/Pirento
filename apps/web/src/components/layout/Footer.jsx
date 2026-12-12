@@ -12,6 +12,7 @@ import {SOCIAL_ICONS} from './SocialIcons';
 import {homeFor, isStaffRole} from '../../features/admin/adminNav';
 
 import {lang, setLang, t} from '../../lib/lang';
+import {useRollout} from '../../lib/rollout';
 const Column = ({title, children}) => (
   <div className="min-w-0">
     <h2 className="text-xs tracking-[0.14em] text-muted uppercase">{t(title)}</h2>
@@ -30,6 +31,7 @@ const FooterLink = ({to, children}) => (
 export function Footer() {
   const product = useProductSite();
   const {user, signOut} = useSession();
+  const hindi = useRollout('hindi');
   const name = siteName(product);
   // Product sites: their own links, help, the way back to Pirento, and their own legal pages.
   const columns = product
@@ -166,13 +168,16 @@ export function Footer() {
             © {new Date().getFullYear()} {brand.legalName}. {t(footer.note)}
           </p>
           <p className="flex flex-wrap gap-x-6 gap-y-1 md:justify-end">
-            <button
-              onClick={() => setLang(lang === 'hi' ? 'en' : 'hi')}
-              lang={lang === 'hi' ? 'en' : 'hi'}
-              className="underline underline-offset-4 hover:text-ink"
-            >
-              {lang === 'hi' ? 'English' : 'हिन्दी'}
-            </button>
+            {/* Someone already in Hindi always gets the way back to English. */}
+            {(hindi || lang === 'hi') && (
+              <button
+                onClick={() => setLang(lang === 'hi' ? 'en' : 'hi')}
+                lang={lang === 'hi' ? 'en' : 'hi'}
+                className="underline underline-offset-4 hover:text-ink"
+              >
+                {lang === 'hi' ? 'English' : 'हिन्दी'}
+              </button>
+            )}
             <span>CIN {brand.cin}</span>
             <span>GSTIN {brand.gstin}</span>
           </p>

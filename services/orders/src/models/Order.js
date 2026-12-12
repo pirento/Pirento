@@ -45,7 +45,7 @@ export const Order = mongoose.model(
       payment: {
         method: {type: String, enum: ['wallet', 'razorpay']},
         razorpayOrderId: {type: String, index: true, sparse: true},
-        razorpayPaymentId: String,
+        razorpayPaymentId: {type: String, index: true, sparse: true}, // disputes and reconciliation find it
         refunded: Boolean,
         refundId: String, // the Razorpay refund of a cancelled card/UPI order
         refundTries: Number, // Razorpay refunds that failed; each retry needs a fresh idempotency key

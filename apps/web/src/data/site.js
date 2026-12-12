@@ -126,6 +126,7 @@ export const footer = {
     {label: 'Terms and Conditions', to: '/terms'},
     {label: 'Privacy Policy', to: '/privacy'},
     {label: 'Refunds and cancellations', to: '/refunds'},
+    {label: 'Grievance officer', to: '/grievance'},
   ],
   note: 'Pirento Ecosystem is our brand. Business partner of Vakilsearch.',
 };
@@ -1878,6 +1879,29 @@ export const startBusiness = {
   note: 'Each step is its own order with its own price. Pirento does not decide what the government approves or how fast.',
 };
 
+// /grievance: a complaint to the grievance officer. The officer's name and contact come from admin (catalog
+// settings); the times from GRIEVANCE in @pirento/shared.
+export const grievancePage = {
+  label: 'Grievance officer',
+  title: 'Not happy with / how we handled it?',
+  intro:
+    'If support did not solve it, write to our grievance officer. Every complaint gets a number, an acknowledgement and a written answer.',
+  times: (ack, days) => `We acknowledge within ${ack} hours and answer within ${days} days.`,
+  officer: 'Grievance officer',
+  noOfficer: 'The officer’s name and contact will be shown here. Until then, this form reaches the same desk.',
+  supportFirst: 'For a new question, the support desk is faster.',
+  fields: {
+    name: 'Your name',
+    email: 'Email for the answer',
+    phone: 'Mobile (optional)',
+    topic: 'What it is about',
+    ref: 'Order, ticket or Bharat ID number (optional)',
+    text: 'What happened, and what you would like us to do',
+  },
+  send: 'Send to the grievance officer',
+  sent: (no) => `Received. Your grievance number is #${no}. The answer comes to your email.`,
+};
+
 export const statusPage = {
   label: 'Status',
   title: 'Is Pirento / working?',
@@ -2038,6 +2062,16 @@ export const internGrowth = {
 };
 
 // Pirento AI's action cards (nothing happens until the person confirms), the weekly note and "Ask your vault".
+// Admin → a user → View as customer: the strip over their pages and the button that opens them.
+export const viewAs = {
+  button: 'View as customer',
+  reason: 'Why you are opening their account (kept in the audit trail)',
+  about: 'Opens their own pages as they see them for 15 minutes. Nothing can be changed, and the view is audited.',
+  viewing: 'You are viewing the account of',
+  readOnly: 'Nothing can be changed here.',
+  back: 'Back to admin',
+};
+
 export const aiActions = {
   label: 'Suggested actions',
   book: (name, price) => `${name} · from ${price}`,

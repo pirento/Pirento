@@ -376,3 +376,9 @@ internalRoutes.post('/internal/papers', validate(z.object({userId: z.string()}))
     ],
   });
 });
+
+/** Admin → Notifications → Broadcast to the buyers of one product: who has an issued invoice for it. */
+// shortcut: returns every buyer's id in one answer, fine to ~100k buyers; page it past that.
+internalRoutes.post('/internal/buyers', validate(z.object({product: z.string().min(1).max(40)})), async (req, res) => {
+  res.json({data: await Invoice.distinct('userId', {product: req.body.product, status: 'issued'})});
+});

@@ -5,6 +5,7 @@ import {Order} from '../models/Order.js';
 import {PartnerPlan} from '../models/PartnerPlan.js';
 import {markPaid, noteExtraPayment} from '../lib/orders.js';
 import {refundFailed} from '../lib/notices.js';
+import {recordDispute} from '../lib/disputes.js';
 
 export const publicRoutes = Router();
 
@@ -28,7 +29,7 @@ publicRoutes.get('/verify/:code', async (req, res) => {
   res.json({data: {code: order.code, serviceName: order.serviceName, product: order.product, completedAt: done?.at}});
 });
 
-/** Razorpay tells us a payment was captured. Signed over the raw body with the webhook secret. */
+/** Razorpay tells us a payment was captured, a refund failed, or a payment is disputed. Signed over the raw body with the webhook secret. */
 publicRoutes.post('/payments/razorpay/webhook', async (req, res) => {
   const cfg = razorpayConfig();
   if (!cfg || !webhookSignatureOk(cfg.webhookSecret, req.rawBody, req.headers['x-razorpay-signature'])) {
@@ -60,5 +61,8 @@ publicRoutes.post('/payments/razorpay/webhook', async (req, res) => {
     );
     if (order) refundFailed(order, `Razorpay could not complete refund ${refund.id}`);
   }
+  // A chargeback or other dispute on a payment: kept for admin → Disputes, finance told.
+  if (String(req.body.event).startsWith('payment.dispute.'))
+    await recordDispute(req.body.event, req.body.payload?.dispute?.entity);
   res.json({data: {ok: true}});
 });

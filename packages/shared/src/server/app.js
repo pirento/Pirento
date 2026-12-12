@@ -7,6 +7,7 @@ import {usesMongo} from './db.js';
 import {requireInternal} from './internal.js';
 import {jobRuns} from './jobs.js';
 import {traceRequests} from './trace.js';
+import {keepWebhooks} from './webhooks.js';
 import {LAUNCH_ENV} from '../data/launch.js';
 
 /**
@@ -25,6 +26,7 @@ export function createApp(name, {json = true, jsonLimit = '100kb', csp, ready} =
 
   // rawBody keeps the exact bytes: payment webhooks are signed over them.
   if (json) app.use(express.json({limit: jsonLimit, verify: (req, _res, buf) => (req.rawBody = buf)}));
+  app.use(keepWebhooks(name));
 
   // The load balancer's check: a copy that lost its database is taken out of rotation until it reconnects.
   // `ready` is a service's own check of its other stores (the wallet's PostgreSQL).

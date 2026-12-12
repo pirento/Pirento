@@ -24,6 +24,8 @@ import {
   ScrollText,
   ReceiptText,
   Scale,
+  MessageSquareWarning,
+  ShieldAlert,
   BellRing,
   Truck,
   SlidersHorizontal,
@@ -162,6 +164,15 @@ export const ADMIN_SECTIONS = [
     intro: 'Messages from the contact form on every site. Reply by email or phone, then mark them handled.',
   },
   {
+    id: 'grievances',
+    group: 'Orders and help',
+    label: 'Grievances',
+    icon: MessageSquareWarning,
+    roles: ACCESS.support,
+    intro:
+      'Complaints to the grievance officer from /grievance: acknowledge within 24 hours, answer in writing within 15 days. Superadmins name the officer here.',
+  },
+  {
     id: 'invoices',
     group: 'Money',
     label: 'Invoices',
@@ -263,6 +274,24 @@ export const ADMIN_SECTIONS = [
     icon: CreditCard,
     roles: ACCESS.payments,
     intro: 'Every wallet movement across all accounts.',
+  },
+  {
+    id: 'disputes',
+    group: 'Money',
+    label: 'Disputes',
+    icon: ShieldAlert,
+    roles: ACCESS.payments,
+    intro:
+      'Card and UPI payments a customer disputed with their bank, from Razorpay. Answer in Razorpay’s dashboard before the date shown; the order’s record downloads here.',
+  },
+  {
+    id: 'reconcile',
+    group: 'Money',
+    label: 'Reconcile',
+    icon: Scale,
+    roles: ACCESS.payments,
+    intro:
+      'Each India day, every captured Razorpay payment matched to an order or a wallet top-up. Anything unmatched waits here to be looked at.',
   },
   {
     id: 'withdrawals',

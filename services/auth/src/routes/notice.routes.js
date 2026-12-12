@@ -3,12 +3,15 @@
 // announcement to every customer or every staff member.
 import {Router} from 'express';
 import {z} from 'zod';
-import {NOTICE_CHANNELS, NOTICE_EVENTS, renderNotice} from '@pirento/shared';
+import {NOTICE_CHANNELS, NOTICE_EVENTS, PRODUCTS, renderNotice} from '@pirento/shared';
+import {config} from '../config.js';
 import {
   ACCESS,
   STAFF,
   audit,
+  callService,
   conflict,
+  isId,
   notFound,
   requireAuth,
   requireRole,
@@ -90,11 +93,35 @@ const AUDIENCE = {
   staff: {role: {$in: STAFF}, suspended: {$ne: true}},
 };
 
+const segmentShape = z
+  .object({
+    product: z.enum(PRODUCTS.map((p) => p.slug)).optional(),
+    state: z.string().trim().min(2).max(60).optional(),
+    bharatId: z.enum(['issued', 'none']).optional(),
+  })
+  .default({});
+
+/** Who an announcement goes to: the audience, narrowed for customers by product bought, state and Bharat ID. */
+async function audienceFilter(audience, segment = {}) {
+  if (audience !== 'customers') return AUDIENCE[audience];
+  const and = [AUDIENCE.customers];
+  if (segment.state) and.push({'billing.state': segment.state});
+  if (segment.product) {
+    const ids = await callService(config.ordersUrl, '/internal/buyers', {product: segment.product});
+    and.push({_id: {$in: ids.filter(isId)}});
+  }
+  if (segment.bharatId) {
+    const ids = (await callService(config.identityUrl, '/internal/holders', {})).filter(isId);
+    and.push({_id: segment.bharatId === 'issued' ? {$in: ids} : {$nin: ids}});
+  }
+  return {$and: and};
+}
+
 /** Sends one announcement to each person in turn, through the usual channels and choices; progress is saved. */
-async function sendBroadcast(b) {
+async function sendBroadcast(b, filter) {
   let sent = 0;
   try {
-    for await (const user of User.find(AUDIENCE[b.audience]).cursor()) {
+    for await (const user of User.find(filter).cursor()) {
       await deliver(user, {
         userId: String(user._id),
         event: 'announcement',
@@ -116,11 +143,22 @@ noticeRoutes.get('/staff/notices/broadcasts', async (_req, res) => {
   res.json({data: await Broadcast.find().sort({createdAt: -1}).limit(20).lean()});
 });
 
+/** How many people a segment reaches, before sending. */
+noticeRoutes.post(
+  '/staff/notices/broadcasts/count',
+  validate(z.object({audience: z.enum(['customers', 'staff']), segment: segmentShape})),
+  async (req, res) => {
+    const filter = await audienceFilter(req.body.audience, req.body.segment);
+    res.json({data: {count: await User.countDocuments(filter)}});
+  },
+);
+
 noticeRoutes.post(
   '/staff/notices/broadcasts',
   validate(
     z.object({
       audience: z.enum(['customers', 'staff']),
+      segment: segmentShape,
       label: z.string().trim().min(2).max(80),
       big: z.string().trim().min(2).max(80),
       note: z.string().trim().min(2).max(600),
@@ -133,16 +171,21 @@ noticeRoutes.post(
     }),
   ),
   async (req, res) => {
-    const total = await User.countDocuments(AUDIENCE[req.body.audience]);
+    const segment = req.body.audience === 'customers' ? req.body.segment : {};
+    const filter = await audienceFilter(req.body.audience, segment);
+    const total = await User.countDocuments(filter);
     let b;
     try {
-      b = await Broadcast.create({...req.body, total, by: req.user.email});
+      b = await Broadcast.create({...req.body, segment, total, by: req.user.email});
     } catch (err) {
       if (err.code === 11000) throw conflict('BUSY', 'Another announcement is still being sent');
       throw err;
     }
-    audit(req, 'notice.broadcast', req.body.audience, `${req.body.big} → ${total}`);
-    sendBroadcast(b); // in the background; the list shows its progress
+    const said = Object.entries(segment)
+      .map(([k, v]) => `${k} ${v}`)
+      .join(', ');
+    audit(req, 'notice.broadcast', req.body.audience, `${req.body.big} → ${total}${said ? ` (${said})` : ''}`);
+    sendBroadcast(b, filter); // in the background; the list shows its progress
     res.status(201).json({data: b});
   },
 );

@@ -13,18 +13,21 @@ export const jwtSecret = () => env('JWT_SECRET', 'dev-only-secret-change-me');
  * `req.user` ({sub, email, role}). Every service checks the token itself, so a
  * request that somehow skips the gateway is still refused.
  */
+// A read-only role (the auditor) passes a guard only to read.
+const READS = ['GET', 'HEAD', 'OPTIONS'];
+
 export function requireAuth(req, _res, next) {
   const token = req.headers.authorization?.replace(/^Bearer /, '');
   try {
     req.user = jwt.verify(token ?? '', jwtSecret());
-    next();
   } catch {
-    next(new ApiError(401, 'UNAUTHORIZED', 'Sign in to continue'));
+    return next(new ApiError(401, 'UNAUTHORIZED', 'Sign in to continue'));
   }
+  // A staffer viewing a customer's account (`viewAs`) reads as them and can change nothing.
+  if (req.user.viewAs && !READS.includes(req.method))
+    return next(new ApiError(403, 'VIEW_ONLY', 'You are viewing this account; nothing can be changed'));
+  next();
 }
-
-// A read-only role (the auditor) passes a guard only to read.
-const READS = ['GET', 'HEAD', 'OPTIONS'];
 const mayChange = (req) => !READ_ONLY_ROLES.includes(req.user?.role) || READS.includes(req.method);
 
 /** Use after requireAuth: `requireRole(...STAFF)`. */

@@ -4,6 +4,11 @@
 let accessToken = null;
 /** The session sets and clears the token; nothing else should. */
 export const setAccessToken = (token) => (accessToken = token);
+export const accessTokenNow = () => accessToken;
+// While a staffer views a customer's account the token is the customer's read-only one; a refresh would swap in
+// the staffer's own session behind the page, so it never runs then.
+let viewing = false;
+export const setViewing = (on) => (viewing = on);
 const FLAG = 'pirento.session';
 export const flag = (on) => {
   try {
@@ -63,7 +68,7 @@ export async function authFetch(url, init = {}) {
       },
     });
   let res = await send();
-  if (res.status === 401 && !NO_RETRY.includes(url) && hasFlag()) {
+  if (res.status === 401 && !viewing && !NO_RETRY.includes(url) && hasFlag()) {
     try {
       await refresh();
       res = await send();
