@@ -86,7 +86,13 @@ export async function api(path, {method = 'GET', body, headers = {}} = {}) {
     const fallback =
       res.status === 429 ? 'Too many requests. Wait a minute and try again.' : 'Could not reach Pirento. Try again.';
     // The code lets a page react to a known case (e.g. NO_ACCOUNT → offer sign-up).
-    throw Object.assign(new Error(json.error?.message ?? fallback), {code: json.error?.code, status: res.status});
+    // An unexpected failure names its request, so a person can quote it to support and the team finds the logs.
+    const ref = json.error?.requestId ? ` (ref ${json.error.requestId.slice(0, 8)})` : '';
+    throw Object.assign(new Error((json.error?.message ?? fallback) + ref), {
+      code: json.error?.code,
+      status: res.status,
+      requestId: json.error?.requestId,
+    });
   }
   return json.data;
 }

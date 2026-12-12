@@ -13,21 +13,34 @@ const PLANTED = {'fulfilment.site': {$exists: true}};
 
 /** Paid Green orders grouped by drive, with trees planted and the sponsors behind them. */
 async function byDrive() {
-  const rows = await Order.aggregate([
-    {$match: PAID_GREEN},
-    {
-      $group: {
-        _id: '$serviceSlug',
-        name: {$last: '$serviceName'},
-        orders: {$sum: 1},
-        trees: {$sum: '$quantity'},
-        raised: {$sum: '$amount'},
-        planted: {$sum: {$cond: [{$ifNull: ['$fulfilment.site', false]}, '$quantity', 0]}},
-        // shortcut: the sponsor list is held in memory per drive; switch to a $group on userId past ~100k sponsors.
-        sponsors: {$addToSet: '$userId'},
+  // Grouped by drive and sponsor first, so no list of people is ever held in memory.
+  const [rows, [people]] = await Promise.all([
+    Order.aggregate([
+      {$match: PAID_GREEN},
+      {
+        $group: {
+          _id: {slug: '$serviceSlug', userId: '$userId'},
+          name: {$last: '$serviceName'},
+          orders: {$sum: 1},
+          trees: {$sum: '$quantity'},
+          raised: {$sum: '$amount'},
+          planted: {$sum: {$cond: [{$ifNull: ['$fulfilment.site', false]}, '$quantity', 0]}},
+        },
       },
-    },
-    {$sort: {trees: -1}},
+      {
+        $group: {
+          _id: '$_id.slug',
+          name: {$last: '$name'},
+          orders: {$sum: '$orders'},
+          trees: {$sum: '$trees'},
+          raised: {$sum: '$raised'},
+          planted: {$sum: '$planted'},
+          sponsors: {$sum: 1},
+        },
+      },
+      {$sort: {trees: -1}},
+    ]).allowDiskUse(true),
+    Order.aggregate([{$match: PAID_GREEN}, {$group: {_id: '$userId'}}, {$count: 'n'}]).allowDiskUse(true),
   ]);
   const sum = (k) => rows.reduce((n, r) => n + r[k], 0);
   return {
@@ -36,9 +49,9 @@ async function byDrive() {
       trees: sum('trees'),
       planted: sum('planted'),
       raised: sum('raised'),
-      sponsors: new Set(rows.flatMap((r) => r.sponsors)).size,
+      sponsors: people?.n ?? 0,
     },
-    drives: rows.map(({_id, sponsors, ...r}) => ({slug: _id, ...r, sponsors: sponsors.length})),
+    drives: rows.map(({_id, ...r}) => ({slug: _id, ...r})),
   };
 }
 

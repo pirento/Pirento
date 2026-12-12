@@ -6,6 +6,7 @@ import {ApiError} from './errors.js';
 import {usesMongo} from './db.js';
 import {requireInternal} from './internal.js';
 import {jobRuns} from './jobs.js';
+import {traceRequests} from './trace.js';
 import {LAUNCH_ENV} from '../data/launch.js';
 
 /**
@@ -19,6 +20,7 @@ import {LAUNCH_ENV} from '../data/launch.js';
 export function createApp(name, {json = true, jsonLimit = '100kb', csp, ready} = {}) {
   const app = express();
   app.disable('x-powered-by');
+  app.use(traceRequests);
   app.use(helmet(csp ? {contentSecurityPolicy: {directives: csp}} : {}));
 
   // rawBody keeps the exact bytes: payment webhooks are signed over them.
@@ -54,14 +56,16 @@ export function finish(app) {
   app.use((_req, _res, next) => next(new ApiError(404, 'NOT_FOUND', 'Route not found')));
 
   // Express recognises an error handler by its four arguments, so `_next` stays.
-  app.use((err, _req, res, _next) => {
+  app.use((err, req, res, _next) => {
     const status = err.status ?? 500;
     const meantForUser = err instanceof ApiError || status < 500;
-    if (!meantForUser) console.error(err);
+    if (!meantForUser) console.error(`[${req.id}]`, err);
     res.status(status).json({
       error: {
         code: meantForUser ? (err.code ?? 'ERROR') : 'INTERNAL',
         message: meantForUser ? err.message : 'Something went wrong',
+        // An unexpected failure carries the id, so support can find it in the logs of every service it touched.
+        ...(!meantForUser && {requestId: req.id}),
       },
     });
   });

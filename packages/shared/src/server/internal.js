@@ -3,6 +3,7 @@
 import crypto from 'node:crypto';
 import {env} from './env.js';
 import {ApiError} from './errors.js';
+import {requestId} from './trace.js';
 
 const internalKey = () => env('INTERNAL_KEY', 'dev-only-internal-key');
 
@@ -33,7 +34,11 @@ export function audit(req, action, target, detail = '') {
 export async function callService(baseUrl, path, body, {timeoutMs = 10_000} = {}) {
   const res = await fetch(baseUrl + path, {
     method: 'POST',
-    headers: {'content-type': 'application/json', 'x-internal-key': internalKey()},
+    headers: {
+      'content-type': 'application/json',
+      'x-internal-key': internalKey(),
+      ...(requestId() && {'x-request-id': requestId()}),
+    },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(timeoutMs),
   });
