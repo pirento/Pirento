@@ -6,7 +6,7 @@ import {StatsRow} from '../../components/ui/Blocks';
 import {Label} from '../../components/ui/Heading';
 import {chip} from '../../components/ui/chip';
 import {useApi} from '../../lib/api/useApi';
-import {inr} from '../../lib/format';
+import {formatDate, inr} from '../../lib/format';
 import {DataTable} from './DataTable';
 
 const WINDOWS = [7, 30, 90, 365];
@@ -137,7 +137,8 @@ function Customers() {
           />
           <p className="text-sm text-muted">
             Each row is the month people first bought; the columns show what share of them bought again 1, 2 … months
-            later. Counted from issued invoices only.
+            later. Counted from issued invoices only, once a day
+            {data.asOf && <>; last counted {formatDate(data.asOf)}</>}.
           </p>
           <DataTable
             rows={data.cohorts}
