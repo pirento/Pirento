@@ -15,6 +15,9 @@ import {Team} from './Team';
 import {CapitalAdmin} from './CapitalAdmin';
 import {LegalDeskAdmin} from '../legal/desk/LegalDeskAdmin';
 import {Enquiries} from './Enquiries';
+import {Grievances} from './Grievances';
+import {Disputes} from './Disputes';
+import {Reconcile} from './Reconcile';
 import {VaultCases} from './VaultCases';
 import {Shipments} from './Shipments';
 import {GiftoxAdmin} from './GiftoxAdmin';
@@ -62,6 +65,7 @@ export const SECTIONS = {
   centres: () => <Centres />,
   tickets: () => <TicketQueue />,
   enquiries: Enquiries,
+  grievances: Grievances,
   vault: VaultCases,
   shipments: Shipments,
   giftox: GiftoxAdmin,
@@ -70,6 +74,8 @@ export const SECTIONS = {
   notifications: NoticesAdmin,
   users: Users,
   payments: Payments,
+  disputes: Disputes,
+  reconcile: Reconcile,
   withdrawals: Withdrawals,
   coupons: Coupons,
   passes: Passes,

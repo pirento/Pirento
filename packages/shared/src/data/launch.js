@@ -62,6 +62,13 @@ export const LAUNCH_CHECKS = [
     about:
       'A CA or lawyer checks the business types and due dates on Legal’s home, then its “last checked” date moves.',
   },
+  {
+    id: 'legal-grievance',
+    group: 'Legal sign-off',
+    label: 'Grievance officer',
+    about:
+      'A lawyer confirms the grievance times on /grievance (24 hours, 15 days), and a superadmin names the officer in admin → Grievances.',
+  },
   // Provider confirmed: the request shapes we wrote ourselves, until each provider's docs and sandbox agree.
   {
     id: 'provider-digio-kyc',

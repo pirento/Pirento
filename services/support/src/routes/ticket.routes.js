@@ -4,7 +4,7 @@ import {z} from 'zod';
 import {ApiError, HANDS_OUT_WORK, audit, canUse, isId, notFound, validate} from '@pirento/shared/server';
 import {PRODUCTS} from '@pirento/shared';
 import {PRIORITIES, Ticket} from '../models/Ticket.js';
-import {openTicket} from '../lib/tickets.js';
+import {firstReply, openTicket} from '../lib/tickets.js';
 import {callbackSet, customerWrote, ticketAnswered, ticketAssigned, ticketClosed, ticketTaken} from '../lib/notices.js';
 
 export const ticketRoutes = Router();
@@ -71,6 +71,7 @@ ticketRoutes.post('/:id/messages', validate(z.object({body: messageBody})), asyn
     {new: true},
   );
   if (from === 'staff') {
+    await firstReply(ticket._id);
     audit(req, 'ticket.reply', `#${ticket.ticketNo ?? ticket._id}`);
     ticketTaken(ticket);
     ticketAnswered(ticket);

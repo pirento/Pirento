@@ -18,6 +18,10 @@ import {shipmentRoutes} from './routes/shipment.routes.js';
 import {startShipmentTracker} from './lib/shipments.js';
 import {startInvoiceSweep} from './lib/invoices.js';
 import {invoiceRoutes} from './routes/invoice.routes.js';
+import {disputeRoutes} from './routes/dispute.routes.js';
+import {startDisputeJobs} from './lib/disputes.js';
+import {reconRoutes} from './routes/recon.routes.js';
+import {startRecon} from './lib/recon.js';
 import {legalRoutes} from './routes/legal.routes.js';
 import {giftoxRoutes} from './routes/giftox.routes.js';
 import {greenPlusRoutes} from './routes/greenPlus.routes.js';
@@ -35,6 +39,8 @@ app.use(
   greenPlusRoutes, // /green/…, /staff/green/…, /staff/:id/green-check; likewise
   shipmentRoutes, // likewise /staff/shipments
   invoiceRoutes, // and /staff/invoices
+  disputeRoutes, // and /staff/disputes
+  reconRoutes, // and /staff/recon
   legalRoutes, // /staff/legal/… and /legal/…, before /staff/:id and /:id
   giftoxRoutes, // /giftox/…, /gift/:token, /staff/giftox/…, likewise
   passRoutes, // /passes, /pass/…, /staff/passes, before /staff/:id and /:id
@@ -55,3 +61,5 @@ startShipmentTracker(); // Blue Dart parcels: where each one is, every hour
 startInvoiceSweep(); // invoices for paid orders that have none yet
 startNoticeJobs(); // reminders, warnings and the morning summary
 startRollups(); // Admin → Numbers, customers, once a day
+startDisputeJobs(); // Razorpay disputes due in two days
+startRecon(); // yesterday's Razorpay payments against our orders and top-ups

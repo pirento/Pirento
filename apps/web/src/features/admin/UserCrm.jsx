@@ -1,5 +1,6 @@
 // The account across Pirento for the team: each product's short summary, the team's private notes and tags.
 import {useState} from 'react';
+import {useNavigate} from 'react-router-dom';
 import {READ_ONLY_ROLES} from '@pirento/shared';
 import {Button} from '../../components/ui/Button';
 import {Label} from '../../components/ui/Heading';
@@ -7,6 +8,8 @@ import {Tag} from '../../components/ui/Tag';
 import {TextArea} from '../../components/ui/TextArea';
 import {api} from '../../lib/api/client';
 import {useApi} from '../../lib/api/useApi';
+import {useSession} from '../../lib/api/session';
+import {viewAs} from '../../data/site';
 import {formatDate} from '../../lib/format';
 
 const words = (key) => key.replace(/([A-Z])/g, ' $1').toLowerCase();
@@ -43,6 +46,21 @@ export function UserCrm({id, user, me, onSaved}) {
     }
   };
   const areas = Object.entries(overview.data ?? {});
+  const {startView} = useSession();
+  const navigate = useNavigate();
+  const [reason, setReason] = useState(null); // the reason being typed, null when the form is closed
+  const view = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      const data = await api(`/auth/admin/users/${id}/view`, {method: 'POST', body: {reason}});
+      startView(data.token, data.user);
+      navigate('/dashboard');
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  };
 
   return (
     <>
@@ -71,6 +89,40 @@ export function UserCrm({id, user, me, onSaved}) {
           ))}
         </div>
       </section>
+
+      {canWrite && user.role === 'customer' && (
+        <section className="space-y-3">
+          <p className="text-sm text-muted">{viewAs.about}</p>
+          {reason === null ? (
+            <Button variant="outline" icon={null} onClick={() => setReason('')}>
+              {viewAs.button}
+            </Button>
+          ) : (
+            <form
+              className="flex flex-wrap items-end gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                view();
+              }}
+            >
+              <label className="grow text-sm">
+                {viewAs.reason}
+                <input
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  minLength={3}
+                  maxLength={200}
+                  required
+                  className="mt-2 block w-full rounded-full border border-rule bg-paper px-4 py-2 focus:border-ink"
+                />
+              </label>
+              <Button icon={null} disabled={busy}>
+                {viewAs.button}
+              </Button>
+            </form>
+          )}
+        </section>
+      )}
 
       <section className="space-y-6">
         <Label n={4}>Team notes</Label>

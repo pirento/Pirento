@@ -2,7 +2,8 @@
 // closed, a callback time), and to the support team about new tickets, late ones, WhatsApp hand-overs and
 // enquiries. None of these ever fails the caller.
 import {getProduct} from '@pirento/shared';
-import {clearStaffNotices, notify, notifyStaff} from '@pirento/shared/server';
+import {callService, clearStaffNotices, notify, notifyStaff} from '@pirento/shared/server';
+import {config} from '../config.js';
 
 const label = (t) => `Ticket #${t.ticketNo}`;
 const toCustomer = (t, event, big, note) =>
@@ -106,6 +107,17 @@ export const ticketLate = (t) =>
     once: `ticket-late-${t._id}-${new Date(t.messages.at(-1).at).getTime()}`,
   });
 
+export const firstReplyLate = (t, hours) =>
+  notifyStaff('support', {
+    event: 'staff.ticket-first-reply',
+    label: label(t),
+    big: `No first answer in ${hours} hours`,
+    note: `"${t.subject}", ${t.priority} priority${t.assignee?.email ? `, with ${t.assignee.email}` : ', not taken'}.`,
+    link: teamLink(t),
+    product: t.product,
+    once: `ticket-first-${t._id}`,
+  });
+
 export const chatHandedOver = (chat, ticketNo) =>
   notifyStaff('whatsapp', {
     event: 'staff.whatsapp',
@@ -130,3 +142,45 @@ export const enquiryCame = (e) =>
   });
 
 export const enquiryHandled = (e) => clearStaffNotices(`enquiry-${e._id}`);
+
+// ── Grievances: the team hears of a new one and of a missed deadline; the person hears each decision by email
+// (they may have no account).
+export const grievanceCame = (g) =>
+  notifyStaff('support', {
+    event: 'staff.grievance',
+    label: `Grievance #${g.grievanceNo}`,
+    big: g.name,
+    note: `"${g.text.slice(0, 200)}" Acknowledge by ${g.ackDueAt.toLocaleString('en-IN', {timeZone: 'Asia/Kolkata'})}.`,
+    link: '/admin/grievances',
+    key: `grievance-${g._id}`,
+  });
+
+export const grievanceTaken = (g) => clearStaffNotices(`grievance-${g._id}`);
+
+export const grievanceLate = (g, what) =>
+  notifyStaff('support', {
+    event: 'staff.grievance',
+    label: `Grievance #${g.grievanceNo}`,
+    big: what === 'ack' ? 'Not acknowledged in time' : 'Not resolved in time',
+    note: `${g.name}: "${g.text.slice(0, 160)}"`,
+    link: '/admin/grievances',
+    once: `grievance-${what}-${g._id}`,
+  });
+
+const SAID = {
+  acknowledged: 'We have your complaint',
+  resolved: 'Resolved',
+  rejected: 'Decided',
+};
+export const grievanceMoved = (g) =>
+  callService(config.authUrl, '/internal/notify-email', {
+    email: g.email,
+    event: 'grievance.update',
+    brand: 'Pirento grievance officer',
+    label: `Grievance #${g.grievanceNo}`,
+    big: SAID[g.status],
+    note: (g.status === 'acknowledged'
+      ? `The grievance officer is looking into it and will answer by ${g.dueAt.toLocaleDateString('en-IN', {timeZone: 'Asia/Kolkata'})}.`
+      : g.answer
+    ).slice(0, 600),
+  }).catch((err) => console.error('grievance email', err.message));

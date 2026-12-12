@@ -1,5 +1,6 @@
 // Admin → System (superadmins): every service's health and timed jobs, the kill switches that stop a money flow at
-// once (KILL_SWITCHES in @pirento/shared; each service asks the catalog with isStopped), and the launch checklist.
+// once (KILL_SWITCHES in @pirento/shared; each service asks the catalog with isStopped), the launch checklist and
+// gradual rollouts (Rollouts.jsx) and the webhook inbox (WebhookInbox.jsx).
 import {useState} from 'react';
 import {KILL_SWITCHES, LAUNCH_CHECKS, LAUNCH_GROUPS, launchState} from '@pirento/shared';
 import {Label} from '../../components/ui/Heading';
@@ -7,6 +8,8 @@ import {Tag} from '../../components/ui/Tag';
 import {api} from '../../lib/api/client';
 import {useApi} from '../../lib/api/useApi';
 import {DataTable} from './DataTable';
+import {Rollouts} from './Rollouts';
+import {WebhookInbox} from './WebhookInbox';
 
 const ago = (iso) => {
   if (!iso) return 'not yet';
@@ -70,6 +73,8 @@ export function System() {
         />
       </section>
       <Launch />
+      <Rollouts n={5} />
+      <WebhookInbox n={6} />
     </div>
   );
 }

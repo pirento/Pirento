@@ -24,6 +24,7 @@ import {WaMessage} from '../models/WaMessage.js';
 import {WaSettings} from '../models/WaSettings.js';
 import {handleInbound, sendText, statusUpdate, waSettings, windowOpen} from '../lib/whatsapp.js';
 import {chatTaken} from '../lib/notices.js';
+import {firstReply} from '../lib/tickets.js';
 
 export const whatsappWebhook = Router();
 export const whatsappStaff = Router();
@@ -119,6 +120,7 @@ whatsappStaff.post(
           $set: {status: 'answered'},
         },
       );
+      await firstReply(chat.ticketId);
     }
     audit(req, 'whatsapp.reply', chat.wa.slice(-4), msg.status);
     if (msg.status === 'failed') throw new ApiError(502, 'WHATSAPP_FAILED', msg.error || 'WhatsApp did not take it');

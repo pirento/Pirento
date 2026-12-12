@@ -8,6 +8,7 @@ import {PRODUCTS} from '@pirento/shared';
 import {PRIORITIES, Ticket} from '../models/Ticket.js';
 import {WaChat} from '../models/WaChat.js';
 import {WaMessage} from '../models/WaMessage.js';
+import {Grievance} from '../models/Grievance.js';
 import {Enquiry} from '../models/Enquiry.js';
 
 export const internalRoutes = Router();
@@ -26,6 +27,7 @@ internalRoutes.post(
     const {userId, email} = req.body;
     // Contact-form enquiries carry no account, only the email they were sent from.
     if (email) await Enquiry.deleteMany({email: email.toLowerCase()});
+    if (email) await Grievance.deleteMany({email: email.toLowerCase()});
     // Their WhatsApp chats with Pirento, messages and all.
     const chats = await WaChat.find({userId}, {_id: 1}).lean();
     await WaMessage.deleteMany({chatId: {$in: chats.map((c) => String(c._id))}});

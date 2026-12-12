@@ -4,7 +4,15 @@
 import {useState} from 'react';
 import {useSearchParams} from 'react-router-dom';
 import {Send} from 'lucide-react';
-import {CHANNEL_NAMES, NOTICE_CHANNELS, QUIET_HOURS, audienceOf, getProduct} from '@pirento/shared';
+import {
+  CHANNEL_NAMES,
+  GST_STATES,
+  NOTICE_CHANNELS,
+  PRODUCTS,
+  QUIET_HOURS,
+  audienceOf,
+  getProduct,
+} from '@pirento/shared';
 import {Button} from '../../components/ui/Button';
 import {Field} from '../../components/ui/Field';
 import {TextArea} from '../../components/ui/TextArea';
@@ -246,14 +254,39 @@ function Broadcast() {
   const list = useApi('/auth/staff/notices/broadcasts');
   const empty = {audience: 'customers', label: '', big: '', note: '', link: ''};
   const [f, setF] = useState(empty);
+  const [seg, setSeg] = useState({product: '', state: '', bharatId: ''});
+  const [count, setCount] = useState(null);
   const [msg, setMsg] = useState('');
   const set = (k) => (e) => setF({...f, [k]: e.target.value});
+  const setS = (k) => (e) => {
+    setSeg({...seg, [k]: e.target.value});
+    setCount(null);
+  };
+  // Only the chosen parts of the segment go; empty ones mean everyone.
+  const segment = Object.fromEntries(Object.entries(seg).filter(([, v]) => v));
+  const reach = async () => {
+    try {
+      const data = await api('/auth/staff/notices/broadcasts/count', {
+        method: 'POST',
+        body: {audience: f.audience, segment},
+      });
+      setCount(data.count);
+    } catch (err) {
+      setMsg(`⚠ ${err.message}`);
+    }
+  };
   const send = async (e) => {
     e.preventDefault();
-    if (!confirm(`Send this to every ${f.audience === 'staff' ? 'staff member' : 'customer'}?`)) return;
+    const who =
+      f.audience === 'staff'
+        ? 'every staff member'
+        : Object.keys(segment).length
+          ? 'these customers'
+          : 'every customer';
+    if (!confirm(`Send this to ${who}?`)) return;
     setMsg('');
     try {
-      const b = await api('/auth/staff/notices/broadcasts', {method: 'POST', body: f});
+      const b = await api('/auth/staff/notices/broadcasts', {method: 'POST', body: {...f, segment}});
       setMsg(`Sending to ${b.total}.`);
       setF(empty);
       list.reload();
@@ -275,6 +308,53 @@ function Broadcast() {
             <option value="staff">Every staff member</option>
           </select>
         </label>
+        {f.audience === 'customers' && (
+          <fieldset className="grid gap-3 sm:col-span-2 sm:grid-cols-3">
+            <legend className="mb-2 text-sm font-medium">Only customers who… (all optional)</legend>
+            <select
+              aria-label="Bought from"
+              value={seg.product}
+              onChange={setS('product')}
+              className="rounded-[14px] border border-rule bg-paper px-4 py-3"
+            >
+              <option value="">Bought anything or nothing</option>
+              {PRODUCTS.map((p) => (
+                <option key={p.slug} value={p.slug}>
+                  Bought from {p.name}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Billing state"
+              value={seg.state}
+              onChange={setS('state')}
+              className="rounded-[14px] border border-rule bg-paper px-4 py-3"
+            >
+              <option value="">Any state</option>
+              {GST_STATES.map(([code, name]) => (
+                <option key={code} value={name}>
+                  Billing state: {name}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Bharat ID"
+              value={seg.bharatId}
+              onChange={setS('bharatId')}
+              className="rounded-[14px] border border-rule bg-paper px-4 py-3"
+            >
+              <option value="">With or without a Bharat ID</option>
+              <option value="issued">Bharat ID issued</option>
+              <option value="none">No Bharat ID yet</option>
+            </select>
+            <p className="text-sm sm:col-span-3">
+              <button type="button" onClick={reach} className="underline underline-offset-4">
+                How many does this reach?
+              </button>{' '}
+              {count !== null && <span>{count} people.</span>}
+            </p>
+          </fieldset>
+        )}
         <Field label="Subject (e.g. News)" maxLength={80} value={f.label} onChange={set('label')} />
         <Field label="Headline" maxLength={80} value={f.big} onChange={set('big')} />
         <div className="sm:col-span-2">
@@ -311,7 +391,8 @@ function Broadcast() {
                 {b.label}: {b.big}
               </span>
               <span className="block text-muted">
-                {b.audience} · {b.sent} of {b.total} · by {b.by}
+                {b.audience}
+                {Object.entries(b.segment ?? {}).map(([k, v]) => ` · ${k}: ${v}`)} · {b.sent} of {b.total} · by {b.by}
               </span>
             </span>
             <Tag tone={b.status === 'failed' ? 'accent' : 'rule'}>{b.status}</Tag>

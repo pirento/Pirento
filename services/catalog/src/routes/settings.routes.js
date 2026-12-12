@@ -1,7 +1,7 @@
 // The banner and paused checkouts: read by everyone, changed by a superadmin.
 import {Router} from 'express';
 import {z} from 'zod';
-import {LAUNCH_TICKS, PRODUCTS, SWITCH_IDS} from '@pirento/shared';
+import {LAUNCH_TICKS, PRODUCTS, ROLLOUT_IDS, ROLLOUT_MODES, SWITCH_IDS} from '@pirento/shared';
 import {
   ACCESS,
   audit,
@@ -16,7 +16,13 @@ import {Settings, readSettings} from '../models/Settings.js';
 
 export const settingsRoutes = Router();
 
-const publicView = ({banner, paused}) => ({banner, paused});
+// Rollouts are public: the browser decides what to show from them, and they hold no secret.
+const publicView = ({banner, paused, rollouts, officer}) => ({
+  banner,
+  paused,
+  rollouts: rollouts ?? [],
+  officer: officer?.name ? officer : null,
+});
 
 settingsRoutes.get('/settings', async (_req, res) => res.json({data: publicView(await readSettings())}));
 
@@ -41,6 +47,51 @@ settingsRoutes.put(
     const doc = await Settings.findByIdAndUpdate('site', {stopped}, {upsert: true, new: true}).lean();
     audit(req, 'settings.switches', 'site', `stopped: ${doc.stopped.join(', ') || 'none'}`);
     res.json({data: {stopped: doc.stopped}});
+  },
+);
+
+/** Opens or narrows features step by step; every change is audited. */
+settingsRoutes.put(
+  '/staff/rollouts',
+  ...superOnly,
+  validate(
+    z.object({
+      rollouts: z
+        .array(
+          z.object({
+            id: z.enum(ROLLOUT_IDS),
+            mode: z.enum(ROLLOUT_MODES),
+            percent: z.number().int().min(0).max(100).default(0),
+          }),
+        )
+        .max(ROLLOUT_IDS.length),
+    }),
+  ),
+  async (req, res) => {
+    const rollouts = [...new Map(req.body.rollouts.map((r) => [r.id, r])).values()].filter((r) => r.mode !== 'all');
+    const doc = await Settings.findByIdAndUpdate('site', {rollouts}, {upsert: true, new: true}).lean();
+    const said = doc.rollouts.map((r) => `${r.id} ${r.mode === 'some' ? `${r.percent}%` : r.mode}`).join(', ');
+    audit(req, 'settings.rollouts', 'site', said || 'all open');
+    res.json({data: {rollouts: doc.rollouts}});
+  },
+);
+
+/** The grievance officer named on /grievance; audited. */
+settingsRoutes.put(
+  '/staff/officer',
+  ...superOnly,
+  validate(
+    z.object({
+      name: z.string().trim().min(2).max(100),
+      title: z.string().trim().max(100).default(''),
+      email: z.email().max(200),
+      phone: z.string().trim().max(20).default(''),
+    }),
+  ),
+  async (req, res) => {
+    const doc = await Settings.findByIdAndUpdate('site', {officer: req.body}, {upsert: true, new: true}).lean();
+    audit(req, 'settings.officer', 'site', doc.officer.name);
+    res.json({data: {officer: doc.officer}});
   },
 );
 

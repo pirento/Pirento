@@ -150,6 +150,35 @@ internalRoutes.post(
   },
 );
 
+/** Wallet top-ups paid by card or UPI: one by its Razorpay payment (a dispute), or all paid in a window (the
+ * daily reconciliation in orders). */
+internalRoutes.post(
+  '/internal/topups',
+  validate(
+    z.object({
+      paymentId: z.string().min(1).max(60).optional(),
+      from: z.iso.datetime().optional(),
+      to: z.iso.datetime().optional(),
+    }),
+  ),
+  async (req, res) => {
+    const {paymentId, from, to} = req.body;
+    const {rows} = paymentId
+      ? await query(`SELECT * FROM topups WHERE payment_id = $1`, [paymentId])
+      : await query(`SELECT * FROM topups WHERE paid_at >= $1 AND paid_at < $2 LIMIT 20000`, [from, to]);
+    res.json({
+      data: rows.map((r) => ({
+        id: r.id,
+        userId: r.user_id,
+        amount: Number(r.amount),
+        paymentId: r.payment_id,
+        razorpayOrderId: r.razorpay_order_id,
+        paidAt: r.paid_at,
+      })),
+    });
+  },
+);
+
 /** A balance, so auth can refuse to delete an account that still holds money. */
 internalRoutes.post('/internal/balance', validate(z.object({userId: z.string().min(1)})), async (req, res) => {
   res.json({data: await balanceOf(req.body.userId)});

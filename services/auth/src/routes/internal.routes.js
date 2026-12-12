@@ -8,6 +8,7 @@ import {writeAudit} from '../lib/audit.js';
 import {User} from '../models/User.js';
 import {deliver, sendDirect, takeOnce, toStaff} from '../lib/notices.js';
 import {Notice} from '../models/Notice.js';
+import {WebhookLog} from '../models/WebhookLog.js';
 import {firstPassword, freeUsername} from '../lib/businessAccount.js';
 import {LoginLink} from '../models/LoginLink.js';
 import {config} from '../config.js';
@@ -427,3 +428,27 @@ internalRoutes.post(
     res.json({data: staff.map((u) => ({id: String(u._id), email: u.email}))});
   },
 );
+
+// Every service's provider webhooks (shared `keepWebhooks`), and one back for the gateway's replay.
+internalRoutes.post(
+  '/internal/webhooks',
+  validate(
+    z.object({
+      service: z.string().min(1).max(20),
+      path: z.string().min(1).max(120),
+      status: z.number().int(),
+      event: z.string().max(80),
+      body: z.string().max(70_000),
+      cut: z.boolean(),
+      headers: z.record(z.string(), z.string().max(300)),
+      replay: z.string().max(40),
+    }),
+  ),
+  async (req, res) => {
+    await WebhookLog.create(req.body);
+    res.json({data: {ok: true}});
+  },
+);
+internalRoutes.post('/internal/webhooks/one', validate(z.object({id: z.string().refine(isId)})), async (req, res) => {
+  res.json({data: await WebhookLog.findById(req.body.id).lean()});
+});

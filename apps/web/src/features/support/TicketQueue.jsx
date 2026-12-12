@@ -1,6 +1,6 @@
 // Staff queue of support tickets.
 import {Link} from 'react-router-dom';
-import {getProduct} from '@pirento/shared';
+import {getProduct, replyState} from '@pirento/shared';
 import {Tag} from '../../components/ui/Tag';
 import {StaffQueue} from '../admin/StaffQueue';
 import {STATUS} from './status';
@@ -22,6 +22,7 @@ export const TicketRow = ({t}) => (
     </span>
     <span className="flex items-center gap-2">
       {t.priority === 'high' && <Tag tone="accent">High priority</Tag>}
+      {t.status === 'open' && replyState(t) === 'late' && <Tag tone="accent">First answer late</Tag>}
       <Tag>{STATUS[t.status]}</Tag>
     </span>
   </Link>
@@ -33,6 +34,7 @@ export const TicketQueue = () => (
     filters={[
       {label: 'Waiting on us', value: 'open'},
       {label: 'Mine', value: 'mine=1&status=open'},
+      {label: 'First answer late', value: 'late=1'},
       {label: 'Replied', value: 'answered'},
       {label: 'Closed', value: 'closed'},
     ]}

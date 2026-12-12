@@ -1,5 +1,6 @@
 // Staff: find people (support, finance, superadmin); change roles and suspend (superadmin only).
 import {Router} from 'express';
+import jwt from 'jsonwebtoken';
 import {z} from 'zod';
 import {
   ACCESS,
@@ -8,6 +9,7 @@ import {
   STAFF,
   conflict,
   isId,
+  jwtSecret,
   notFound,
   requireAuth,
   requireRole,
@@ -16,6 +18,7 @@ import {
 import {PRODUCTS} from '@pirento/shared';
 import {config} from '../config.js';
 import {AuditLog} from '../models/AuditLog.js';
+import {WebhookLog} from '../models/WebhookLog.js';
 import {auditCsv, checkAudit, writeAudit} from '../lib/audit.js';
 import {ROLES, User} from '../models/User.js';
 import {endAllSessions} from '../lib/session.js';
@@ -85,6 +88,31 @@ adminRoutes.get('/admin/users/:id/overview', requireRole(...ACCESS.users), async
   );
   res.json({data: Object.fromEntries(parts)});
 });
+
+/**
+ * Support sees a customer's own pages as they do: a 15-minute token for that customer marked `viewAs`, which every
+ * service accepts only to read (requireAuth). It cannot refresh, and each one is in the audit trail.
+ */
+adminRoutes.post(
+  '/admin/users/:id/view',
+  requireRole(...ACCESS.users),
+  validate(z.object({reason: z.string().trim().min(3).max(200)})),
+  async (req, res) => {
+    const user = isId(req.params.id) && (await User.findById(req.params.id));
+    if (!user) throw notFound('Account not found');
+    if (user.role !== 'customer') throw new ApiError(403, 'NOT_CUSTOMER', 'Only customer accounts can be viewed');
+    const claims = {sub: String(user._id), email: user.email, role: 'customer', viewAs: req.user.sub};
+    const token = jwt.sign(claims, jwtSecret(), {expiresIn: '15m'});
+    await writeAudit({
+      actorId: req.user.sub,
+      actorEmail: req.user.email,
+      action: 'user.view-as',
+      target: user.email,
+      detail: req.body.reason,
+    });
+    res.json({data: {token, user}});
+  },
+);
 
 /** A note from the team on this account: kept with who wrote it and when, newest last, at most 100. */
 adminRoutes.post(
@@ -252,6 +280,17 @@ adminRoutes.get('/admin/audit.csv', requireRole(...ACCESS.audit), async (req, re
 /** Walks the whole chain: whether any row was changed or taken out since it was written. */
 adminRoutes.get('/admin/audit/check', requireRole(...ACCESS.audit), async (req, res) => {
   res.json({data: await checkAudit()});
+});
+
+// Admin → System → Webhooks: the last 14 days, newest first, by service, failed only (not 2xx), paged by `before`.
+adminRoutes.get('/admin/webhooks', requireRole(...ACCESS.system), async (req, res) => {
+  const {service, failed, before} = req.query;
+  const filter = {
+    ...(typeof service === 'string' && service && {service}),
+    ...(failed === '1' && {$or: [{status: {$lt: 200}}, {status: {$gte: 300}}]}),
+    ...(isId(before) && {_id: {$lt: before}}),
+  };
+  res.json({data: await WebhookLog.find(filter).sort({_id: -1}).limit(50).lean()});
 });
 
 adminRoutes.get('/admin/deletions', requireRole(...ACCESS.accounts), async (req, res) => {
